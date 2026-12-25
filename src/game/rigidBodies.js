@@ -1,13 +1,14 @@
 import * as C from 'cannon-es';
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
 import { Sculpture } from '../render/art.js';
+import { finish, timber } from '../world/surfaces.js';
 import { bridges, bridgeDeck, floor, half, N, step } from '../world/land.js';
 import { gravity } from './playerBody.js';
 
 const ballRadius = 0.35,
   crateHalf = 0.31;
 function beachBall() {
-  const geometry = new SphereGeometry(ballRadius, 48, 24).toNonIndexed();
+  const geometry = new SphereGeometry(ballRadius, 96, 36).toNonIndexed();
   const colors = [],
     point = geometry.attributes.position;
   const palette = [0xe86149, 0xffedce, 0x2aadae, 0xffedce, 0xe9ac31, 0xffedce].map((n) => new Color(n));
@@ -15,19 +16,40 @@ function beachBall() {
     const x = point.getX(i) + point.getX(i + 1) + point.getX(i + 2),
       z = point.getZ(i) + point.getZ(i + 1) + point.getZ(i + 2);
     const a = (Math.atan2(x, z) + Math.PI) / Math.PI;
-    const color = Math.abs(point.getY(i + 1)) > 0.341 ? palette[1] : palette[Math.floor(a * 3) % 6];
-    for (let j = 0; j < 3; j++) colors.push(color.r, color.g, color.b);
+    const latitude = Math.abs(point.getY(i) + point.getY(i + 1) + point.getY(i + 2)) / (3 * ballRadius);
+    const color = latitude > 0.967 ? palette[1] : palette[Math.floor(a * 3) % 6];
+    // The valve, welded end caps and six pinched seams rotate with the ball.
+    for (let j = i; j < i + 3; j++) {
+      const u = point.getX(j),
+        v = point.getY(j),
+        w = point.getZ(j);
+      const cap = Math.abs(v) / ballRadius;
+      const weld = cap < 0.97 && Math.abs(Math.sin(3 * Math.atan2(u, w))) < 0.001;
+      const seam = weld || Math.abs(cap - 0.966) < 0.001;
+      const scale = seam ? 0.985 : 1;
+      point.setXYZ(j, u * scale, v * scale, w * scale);
+      const tint = seam ? 0.55 : cap > 0.999 ? 0.24 : cap > 0.995 ? 0.84 : 1;
+      colors.push(color.r * tint, color.g * tint, color.b * tint);
+    }
   }
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  const m = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.41 }));
+  const m = new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: 0.32 }));
   m.castShadow = m.receiveShadow = true;
   m.name = '彩条皮球';
   return m;
 }
 function crate() {
   const s = new Sculpture();
-  s.part('box', 0x924e2d, 0, 0, 0, 0.56);
+  s.finish = finish.wood;
+  s.part('box', 0x603221, 0, 0, 0, 0.506);
   for (const side of [-1, 1]) {
+    s.finish = finish.wood;
+    for (let i = -2; i <= 2; i++) {
+      const wood = i % 2 ? 0xad6835 : 0xc47d46;
+      s.part('box', wood, i * 0.093, 0, side * 0.262, 0.089, 0.462, 0.026);
+      s.part('box', wood, side * 0.262, 0, i * 0.093, 0.026, 0.462, 0.089);
+      s.part('box', wood, i * 0.093, side * 0.262, 0, 0.089, 0.026, 0.462);
+    }
     for (const j of [-1, 1]) {
       s.part('box', 0xd89850, 0, side * 0.27, j * 0.27, 0.62, 0.08, 0.08);
       s.part('box', 0xca8344, side * 0.27, 0, j * 0.27, 0.08, 0.54, 0.08);
@@ -35,8 +57,15 @@ function crate() {
     }
     s.part('box', 0xedbc82, 0, 0, side * 0.29, 0.61, 0.085, 0.03, 0, 0, Math.PI / 4);
     s.part('box', 0xd89252, side * 0.29, 0, 0, 0.03, 0.085, 0.61, Math.PI / 4);
+    s.finish = finish.metal;
+    for (const a of [-0.264, 0.264])
+      for (const b of [-0.254, 0.254]) {
+        s.part('disc', 0x574e4c, a, b, 0.31 * side, 0.014, 0.004, 0.014, Math.PI / 2);
+        s.part('disc', 0x574e4c, 0.31 * side, b, a, 0.014, 0.004, 0.014, 0, 0, Math.PI / 2);
+        s.part('disc', 0x574e4c, a, 0.31 * side, b, 0.014, 0.004, 0.014);
+      }
   }
-  const m = s.mesh();
+  const m = s.mesh(true, timber);
   m.name = '松木箱';
   return m;
 }

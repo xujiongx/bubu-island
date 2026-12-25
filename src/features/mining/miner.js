@@ -131,25 +131,25 @@ function hat(c, id, color) {
   }
   c.restore();
 }
-function bearHead(c, t, gaze, joy, tired, look) {
+function bearHead(c, t, gaze, joy, tired, look, white) {
   const [, [piece, hatColor], [extra, accent]] = look;
-  const { bubu, ink, bubuBlush, tongue } = bearColors;
+  const { bubu, ink, bubuBlush, yier, yierBlush, dark, tongue } = bearColors;
   c.save();
   // Map the portrait's face into the space between the miner's hat and collar.
   c.scale(1.84, 1.84);
   c.translate(-36, -33.8);
-  const fur = fade(c, 10.4, 57.2, '#f0b599', '#cd9179');
-  fur.addColorStop(0.67, bubu);
+  const fur = white ? fade(c, 10.4, 57.2, '#fff', '#f9e8df') : fade(c, 10.4, 57.2, '#f0b599', '#cd9179');
+  fur.addColorStop(0.67, white ? yier : bubu);
   for (const s of sides) {
     const x = 36 + s * 19;
-    oval(c, x, 15.5, 6.8, 6.8, fur, cacao, 1.5);
-    oval(c, x, 15.7, 4.15, 4.15, ink);
+    oval(c, x, 15.5, 6.8, 6.8, white ? dark : fur, cacao, 1.5);
+    if (!white) oval(c, x, 15.7, 4.15, 4.15, ink);
   }
   shape(c, facePaths.outline, fur, cacao, 1.5);
   c.translate(gaze * 2, joy ? -0.8 : 0);
   const blink = Math.min(1, Math.abs((t % 4.241) - 4.03) / 0.114);
   for (const s of sides) {
-    oval(c, 36 + s * 17.8, 47.1, 5.1, 5.1, bubuBlush);
+    oval(c, 36 + s * 17.8, 47.1, 5.1, 5.1, white ? yierBlush : bubuBlush);
     c.save();
     c.translate(36 + s * 10, 40);
     if (joy) shape(c, facePaths.happyEye, null, ink, 1.4);
@@ -210,11 +210,11 @@ function winch(c, spin) {
   shape(c, 'M-10 -5 Q0 -11 10 -5 V1 H-10Z', '#7b7079', iron, 2.6);
   oval(c, 0, -1, 5, 3.2, '#35202a');
 }
-function arm(c, s, x, y, style, cloth) {
+function arm(c, s, x, y, style, cloth, fur) {
   const a = 22 * s,
     b = -47;
   line(c, a, b, x, y, cacao, 21);
-  line(c, a, b, x, y, bearColors.bubu, 15.6);
+  line(c, a, b, x, y, fur, 15.6);
   if (!style) return;
   c.save();
   c.translate(a, b);
@@ -229,7 +229,7 @@ function arm(c, s, x, y, style, cloth) {
   line(c, len - 3, -9, len - 3, 9, style === 5 ? cacao : cloth, 2);
   c.restore();
 }
-function body(c, look, leftX, leftY, rightX, rightY, t) {
+function body(c, look, leftX, leftY, rightX, rightY, t, fur) {
   const [[style, clothId], , [extra, accent]] = look;
   const cloth = palette[clothId],
     accessory = palette[accent];
@@ -243,9 +243,9 @@ function body(c, look, leftX, leftY, rightX, rightY, t) {
       oval(c, s * 15, 0, 18, 9, '#e6faff', cacao, 2.2);
       c.restore();
     }
-    arm(c, s, s < 0 ? leftX : rightX, s < 0 ? leftY : rightY, style, cloth);
+    arm(c, s, s < 0 ? leftX : rightX, s < 0 ? leftY : rightY, style, cloth, fur);
   }
-  const shirt = style === 0 ? bearColors.bubu : style >= 4 ? cloth : milk;
+  const shirt = style === 0 ? fur : style >= 4 ? cloth : milk;
   shape(c, 'M-25 -64Q-34 -49 -32 -28Q-31 -13 0 -13T32 -28Q34 -49 25 -64Q0 -79 -25 -64Z', shirt, cacao);
   if (style === 1 || style === 2) {
     for (const s of sides) line(c, 17 * s, -60, 13 * s, -39, cloth, 6);
@@ -284,28 +284,34 @@ function body(c, look, leftX, leftY, rightX, rightY, t) {
     shape(c, 'M-29 -60Q0 -54 29 -60L27 -49Q0 -40 -27 -49Z', accessory, cacao, 2.3);
   } else if (extra === 5) bow(c, 0, -47, 0.85, accessory);
 }
-function paw(c, x, y) {
-  oval(c, x, y, 10.3, 9.6, fade(c, y - 10, y + 10, '#efb69b', '#cf937b'), cacao, 2.5);
+function paw(c, x, y, white) {
+  const fur = white
+    ? fade(c, y - 10, y + 10, '#fff', '#f9e8df')
+    : fade(c, y - 10, y + 10, '#efb69b', '#cf937b');
+  oval(c, x, y, 10.3, 9.6, fur, cacao, 2.5);
 }
 // Keep the handle in place when the reel changes direction or stops.
 const cranks = new WeakMap();
-function crank(c, t, phase) {
-  const state = cranks.get(c) ?? { t, spin: -0.37 };
+function crank(hook, t, phase) {
+  const state = cranks.get(hook) ?? { t, spin: -0.37 };
   const speed = phase === 'down' ? 10 : phase === 'haul' ? -5.8 : phase === 'up' ? -10 : 0;
   state.spin = (state.spin + speed * Math.min(0.1, Math.max(0, t - state.t))) % (2 * PI);
   state.t = t;
-  cranks.set(c, state);
+  cranks.set(hook, state);
   return state.spin;
 }
 
 /** Draw from the cable outlet at (0, 0), in the same coordinates as the hook. */
-export function drawMiner(c, d, look = defaultLooks.bubu) {
-  const { t, phase, angle } = d;
+export function drawMiner(c, d, hook, look) {
+  const { t } = d,
+    { phase, angle, burst } = hook;
+  const white = hook === d.p2;
+  look ??= white ? defaultLooks.yier : defaultLooks.bubu;
   const cheer = d.result === 'won',
-    joy = cheer || (d.burst && d.burst.points >= 100 && t - d.burst.t < 0.48),
-    tired = d.load?.type === 'stone',
+    joy = cheer || (burst && burst.points >= 100 && t - burst.t < 0.48),
+    tired = hook.load?.type === 'stone',
     moving = phase === 'up' || phase === 'haul',
-    spin = crank(c, t, phase),
+    spin = crank(hook, t, phase),
     gaze = joy ? 0 : sin(angle),
     lift = cheer ? sin(t * 13) * 4 : 0,
     handX = 56 + cos(spin) * 4,
@@ -316,18 +322,18 @@ export function drawMiner(c, d, look = defaultLooks.bubu) {
     rightY = cheer ? -61 - lift : handY;
   c.save();
   c.lineCap = c.lineJoin = 'round';
-  body(c, look, leftX, leftY, rightX, rightY, t);
+  body(c, look, leftX, leftY, rightX, rightY, t, white ? bearColors.yier : bearColors.bubu);
   c.save();
   c.translate(gaze * 2, -103 + sin(t * 3) * 0.9 + (moving ? sin(spin) * 1.4 : 0) - lift);
   c.rotate(gaze * 0.065 + (cheer ? sin(t * 8) * 0.06 : 0));
-  bearHead(c, t, gaze, joy, tired, look);
+  bearHead(c, t, gaze, joy, tired, look, white);
   c.restore();
   winch(c, spin);
   line(c, 47, -14, handX, handY, iron, 9);
   line(c, 47, -14, handX, handY, '#d89a4b', 4.6);
   line(c, handX - 5, handY, handX + 10, handY, iron, 8);
-  paw(c, leftX, leftY);
-  paw(c, rightX, rightY);
+  paw(c, leftX, leftY, white);
+  paw(c, rightX, rightY, white);
   c.restore();
 }
 /** 岩叔, matching the mole at the mine entrance. Origin at the portrait center. */

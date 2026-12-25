@@ -6,7 +6,8 @@ import { bindGamepads } from './gamepads.js';
 import { gamepadHints } from '../ui/gamepadHints.js';
 import { bindFullscreen } from '../ui/fullscreen.js';
 import { loadState, saveState } from './save.js';
-import { interaction } from './progress.js';
+import { interaction, rewardRoom } from './progress.js';
+import { createPastimes } from '../features/pastimes/pastimes.js';
 import { places, harbor, landing, mine, boutique } from '../world/locations.js';
 import { maps } from '../features/map/map.js';
 import { mining } from '../features/mining/mine.js';
@@ -25,10 +26,17 @@ export function startGame() {
     settings = $('settings'),
     mission = $('mission'),
     gestures = $('gestures'),
+    pastime = $('pastime'),
     mineRoom = $('mineRoom'),
     shopRoom = $('shopRoom');
   const panelOpen = () =>
-    atlas.open || settings.open || mission.open || gestures.open || mineRoom.open || shopRoom.open;
+    atlas.open ||
+    settings.open ||
+    mission.open ||
+    gestures.open ||
+    mineRoom.open ||
+    shopRoom.open ||
+    pastime.open;
   const state = loadState();
   function save() {
     updateHoney(state);
@@ -39,7 +47,19 @@ export function startGame() {
   const controls = play(game, state, notify, save, voice);
   const map = maps(game.blocks, state, travel, close);
   const mineGame = mining(state, save, notify, close, voice);
-  const shop = createShop(state, controls, save, notify, close, voice);
+  function won(id, stars) {
+    const result = rewardRoom(state, id, stars);
+    if (!result) return '已保留最佳成绩';
+    const saved = save();
+    const label = result.unlocked
+      ? '蜂蜜 +1 · 可以出航啦'
+      : result.first
+        ? '首次通关 · 蜂蜜 +1'
+        : '刷新星级纪录';
+    return saved ? label : label + '（本次未能存档）';
+  }
+  const activity = createPastimes({ voice, close, best: (id) => state.roomBest[id] ?? 0, won });
+  const shop = createShop(state, controls, save, notify, close, voice, won);
   const minerLips = game.scene.getObjectByName('岩叔口型');
   const tailorLips = game.scene.getObjectByName('绒绒口型');
   updateHoney(state);
@@ -125,10 +145,18 @@ export function startGame() {
   }
   $('loot').onclick = () => open(mission);
   $('interact').onclick = () => act(!interaction(state) && state.p2);
+  function playRoom() {
+    if (!state.room || panelOpen() || document.hidden || state.sailing) return;
+    close();
+    $('toast').classList.remove('shown');
+    activity.open(state.room.id);
+  }
+  $('roomPlay').onclick = playRoom;
   function resize() {
     game.resize(state.quality ? 0.69 : 1);
     mineGame.resize();
     shop.resize();
+    if (pastime.open) activity.resize();
     dirty = true;
   }
   const showWeather = bindSettings(state, {
@@ -146,8 +174,8 @@ export function startGame() {
     travel(0);
     close();
   };
-  document.querySelectorAll('.close').forEach((button) => (button.onclick = close));
   for (const dialog of [atlas, settings, mission, gestures]) {
+    dialog.querySelectorAll('.close').forEach((button) => (button.onclick = close));
     dialog.oncancel = (e) => {
       e.preventDefault();
       close();
@@ -176,6 +204,10 @@ export function startGame() {
 
   function shortcut(e) {
     if (fullscreen(e)) return true;
+    if (pastime.open) {
+      activity.key(e);
+      return true;
+    }
     if (state.sailing) return true;
     if (shopRoom.open) {
       shop.key(e);
@@ -195,6 +227,11 @@ export function startGame() {
       return true;
     }
     if (panelOpen() || document.hidden) return false;
+    if (e.code === 'KeyG' && state.room) {
+      e.preventDefault();
+      if (!e.repeat) playRoom();
+      return true;
+    }
     if (e.code === 'KeyF' && interaction(state)) {
       e.preventDefault();
       if (!e.repeat) act();
@@ -215,6 +252,7 @@ export function startGame() {
     state,
     shortcut,
     setP2: controls.setP2,
+    pairedMine: () => !!mineGame.dig?.p2,
     onChange(info) {
       hints(info);
       dirty = true;
@@ -231,6 +269,7 @@ export function startGame() {
     }
     if (shopRoom.open) shop.frame(now);
     if (mineRoom.open) mineGame.frame(now);
+    if (pastime.open) activity.frame(now);
     // Modal input and simulation have different lifetimes. Conversation locks controls,
     // while the speaking character and the world remain in motion behind the panel.
     const fitting = shopRoom.open && !$('fitting').hidden;
@@ -268,6 +307,6 @@ export function startGame() {
     tick(now);
     requestAnimationFrame(frame);
   }
-  if (import.meta.env.MODE === 'test') window.__game = { state, controls, game, map, mineGame };
+  if (import.meta.env.MODE === 'test') window.__game = { state, controls, game, map, mineGame, activity };
   frame(performance.now());
 }

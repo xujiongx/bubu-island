@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { Sculpture } from '../../render/art.js';
+import { timber, finish } from '../../world/surfaces.js';
 import { ground } from '../../world/land.js';
 import { mine } from '../../world/locations.js';
 import { seed } from '../../shared/math.js';
@@ -89,7 +90,8 @@ function crystal(o, x, y, z, h, lean = 0) {
     const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])).normalize();
     for (const p of pts) {
       o.pos.push(...p.toArray());
-      o.col.push(c.r, c.g, c.b);
+      const t = 0.55 + 0.64 * Math.min(1, (p.y - y) / h);
+      o.col.push(c.r * t, c.g * t, c.b * t);
       o.norm.push(...n.toArray());
     }
     o.idx.push(i, i + 1, i + 2);
@@ -110,11 +112,18 @@ function railway(o) {
   o.part('box', 0x190f20, 0, 1.51, -1.781, 3.277, 3.12, 0.476);
   o.part('box', 0x493830, 0, 0.012, -0.55, 3.2, 0.045, 3.45);
   const track = new Sculpture();
+  o.finish = finish.wood;
   for (let j = 0; j < 14; j++) {
     const z = -2.04 + 0.52 * j,
       w = 0.69 + 0.075 * z;
+    track.finish = finish.wood;
     track.part('box', z < 0 ? 0x55332a : j % 2 ? 0x935031 : 0x80482e, 0, 0.046, z, w * 2.15, 0.077, 0.228);
-    for (const side of signs) track.part('ball', iron, side * w * 0.94, 0.083, z, 0.037, 0.024, 0.037);
+    track.finish = finish.metal;
+    for (const side of signs) {
+      const rail = side * (0.526 + 0.055 * z);
+      track.part('box', 0x885239, rail, 0.093, z, 0.258, 0.032, 0.18);
+      for (const t of signs) track.part('peb', iron, rail + t * 0.095, 0.118, z, 0.032, 0.018, 0.034);
+    }
   }
   for (const side of signs) {
     track.beam('box', iron, [0.4 * side, 0.113, -2.29], [0.797 * side, 0.113, 4.92], 0.111, 0.115);
@@ -134,11 +143,14 @@ function railway(o) {
     o.part('box', bark, x, 1.6, 1.136, 0.51, 3.4, 0.59);
     o.part('box', oak, x, 1.74, 1.362, 0.407, 3.25, 0.153);
     o.beam('box', oak, [x, 2.314, 1.19], [side * 0.852, 3.36, 1.19], 0.335, 0.46);
+    o.finish = finish.metal;
     for (const y of [0.35, 0.68, 2.89]) {
       o.part('box', iron, x, y, 1.136, 0.543, 0.177, 0.656);
       for (const s of signs) o.part('ball', brass, x + s * 0.111, y, 1.47, 0.05, 0.05, 0.026);
     }
+    o.finish = finish.stone;
     o.part('box', 0x666271, x, 0.19, 1.14, 0.704, 0.42, 0.743);
+    o.finish = finish.wood;
     for (const dx of [-0.09, 0.073]) o.part('box', 0x9e512b, x + dx, 1.38, 1.442, 0.018, 0.94, 0.009);
   }
   o.part('box', bark, 0, 3.38, 1.093, 5.277, 0.524, 0.661);
@@ -152,7 +164,7 @@ function railway(o) {
   o.part('box', 0xe9973c, 0, 3.79, 1.603, 3.6, 0.988, 0.203);
   for (const s of signs)
     for (const q of signs) o.part('ball', bark, s * 1.714, 3.79 + q * 0.289, 1.704, 0.049);
-  return track.mesh(false, new T.MeshLambertMaterial({ vertexColors: true }));
+  return track.mesh(false, timber);
 }
 
 function lantern(o, lit, x, y, z, r = 1) {
@@ -179,16 +191,19 @@ function cart(o, gems) {
   const x = 2.113,
     z = 2.84;
   for (const side of signs) {
+    o.finish = finish.metal;
     for (const dz of [-0.38, 0.38]) {
       o.part('disc', iron, x + side * 0.718, 0.264, z + dz, 0.246, 0.11, 0.246, 0, 0, PI / 2);
       o.part('disc', brass, x + side * 0.789, 0.264, z + dz, 0.102, 0.053, 0.102, 0, 0, PI / 2);
     }
+    o.finish = finish.wood;
     o.part('box', 0xd5904e, x + side * 0.823, 0.823, z, 0.137, 0.725, 1.334, 0, 0, -0.234 * side);
     for (const dx of [-0.673, 0.673])
       o.part('box', iron, x + dx, 0.834, z + 0.703 * side, 0.133, 0.799, 0.072);
   }
   for (let i = 0; i < 4; i++)
     o.part('box', i % 2 ? 0xc17138 : 0xab522a, x, 0.546 + 0.181 * i, z, 1.442 + i * 0.116, 0.173, 1.359);
+  o.finish = finish.metal;
   for (const y of [0.45, 1.18]) {
     o.part('box', iron, x, y, z, y < 1 ? 1.661 : 1.974, 0.124, 1.543);
     for (const s of signs)
@@ -330,7 +345,9 @@ function outcrop(o, gems) {
       const x = s * (3.366 + rand() * 1.232),
         z = 1.682 + rand() * 0.829;
       const r = 0.09 + 0.297 * rand();
+      o.finish = finish.stone;
       stone(x, 0.055, z, r, r * 0.811, r * 0.863);
+      o.finish = finish.plain;
       o.part(
         'leaf',
         j % 2 ? 0x92c433 : 0x6cac4c,
@@ -358,6 +375,7 @@ function outcrop(o, gems) {
     }
     o.pos[i] = Math.max(-5.043, Math.min(5.043, o.pos[i]));
   }
+  o.finish = finish.stone;
   for (let j = 0; j < 17; j++) {
     const x = 4.31 * (rand() - 0.5),
       z = rand() * 1.05 - 0.881;
@@ -392,13 +410,15 @@ export function createMineExterior(scene, blocks, shade) {
   const amber = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0xea5b08 });
   root.add(railway(o));
   cart(o, gems);
+  o.finish = finish.stone;
   outcrop(o, gems);
+  o.finish = finish.metal;
   for (const s of signs) {
     o.beam('disc', iron, [s * 1.243, 2.723, 1.376], [s * 1.243, 3.251, 1.376], 0.027);
     lantern(o, lit, s * 1.243, 2.246, 1.376);
   }
   lantern(o, lit, 0, 2.017, -0.824, 0.624);
-  root.add(o.mesh(), gems.mesh(true, amber), lit.mesh(false, light));
+  root.add(o.mesh(true, timber), gems.mesh(true, amber), lit.mesh(false, light));
   if (typeof document !== 'undefined') root.add(nameplate());
   const wave = foreman(root, light);
   // A few soft pools of light avoid adding point lights to every material on the island.

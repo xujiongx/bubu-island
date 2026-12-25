@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collectHoney, honeyTotal, interaction, ready, rewardMining } from '../../src/game/progress.js';
+import {
+  collectHoney,
+  honeyTotal,
+  interaction,
+  ready,
+  rewardMining,
+  rewardEndless,
+  rewardRoom,
+  roomIds,
+  roomHoney,
+} from '../../src/game/progress.js';
 import { loadState, saveState } from '../../src/game/save.js';
 import { harbor } from '../../src/world/locations.js';
 
@@ -150,4 +160,51 @@ test('broken JSON or unavailable storage still allows play in memory', () => {
   collectHoney(state, 0);
   assert.equal(saveState(state, blocked), false);
   assert.equal(honeyTotal(state), 1);
+});
+
+test('room stars unlock a mixed voyage once, even across retries and reloads', () => {
+  const store = storage({ got: jars(21), mineBest: 1, mineHoney: 1 });
+  const state = loadState(store);
+  assert.deepEqual(state.roomBest, {});
+  assert.equal(state.endlessBest, 0);
+  assert.equal(rewardEndless(state, 1), false);
+  assert.equal(state.mineBest, 1);
+  assert.equal(rewardEndless(state, '1'), false);
+  assert.deepEqual(rewardRoom(state, 'books', 1), { first: true, unlocked: true });
+  assert.equal(ready(state), true);
+  state.tracking = false;
+  assert.deepEqual(rewardRoom(state, 'books', 3), { first: false, unlocked: false });
+  for (const n of [-1, 0, 1, 2, 3, 4, 1.5, '2']) assert.equal(rewardRoom(state, 'books', n), null);
+  assert.equal(rewardRoom(state, 'house', 2), null);
+  assert.equal(state.tracking, false);
+  assert.equal(honeyTotal(state), 24);
+  state.onIsland = state.rescued = true;
+  assert.equal(saveState(state, store), true);
+  const restored = loadState(store);
+  assert.ok(restored.onIsland && restored.rescued);
+  assert.deepEqual(restored.roomBest, { books: 3 });
+  assert.equal(restored.got.size, 21);
+  assert.equal(restored.endlessBest, 1);
+  rewardEndless(restored, 13);
+  rewardEndless(restored, 1);
+  assert.equal(restored.endlessBest, 13);
+  assert.equal(restored.mineBest, 1);
+  assert.equal(honeyTotal(restored), 30);
+});
+
+test('only known rooms and valid stars are accepted from storage', () => {
+  const state = loadState(
+    storage({
+      got: jars(21),
+      endlessBest: 1.5,
+      roomBest: { books: 2, clock: 0, art: 4, mill: 1.5, bakery: '3', boutique: 1, unknown: 3 },
+      onIsland: true,
+    }),
+  );
+  assert.deepEqual(state.roomBest, { books: 2, boutique: 1 });
+  assert.equal(state.endlessBest, 0);
+  assert.ok(!state.onIsland);
+  for (const id of roomIds) rewardRoom(state, id, 3);
+  assert.equal(roomHoney(state), 11);
+  assert.equal(state.got.size, 21);
 });

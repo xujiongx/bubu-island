@@ -2,7 +2,7 @@ import * as T from 'three';
 import { Sculpture } from '../render/art.js';
 import { seed, smooth } from '../shared/math.js';
 import { soil } from '../render/soil.js';
-import { timber } from './surfaces.js';
+import { finish, timber } from './surfaces.js';
 import { cx, cz, half, count, plateau, samples, isletGround, terrace, shopPath } from './isletGround.js';
 import { createBoutique } from '../features/wardrobe/house.js';
 
@@ -193,7 +193,9 @@ function gate(b, root, block, shadows) {
     shadows.push([x, z, 1.82, 0.38]);
     b.part('disc', 0xe0956d, x, y - 0.14, z, 0.82, 0.94, 0.82);
     b.part('disc', ivory, x, y + 0.34, z, 0.85, 0.24, 0.85);
+    b.finish = finish.metal;
     b.part('disc', gold, x, y + 0.52, z, 0.71, 0.16, 0.71);
+    b.finish = finish.tile;
     b.part('disc', colors[0], x, y + 1.25, z, 0.585, 1.44, 0.58);
     for (let i = 0; i < 10; i++) {
       const a = (i * PI) / 5;
@@ -249,7 +251,9 @@ export function createIslet(scene, blocks, atmosphere) {
   const block = (x, z, ...data) => blocks.push([x + cx, z + cz, ...data]);
   root.position.set(cx, 0, cz);
   root.name = '星贝岛';
+  b.finish = finish.tile;
   const charm = gate(b, root, block, shadows);
+  b.finish = finish.wood;
   const shopTick = createBoutique(root, block, shadows);
   for (const [x, z, h, bend] of [
     [-6.1, -5.53, 5.37, -0.86],
@@ -285,6 +289,7 @@ export function createIslet(scene, blocks, atmosphere) {
   canopy.customDepthMaterial.onBeforeCompile = rustle;
   canopy.receiveShadow = canopy.castShadow = true;
   root.add(canopy);
+  b.finish = finish.stone;
   for (const [x, z, r] of [
     [-11.5, 5.5, 1],
     [-11.8, -4.8, 0.79],
@@ -309,6 +314,7 @@ export function createIslet(scene, blocks, atmosphere) {
       shadows.push([u, v, s * 1.4, 0.39]);
     }
   }
+  b.finish = finish.tile;
   // Low flowering bushes on either side of the sand path, no obstacles around the rescue circle.
   for (let i = 0; i < 56; i++) {
     const x = rand() * 18 - 7,

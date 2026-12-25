@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { weatheredSurface } from './surfaces.js';
+import { panelData } from '../render/art.js';
+import { finish, weatheredSurface } from './surfaces.js';
 
 const { sin, cos, PI, atan2, hypot } = Math;
 const turn = 2 * PI;
@@ -13,6 +14,19 @@ const glass = 0x367086,
   vermilion = 0xae3d32;
 const cube = new THREE.BoxGeometry();
 const pebble = new THREE.IcosahedronGeometry(1, 0);
+// A curved tile with its long axis along the slope. A continuous backing
+// below the overlapping tiles closes the underside of the eaves.
+const pantile = new THREE.CylinderGeometry(1, 1, 1, 6, 1, false, -PI / 2, PI)
+  .rotateX(-PI / 2)
+  .rotateY(PI / 2);
+// These sit against the wall. The exposed half of a folded leaf is enough.
+const leaf = new THREE.BufferGeometry();
+leaf.setAttribute(
+  'position',
+  new THREE.Float32BufferAttribute([0, 1, 0, -1, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0, 1], 3),
+);
+leaf.setIndex([0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4]);
+leaf.computeVertexNormals();
 const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 export const glow = { value: 0 };
@@ -37,6 +51,8 @@ class Builder {
   colors = [];
   indices = [];
   lit = [];
+  panels = [];
+  finish = finish.auto;
 
   at(x, y, z, build, yaw = 0, roll = 0, pitch = 0) {
     const old = this.matrix;
@@ -53,6 +69,15 @@ class Builder {
     const tint = new THREE.Color(color);
     const offset = this.positions.length / 3;
     const { position, normal } = geo.attributes;
+    const tag =
+      color === glass || color === 0x649cb0
+        ? finish.glass
+        : color === brass || color === slate
+          ? finish.metal
+          : color === beam || color === oak || color === dark
+            ? finish.wood
+            : this.finish;
+    panelData(this.panels, offset, geo, sx, sy, sz, tag);
     for (let i = 0; i < position.count; i++) {
       point.fromBufferAttribute(position, i).applyMatrix4(M);
       this.positions.push(point.x, point.y, point.z);
@@ -98,6 +123,7 @@ class Builder {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
+    g.setAttribute('surface', new THREE.Float32BufferAttribute(this.panels, 4));
     g.setAttribute('lit', new THREE.Float32BufferAttribute(this.lit, 1));
     const mesh = new THREE.Mesh(g, paint);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -113,14 +139,52 @@ function roundWindow(b, x, y, z, r, trim = ivory) {
   b.box(trim, x, y, z + 0.16, r * 0.14, r * 1.69, 0.04);
 }
 
+// Overlapping cups, stems and pointed leaves stay in the building's mesh.
+function blossom(b, x, y, z, color, size, angle) {
+  for (let j = 0; j < 5; j++) {
+    const a = angle + (j * turn) / 5;
+    b.at(
+      x - sin(a) * size * 0.55,
+      y + cos(a) * size * 0.55,
+      z,
+      () => {
+        b.add(leaf, color, 0, 0, 0, size * 0.48, size * 0.67, size * 0.33);
+      },
+      0,
+      a,
+      0.28,
+    );
+  }
+  b.orb(0xffcd46, x, y, z + size * 0.31, size * 0.37);
+}
+
 function flowers(b, c = 0xff704e) {
   b.box(beam, 0, -0.635, 0.18, 1.13, 0.24, 0.32);
   b.box(oak, 0, -0.545, 0.18, 1.2, 0.09, 0.37);
+  b.box(0x412a24, 0, -0.491, 0.18, 1.09, 0.036, 0.28);
+  for (const side of [-1, 1]) {
+    b.box(slate, side * 0.449, -0.643, 0.35, 0.055, 0.22, 0.037);
+    b.orb(brass, side * 0.449, -0.662, 0.371, 0.022);
+  }
   for (let i = 0; i < 7; i++) {
-    const x = (i - 3) * 0.156;
-    b.orb(i % 2 ? 0x4b8f4d : 0x7db647, x, -0.48, 0.23, 0.19, i % 2 ? 0.17 : 0.24, 0.2);
-    b.orb(i % 3 === 1 ? ivory : c, x, -0.42 - sin(i * 2) * 0.066, 0.374, 0.11, 0.109, 0.085);
-    b.orb(brass, x, -0.413 - sin(i * 2) * 0.066, 0.439, 0.04);
+    const x = (i - 3) * 0.149,
+      y = -0.363 - sin(i * 2) * 0.074;
+    b.box(0x52813a, x, (y - 0.51) * 0.5, 0.281, 0.017, y + 0.51, 0.018);
+    for (let j = 0; j < 4; j++) {
+      const a = 1.78 * j + 0.63 * i;
+      b.at(
+        x + 0.06 * cos(a),
+        -0.478 + 0.03 * sin(a),
+        0.27 + 0.069 * sin(a),
+        () => {
+          b.add(leaf, j % 2 ? 0x659638 : 0x83b746, 0, 0, 0, 0.051, 0.128, 0.038);
+        },
+        a,
+        0.57 * sin(i + j),
+        0.39 + 0.5 * j,
+      );
+    }
+    blossom(b, x, y, 0.342, i % 3 === 1 ? ivory : c, 0.077 + 0.02 * cos(i * 5), i * 3.2);
   }
 }
 
@@ -141,13 +205,82 @@ function windowBox(b, shutters, planted = true, bloom) {
         0.127,
         () => {
           b.box(shutters, 0, 0, -0.048, 0.349, 1.07, 0.13);
-          for (const y of [-0.33, 0.33]) b.box(beam, 0, y, 0.035, 0.369, 0.066, 0.041);
-          b.box(shutters, 0, 0, 0.031, 0.072, 0.7, 0.046, sign * 0.45);
+          for (let j = -3; j <= 3; j++) {
+            b.at(0, j * 0.099, 0.047, () => b.box(shutters, 0, 0, 0, 0.29, 0.088, 0.049), 0, 0, -0.39);
+          }
+          for (const y of [-0.409, 0.409]) {
+            b.box(slate, 0, y, 0.035, 0.354, 0.049, 0.043);
+            b.orb(brass, sign * 0.119, y, 0.067, 0.021);
+          }
         },
         0.183 * sign,
       );
     }
   if (planted) flowers(b, bloom);
+}
+
+// Use the existing sill for goods so shop displays stay inside the facade.
+function storefront(b, id, c) {
+  const goods = ['bakery', 'books', 'art', 'fishing'].includes(id);
+  windowBox(b, c.doors, !goods, c.flower);
+  if (!goods) return;
+  b.box(oak, 0, -0.534, 0.247, 1.154, 0.073, 0.302);
+  if (id === 'bakery') {
+    for (let j = -1; j <= 1; j++) {
+      b.orb(0xd78b34, j * 0.331, -0.389, 0.256, 0.202, 0.125, 0.132);
+      for (let i = -1; i <= 1; i++)
+        b.box(0xffdb81, j * 0.331 + 0.079 * i, -0.342, 0.375, 0.028, 0.092, 0.016, -0.49);
+    }
+  } else if (id === 'books') {
+    for (let i = -4; i <= 4; i++) {
+      const x = i * 0.107,
+        h = 0.35 + 0.116 * cos(4 * i);
+      b.box([slate, vermilion, 0x398580, 0x5b617e][(i + 4) % 4], x, h / 2 - 0.496, 0.257, 0.101, h, 0.201);
+      for (const y of [0.04, h - 0.062]) b.box(brass, x, y - 0.496, 0.369, 0.101, 0.019, 0.021);
+    }
+  } else if (id === 'art') {
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 0.205;
+      b.box(beam, x, -0.251, 0.26, 0.019, 0.332, 0.028, -0.23);
+      b.orb(
+        [0xe65a40, 0xf6c82a, 0x86bc4a, 0x3ab5b5, 0x9663a8][i + 2],
+        x + 0.04,
+        -0.076,
+        0.261,
+        0.047,
+        0.075,
+        0.056,
+      );
+      b.at(x, -0.49, 0.29, () => b.taper(ivory, 0, 0.071, 0.18, 0.09, 8));
+    }
+  } else {
+    for (let i = 0; i < 20; i++) {
+      const a = (i * turn) / 20;
+      b.box(
+        i % 5 < 2 ? ivory : vermilion,
+        0.269 * sin(a),
+        -0.166 + 0.269 * cos(a),
+        0.304,
+        0.107,
+        0.112,
+        0.111,
+        -a,
+      );
+    }
+  }
+}
+
+function dial(b) {
+  b.disc(beam, 0, 0, 0.059, 0.487, 0.141, 24);
+  b.disc(brass, 0, 0, 0.143, 0.426, 0.069, 24);
+  b.disc(ivory, 0, 0, 0.178, 0.382, 0.036, 24);
+  for (let j = 0; j < 12; j++) {
+    const a = (j * turn) / 12;
+    b.box(beam, 0.321 * sin(a), 0.321 * cos(a), 0.199, 0.024, j % 3 ? 0.047 : 0.082, 0.016, -a);
+  }
+  b.box(beam, -0.082, 0.057, 0.223, 0.039, 0.238, 0.027, 0.964);
+  b.box(beam, 0.117, 0.084, 0.241, 0.028, 0.308, 0.021, -0.946);
+  b.orb(brass, 0, 0, 0.261, 0.044);
 }
 
 function door(b, color, frame = beam) {
@@ -156,19 +289,41 @@ function door(b, color, frame = beam) {
   b.disc(frame, 0, 1.75, -0.103, 0.725, 0.5, 20);
   b.box(dark, 0, 0.962, 0.151, 1.218, 1.576, 0.07);
   b.disc(dark, 0, 1.75, 0.151, 0.61, 0.07, 20);
+  for (let j = -5; j <= 5; j++) {
+    const a = (j * PI) / 11;
+    b.box(
+      j % 2 ? 0x966240 : 0x805539,
+      0.678 * sin(a),
+      1.749 + 0.678 * cos(a),
+      0.161,
+      0.178,
+      j ? 0.104 : 0.161,
+      0.112,
+      -a,
+    );
+  }
+  b.finish = finish.wood;
   for (let i = -3; i <= 3; i++) {
     const x = 0.165 * i;
     const h = 1.53 + Math.sqrt(0.58 ** 2 - x * x);
     b.box(color, x, 0.201 + h / 2, 0.201, 0.154, h, 0.045);
   }
+  b.finish = finish.metal;
   for (const y of [0.436, 1.32]) {
-    b.box(beam, -0.36, y, 0.236, 0.405, 0.074, 0.052);
-    b.orb(brass, -0.219, y, 0.269, 0.031);
+    b.box(slate, -0.398, y, 0.242, 0.462, 0.073, 0.049);
+    b.box(slate, -0.596, y, 0.25, 0.063, 0.144, 0.061);
+    for (const x of [-0.556, -0.39, -0.219]) b.orb(brass, x, y, 0.272, 0.025);
   }
-  b.orb(brass, 0.365, 0.987, 0.303, 0.089);
+  b.box(slate, 0.365, 0.931, 0.236, 0.121, 0.28, 0.046);
+  b.disc(brass, 0.365, 0.99, 0.266, 0.091, 0.028);
+  b.disc(0x291923, 0.365, 0.87, 0.264, 0.021, 0.021);
+  b.orb(brass, 0.365, 0.987, 0.326, 0.079);
   roundWindow(b, 0, 1.755, 0.21, 0.215, brass);
+  b.finish = finish.stone;
   b.box(0xd0b093, 0, 0.124, 0.38, 1.638, 0.262, 0.78);
   b.box(0xb28e72, 0, 0.038, 0.859, 1.838, 0.18, 0.35);
+  for (let i = -1; i <= 1; i++) b.box(i ? 0xc4a082 : 0xd6b196, i * 0.61, 0.126, 0.859, 0.598, 0.038, 0.359);
+  b.finish = finish.auto;
 }
 
 function lantern(b, x, y, z) {
@@ -177,6 +332,7 @@ function lantern(b, x, y, z) {
     b.taper(slate, -0.225, 0.104, -0.145, 0.178, 6);
     b.taper(0xffcd62, -0.15, 0.138, 0.15, 0.167, 6);
     b.taper(slate, 0.15, 0.226, 0.282, 0.065, 6);
+    b.ring(6, 0.15, () => b.box(slate, 0, 0, 0, 0.021, 0.323, 0.024));
     b.orb(brass, 0, -0.232, 0, 0.051);
   });
 }
@@ -185,14 +341,28 @@ function ivy(b, count, bloom) {
   for (let i = 0; i < count; i++) {
     const x = sin(i * 1.09) * 0.159 + 0.13 * cos(3 * i),
       y = 0.151 * i;
-    b.orb(i % 2 ? 0x438550 : 0x628f3b, x, y, 0, 0.323, 0.286, 0.231);
-    b.orb(i % 2 ? 0x86b340 : 0x749f4d, x - 0.159, y + 0.074, 0.146, 0.196, 0.13, 0.123);
-    if (i % 3 === 1) b.orb(bloom, x + 0.071, y + 0.068, 0.168, 0.12);
+    b.orb(i % 2 ? 0x385c35 : 0x557c33, x, y, 0, 0.219, 0.199, 0.172);
+    for (let j = 0; j < 8; j++) {
+      const a = i * 2.4 + (j * turn) / 8;
+      b.at(
+        x + 0.205 * cos(a),
+        y + 0.146 * sin(a),
+        0.155 + 0.052 * cos(3 * a),
+        () => {
+          b.add(leaf, [0x72aa42, 0x63933c, 0x94ba56][j % 3], 0, 0, 0, 0.088, 0.156, 0.039);
+        },
+        0.86 * cos(a),
+        a + 0.33,
+        cos(i),
+      );
+    }
+    if (i % 3 === 1) blossom(b, x + 0.061, y + 0.048, 0.243, bloom, 0.108, 0.7 * i);
   }
 }
 
 const stones = [0xab8b76, 0xd2b297, 0xb69884, 0x987b69, 0xc19d7d];
 function roundFoundation(b, r) {
+  b.finish = finish.stone;
   b.taper(stones[4], -1.1, r, 0.881, r, 24);
   for (let j = 0; j < 3; j++) {
     b.ring(
@@ -205,6 +375,7 @@ function roundFoundation(b, r) {
     );
   }
   b.taper(stones[1], 0.87, r + 0.074, 0.993, r + 0.04, 24);
+  b.finish = finish.auto;
 }
 
 function balcony(b, radius, level, rail, posts, count) {
@@ -253,7 +424,9 @@ function sails() {
         for (let i = 0; i < 6; i++) {
           const width = 0.66 + i * 0.074,
             y = 1.248 + 0.526 * i;
+          b.finish = finish.fabric;
           b.box(i === 5 ? vermilion : 0xfff8d6, -width / 2, y + 0.25, -0.052, width, 0.535, 0.051);
+          b.finish = finish.auto;
           b.box(i === 0 ? beam : oak, -width / 2, y, 0.009, width + 0.195, 0.068, 0.098);
           if (i === 4) b.box(vermilion, -width / 2, y + 0.29, -0.013, width, 0.09, 0.044);
         }
@@ -368,13 +541,23 @@ function cottageRoof(b, c) {
       0,
       () => {
         b.box(beam, (sign * length) / 2, 0, 0, length + 0.1, 0.151, 4.854);
+        b.finish = finish.tile;
+        b.box(c.tiles[0], (sign * length) / 2, 0.094, 0, length + 0.072, 0.049, 4.955);
         for (let j = 0; j < 6; j++) {
           const x = (sign * (j + 0.5) * length) / 6;
           for (let i = 0; i < 11; i++) {
             const color = c.tiles[(i * 7 + j * 11 + i * j * 2) % 4];
-            b.box(color, x, 0.119, (i - 5) * 0.451, length / 6 + 0.047, 0.146, 0.449, 0.088 * sign);
+            b.at(
+              x,
+              0.114,
+              (i - 5) * 0.451,
+              () => b.add(pantile, color, 0, 0, 0, length / 6 + 0.082, 0.129, 0.226),
+              0,
+              0.078 * sign,
+            );
           }
         }
+        b.finish = finish.auto;
         for (const half of [-1, 1]) {
           b.box(ivory, (sign * length) / 2, -0.02, half * 2.481, length + 0.155, 0.229, 0.15);
           b.box(oak, (sign * length) / 2, 0.126, half * 2.501, length + 0.152, 0.092, 0.136);
@@ -384,6 +567,17 @@ function cottageRoof(b, c) {
       -sign * angle,
     );
     b.box(beam, sign * 2.856, 2.551, 0, 0.148, 0.223, 4.781);
+    b.box(slate, sign * 3.014, 2.581, 0, 0.19, 0.074, 4.919);
+    b.box(slate, sign * 3.102, 2.654, 0, 0.033, 0.117, 4.919);
+    for (const z of [-2.09, -1.04, 0, 1.04, 2.09]) {
+      b.box(oak, sign * 2.718, 2.419, z, 0.547, 0.114, 0.13, sign * 0.628);
+      b.box(brass, sign * 3.125, 2.625, z, 0.02, 0.129, 0.049);
+    }
+    b.at(sign * 2.688, 0, -2.09, () => {
+      b.taper(slate, 0.218, 0.067, 2.364, 0.067, 9);
+      b.box(slate, sign * 0.167, 2.428, 0, 0.458, 0.117, 0.119, sign * 0.617);
+      for (const h of [0.343, 1.456, 2.281]) b.taper(brass, h, 0.078, h + 0.037, 0.078, 9);
+    });
   }
   for (let i = -5; i <= 5; i++) b.disc(c.tiles[(i + 5) % 3], 0, 4.752, i * 0.465, 0.168, 0.461, 8);
   b.at(chimney.x, 0, chimney.z, () => {
@@ -406,18 +600,37 @@ function nameplate(house) {
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#' + house.accent.toString(16).padStart(6, '0');
   ctx.fillRect(0, 0, 640, 144);
+  const patina = ctx.createLinearGradient(0, 0, 0, 144);
+  patina.addColorStop(0, '#fff7d458');
+  patina.addColorStop(0.46, '#fff7d408');
+  patina.addColorStop(1, '#370d0966');
+  ctx.fillStyle = patina;
+  ctx.fillRect(0, 0, 640, 144);
   ctx.fillStyle = ctx.strokeStyle = '#fff1bc';
   ctx.lineWidth = 5;
   ctx.strokeRect(9, 9, 622, 126);
+  ctx.lineWidth = 1.75;
+  ctx.strokeRect(17, 17, 606, 110);
+  for (const x of [39, 601])
+    for (const y of [38, 106]) {
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, turn);
+      ctx.fill();
+    }
+  ctx.shadowColor = '#3a1611c4';
+  ctx.shadowOffsetY = 4;
+  ctx.shadowBlur = 3;
   ctx.font = 'bold 86px "PingFang SC", "Microsoft YaHei", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(house.name, 320, 77);
+  ctx.fillText(house.name, 320, 77, 512);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.44),
-    new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0x777777 }));
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.95, 0.44),
+    new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0x777777 }),
+  );
   mesh.position.set(-0.956, 2.783, 2.328);
   return mesh;
 }
@@ -431,7 +644,8 @@ export function cottage(variant = 0, house) {
     b.box(beam, -0.956, 2.783, 2.189, 2.056, 0.528, 0.265);
     if (['bakery', 'flowers', 'fishing'].includes(house.id)) {
       for (let j = -3; j <= 3; j++) {
-        const x = 1.218 + j * 0.289, color = j % 2 ? ivory : house.accent;
+        const x = 1.218 + j * 0.289,
+          color = j % 2 ? ivory : house.accent;
         b.at(x, 2.414, 2.55, () => b.box(color, 0, 0, 0, 0.289, 0.076, 0.9), 0, 0, 0.38);
         b.disc(color, x, 2.251, 2.965, 0.144, 0.094);
       }
@@ -443,8 +657,38 @@ export function cottage(variant = 0, house) {
       }
     }
   }
+  b.finish = finish.plaster;
   b.box(c.wall, 0, 1.584, 0, 5.038, 2.454, 4.1);
+  b.finish = finish.stone;
   b.box(0xaf8c76, 0, -0.22, 0, 5.117, 1.178, 4.182);
+  for (let face = 0; face < 4; face++) {
+    const count = face % 2 ? 7 : 9,
+      width = face % 2 ? 4.19 : 5.17;
+    b.at(
+      0,
+      0,
+      0,
+      () => {
+        for (let j = 0; j < 2; j++)
+          for (let i = 0; i < count + j; i++) {
+            const step = width / count,
+              lo = Math.max(0, i - j * 0.5),
+              hi = Math.min(count, i + 1 - j * 0.5);
+            b.box(
+              stones[(3 * i + j + face) % 5],
+              (lo + hi) * step * 0.5 - width / 2,
+              0.191 - j * 0.328,
+              face % 2 ? 2.557 : 2.092,
+              (hi - lo) * step - 0.019,
+              0.304,
+              0.063,
+            );
+          }
+      },
+      (face * PI) / 2,
+    );
+  }
+  b.finish = finish.auto;
   b.box(beam, 0, 0.411, 0, 5.198, 0.12, 4.262);
   b.box(beam, 0, 2.735, 0, 5.21, 0.202, 4.275);
   for (const sign of [-1, 1]) {
@@ -459,9 +703,10 @@ export function cottage(variant = 0, house) {
           b.box(beam, side * 1.034, 3.305, 0.049, 0.128, 0.928, 0.181);
           b.box(beam, side * 2.19, 2.344, 0.029, 0.129, 1.018, 0.136, -0.752 * side);
         }
-        roundWindow(b, 0, 3.469, 0.05, 0.422, ivory);
+        if (house?.id === 'clock' && sign > 0) b.at(0, 3.469, 0.05, () => dial(b));
+        else roundWindow(b, 0, 3.469, 0.05, 0.422, ivory);
         b.box(beam, 0.091, 1.563, 0.008, 0.129, 2.25, 0.143);
-        b.at(1.218, 1.599, 0.031, () => windowBox(b, c.doors, true, c.flower));
+        b.at(1.218, 1.599, 0.031, () => storefront(b, sign > 0 ? house?.id : null, c));
         if (sign > 0) {
           b.at(-0.956, 0, 0, () => door(b, c.doors));
           lantern(b, -1.926, 1.848, 0.145);

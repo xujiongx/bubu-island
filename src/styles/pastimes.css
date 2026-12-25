@@ -1,0 +1,228 @@
+#pastime {
+  width: min(764px, 95vw, calc((100dvh - 190px) * 1.579 + 44px));
+  padding: 14px 18px 18px;
+  background: linear-gradient(145deg, #fffbed, #ffedc4);
+  border-color: #ffffed;
+  border-radius: 28px;
+  font-variant-numeric: tabular-nums;
+}
+#pastime[open] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 13px;
+}
+.pastimeHead,
+.pastimeStatus,
+.pastimeBottom,
+.pastimeActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pastimeHead {
+  grid-column: 1/-1;
+  grid-row: 1;
+  min-width: 0;
+}
+.pastimeHead > div {
+  flex: 1;
+}
+#pastimeName {
+  font-size: 23px;
+  margin: 1px 0 0;
+}
+#pastimeHouse {
+  color: var(--room-accent);
+  font-size: 13px;
+  letter-spacing: 2px;
+}
+.pastimeHead button {
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  border: 2px solid #efc786;
+  background: #ffe6ae;
+  z-index: 1;
+}
+.pastimeHead button svg {
+  width: 20px;
+  height: 20px;
+}
+.pastimeStatus {
+  grid-column: 2;
+  grid-row: 1;
+  margin-right: 105px;
+  border-radius: 23px;
+  background: #67402e12;
+  padding: 9px 14px;
+  gap: 17px;
+  font-size: 16px;
+}
+#pastimeProgress {
+  color: var(--room-accent);
+}
+.pastimeView {
+  position: relative;
+  grid-column: 1/-1;
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow:
+    0 3px 0 #dbb473,
+    0 0 0 3px #623d2c;
+  width: 100%;
+  aspect-ratio: 30/19;
+}
+#pastimeBoard {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+#pastime[data-phase='play'] #pastimeBoard {
+  cursor: pointer;
+}
+/* Keep the hint's footprint while a short status replaces it, so touch targets stay put. */
+#pastimeNote,
+#pastimeKeys {
+  grid-area: 2/1;
+}
+#pastimeNote {
+  color: #166847;
+  font-weight: 900;
+}
+#pastimeNote.miss {
+  color: #9f301a;
+}
+#pastimeNote:not([hidden]) + #pastimeKeys {
+  visibility: hidden;
+}
+.pastimeBottom {
+  grid-column: 1/-1;
+  justify-content: space-between;
+  gap: 17px;
+  min-height: 57px;
+}
+.pastimeCopy {
+  display: grid;
+  line-height: 1.45;
+}
+.pastimeCopy small {
+  display: block;
+  color: #896140;
+  font-size: 13px;
+  margin-top: 2px;
+}
+#pastime .pastimeActions button {
+  white-space: nowrap;
+  min-width: 100px;
+  padding: 11px 15px;
+}
+#pastime[data-phase='play'] .pastimeActions {
+  display: none;
+}
+#pastime[data-phase='won'] #pastimeTip {
+  font-size: 22px;
+  color: #995412;
+}
+@media (max-width: 580px), (max-height: 540px) {
+  #pastime {
+    padding: 11px 10px 14px;
+    border-radius: 22px;
+  }
+  #pastime[open] {
+    gap: 10px;
+  }
+  #pastimeName {
+    font-size: 18px;
+  }
+  #pastimeHouse {
+    font-size: 12px;
+  }
+  .pastimeHead {
+    gap: 5px;
+  }
+  .pastimeHead button {
+    width: 35px;
+    height: 35px;
+  }
+  .pastimeStatus {
+    margin: 0;
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: space-between;
+    padding: 5px 12px;
+    font-size: 14px;
+  }
+  .pastimeView {
+    border-radius: 14px;
+  }
+  .pastimeBottom {
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+  }
+  .pastimeCopy {
+    text-align: center;
+    font-size: 14px;
+  }
+  .pastimeCopy small {
+    font-size: 12px;
+  }
+  #pastime .pastimeActions button {
+    font-size: 14px;
+    padding: 9px 14px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #pastime {
+    width: min(97vw, calc((100dvh - 53px) * 1.579 + 248px));
+    padding: 9px 10px 12px;
+  }
+  #pastime[open] {
+    grid-template-columns: minmax(0, 1fr) clamp(176px, 30vw, 210px);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 15px;
+    row-gap: 7px;
+  }
+  .pastimeView {
+    grid-area: 1 / 1 / 4 / 2;
+  }
+  .pastimeHead,
+  .pastimeBottom,
+  .pastimeStatus {
+    grid-column: 2;
+  }
+  #pastimeName {
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+  .pastimeHead button {
+    width: 31px;
+    height: 31px;
+  }
+  .pastimeBottom {
+    align-self: stretch;
+    justify-content: space-evenly;
+    gap: 4px;
+  }
+  .pastimeCopy {
+    font-size: 13px;
+  }
+  .pastimeStatus {
+    font-size: 13px;
+    padding: 4px 9px;
+    gap: 0;
+  }
+  .pastimeActions {
+    gap: 5px;
+  }
+  #pastime .pastimeActions button {
+    min-width: 0;
+    font-size: 13px;
+    padding: 8px 9px;
+  }
+  #pastime[data-phase='won'] #pastimeTip {
+    font-size: 17px;
+  }
+}

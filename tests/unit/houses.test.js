@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Group, Scene } from 'three';
+import { Group, Scene, ShaderLib } from 'three';
 import { houses, doorAt, localPoint } from '../../src/features/houses/doors.js';
 import { createRooms } from '../../src/features/houses/rooms.js';
 import { createInterior } from '../../src/features/houses/interior.js';
@@ -157,4 +157,29 @@ test('before rescue only Bubu enters, idle redraw keeps the room still and leavi
   assert.equal(rooms.leave(), false);
   assert.equal(disposed, 1);
   assert.equal(state.airborne, false);
+});
+
+test('room lighting uses a local contact and window map, updates at dusk and releases only the local texture', () => {
+  const room = createInterior(houses.find((h) => h.id === 'bakery'));
+  const { scene } = room;
+  const material = scene.getObjectByName('地板').material;
+  const shader = { ...ShaderLib.lambert, uniforms: {} };
+  material.onBeforeCompile(shader);
+  const { floorIllumination, daylight, grainTile } = shader.uniforms;
+  const local = floorIllumination.value;
+  assert.ok(local.image.data.some((v, i) => i % 4 === 0 && v < 160));
+  assert.ok(local.image.data.some((v, i) => i % 4 === 1 && v > 220));
+  assert.equal(daylight.value, 1);
+  const camera = { position: { x: 0, z: 8 } };
+  room.frame(camera, null, 1, true);
+  assert.equal(daylight.value, 0);
+  room.frame(camera, null, 2, false);
+  assert.equal(daylight.value, 1);
+  let released = 0;
+  local.addEventListener('dispose', () => released++);
+  const shared = () => assert.fail('Shared grain map must outlive a visit');
+  grainTile.value.addEventListener('dispose', shared);
+  room.dispose();
+  grainTile.value.removeEventListener('dispose', shared);
+  assert.equal(released, 1);
 });

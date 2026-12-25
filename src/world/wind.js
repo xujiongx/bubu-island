@@ -2,6 +2,61 @@ import * as T from 'three';
 import { sin, cos, smooth } from '../shared/math.js';
 import { ground } from './land.js';
 import { sprigTexture } from './canopy.js';
+import { grain } from './surfaces.js';
+
+// Only the woody surfaces sample bark. Two projections avoid a visible seam
+// around the climbable trunk and keep the existing cutout UVs for shadows.
+function treeBark(shader) {
+  shader.uniforms.grainTile = grain;
+  shader.vertexShader =
+    'varying vec3 stemPos; varying float sideWeight;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n stemPos=position; sideWeight=normal.x*normal.x;',
+    );
+  shader.fragmentShader =
+    'varying vec3 stemPos; varying float sideWeight; uniform sampler2D grainTile;\n' +
+    shader.fragmentShader.replace(
+      '#include <alphatest_fragment>',
+      `#include <alphatest_fragment>
+      if (vMapUv.y < .04 && diffuseColor.r < .44) {
+        vec4 a=texture2D(grainTile,stemPos.yx*vec2(.395,1.23));
+        vec4 b=texture2D(grainTile,stemPos.yz*vec2(.395,1.23));
+        vec4 detail=mix(a,b,smoothstep(.08,.92,sideWeight));
+        float moss=(1.-smoothstep(.04,.76,stemPos.y)) * smoothstep(.26,.67,.62*detail.b+.38*detail.g);
+        diffuseColor.rgb*=clamp(.16+1.65*detail.a+.54*(detail.r-.5),.22,1.68);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.124,.206,.044)*(.6+detail.b),moss);
+      }`,
+    );
+}
+
+// Close-up veins and a spiral of florets use the same geometry and depth pass.
+// Fade details once several veins would land in a single pixel.
+function petals(shader) {
+  shader.vertexShader =
+    'attribute vec2 bloom; varying vec2 vBloom;\n' +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBloom=bloom;');
+  shader.fragmentShader =
+    'varying vec2 vBloom;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+    float nearFlower=1.-smoothstep(.05,.22,length(fwidth(vBloom)));
+    if(vBloom.x>2.) {
+      vec2 p=vBloom-vec2(4.,0.);
+      float r=length(p);
+      float a=atan(p.y,p.x+.00001);
+      float florets=cos(13.*a+27.*r)*cos(8.*a-32.*r);
+      diffuseColor.rgb*=1.+nearFlower*(.37*florets-.18*r);
+    } else if(vBloom.y>.1) {
+      float lines=cos(21.*vBloom.x/(.63+.4*vBloom.y));
+      float center=1.-smoothstep(0.,.067,abs(vBloom.x));
+      float base=1.-smoothstep(.53,1.2,vBloom.y);
+      diffuseColor.rgb*=1.+nearFlower*(.106*lines+.24*center);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(1.,.68,.31),base);
+    }`,
+    );
+}
 
 // Use identical displacement for the colour pass and the moving shadows. Weather
 // travels across world space, while each stem bends around its own local base.
@@ -42,7 +97,7 @@ export function plantWind() {
       transformed = (p - instanceMatrix[3].xyz) * m / vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));`,
       );
   }
-  function plant(map = null) {
+  function plant(map = null, flowers = false) {
     const mat = new T.MeshLambertMaterial({
       vertexColors: true,
       side: T.DoubleSide,
@@ -51,10 +106,13 @@ export function plantWind() {
     });
     const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
     if (map) mat.defines = depth.defines = { CANOPY: 1 };
+    if (flowers) mat.defines = { BLOOM: 1 };
     depth.onBeforeCompile = sway;
     mat.onBeforeCompile = (shader) => {
       sway(shader);
+      if (flowers) petals(shader);
       if (map) {
+        treeBark(shader);
         // Thin twigs can cover just one MSAA sample. Clamp extrapolated colour
         // at the pixel centre before gamma conversion and fog blending.
         shader.fragmentShader = shader.fragmentShader.replace(
@@ -78,6 +136,7 @@ export function plantWind() {
     broadleaf: plant(sprigTexture(false)),
     conifer: plant(sprigTexture(true)),
     herb: plant(),
+    flowers: plant(null, true),
     update(t, weather, player) {
       air.value.set(t, weather.breeze, weather.wind, weather.rain);
       feet.value.copy(player);

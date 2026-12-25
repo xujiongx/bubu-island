@@ -245,7 +245,7 @@ body:has(#mineRoom[open]) #hud {
   font-size: clamp(14px, 2.1dvh, 20px);
   color: #fff3d1;
 }
-#dropClaw {
+:is(#dropClaw, #dropClaw2) {
   background: linear-gradient(#ffdf61, #ffac2a);
   box-shadow: 0 3px #af5b2e;
   border: 2px solid #fff1bb;
@@ -255,10 +255,10 @@ body:has(#mineRoom[open]) #hud {
   padding: 0.48em 1.13em;
   font-size: 1.03em;
 }
-#dropClaw kbd {
+:is(#dropClaw, #dropClaw2) kbd {
   font-size: 0.77em;
 }
-#dropClaw.busy {
+:is(#dropClaw, #dropClaw2).busy {
   background: #ffe0ac;
 }
 
@@ -357,7 +357,7 @@ body:has(#mineRoom[open]) #hud {
     font-size: 13px;
     padding: 5px 5px 7px 15px;
   }
-  #dropClaw {
+  :is(#dropClaw, #dropClaw2) {
     padding: 0.61em 1em;
   }
   #mineStats {
@@ -374,7 +374,7 @@ body:has(#mineRoom[open]) #hud {
   }
 }
 @media (pointer: coarse), (max-width: 640px) {
-  #dropClaw kbd {
+  :is(#dropClaw, #dropClaw2) kbd {
     display: none;
   }
 }
@@ -428,7 +428,7 @@ body:has(#mineRoom[open]) #hud {
     bottom: 9px;
     padding: 4px 5px 6px 15px;
   }
-  #dropClaw {
+  :is(#dropClaw, #dropClaw2) {
     padding: 0.5em 0.85em;
   }
   .resultBadge {
@@ -478,5 +478,224 @@ body:has(#mineRoom[open]) #hud {
 @media (max-width: 340px) {
   .mineCard h1 small {
     display: none;
+  }
+}
+
+#enterEndless {
+  gap: 0.38em;
+  background: linear-gradient(#7664b8, #564492);
+  box-shadow: 0 4px 0 #392f68;
+}
+#enterEndless::before {
+  content: '∞';
+  color: #ffe597;
+  font:
+    900 1.65em/0.9 Arial,
+    sans-serif;
+}
+#timerBadge.frozen {
+  background: #bcf2ff;
+  border-color: #e2fcff;
+  color: #24516e;
+  box-shadow:
+    0 0.2em #6eb6d6,
+    0 0 1.2em #78ddff;
+}
+#mineTools {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+#mineTools button {
+  font-size: 0.94em;
+  gap: 0.28em;
+  padding: 0.44em 0.65em;
+  border-radius: 32px;
+  border: 1px solid #aba4d582;
+  background: linear-gradient(#5a4a78, #43355c);
+  box-shadow: 0 3px #140e29;
+  color: #fff6e6;
+}
+#mineTools button:disabled {
+  filter: grayscale(0.8);
+}
+#mineTools button.powered {
+  background: linear-gradient(#225370, #25465e);
+  border-color: #8bebff;
+  box-shadow: 0 0 10px #94e4ff55 inset;
+}
+#mineTools b {
+  color: #ffd988;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88em;
+  min-width: 1.36em;
+}
+#mineTools .powered b {
+  color: #97fffb;
+}
+#mineTools kbd {
+  font-size: 0.76em;
+  min-width: 1.6em;
+  height: 1.72em;
+  line-height: 1.72em;
+  padding: 0 0.36em;
+  border-radius: 5px;
+}
+#mineBoard.endless #digActions {
+  font-size: clamp(14px, min(1.5vw, 2.1dvh), 19px);
+}
+@media (max-width: 680px) {
+  #mineChoices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  #mineChoices button {
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 730px) {
+  #mineBoard.endless #digActions {
+    padding: 5px 6px 7px;
+    gap: 6px;
+    font-size: 13px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  #mineBoard.endless #digInfo {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(100% + 5px);
+    background: #201832c9;
+    padding: 4px 12px;
+    border-radius: 32px;
+    font-size: 12px;
+    pointer-events: none;
+  }
+  #mineTools button {
+    padding: 0.52em 0.6em;
+  }
+  #mineBoard.endless kbd {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  #mineTools kbd {
+    display: none;
+  }
+}
+@media (max-width: 464px) {
+  #mineTools {
+    gap: 4px;
+  }
+  #mineTools button {
+    flex-wrap: wrap;
+    width: clamp(60px, 21vw, 83px);
+    border-radius: 18px;
+    gap: 0.18em;
+    padding: 0.4em 0;
+  }
+  #mineTools svg {
+    width: 1.4em;
+    height: 1.4em;
+  }
+  #mineBoard.endless :is(#dropClaw, #dropClaw2) {
+    padding-inline: 0.68em;
+    min-width: 5.5em;
+  }
+}
+@media (max-width: 370px) {
+  #mineTools button {
+    width: 63px;
+  }
+  #mineTools span {
+    width: 100%;
+    order: 2;
+  }
+  #mineBoard.endless :is(#dropClaw, #dropClaw2) {
+    min-height: 48px;
+  }
+}
+
+#dropClaw2 {
+  background: linear-gradient(#ffc8d8, #ff8ca6);
+  border-color: #fff0f4;
+  color: #762e45;
+  box-shadow: 0 3px #ac4264;
+}
+#dropClaw2.busy {
+  background: #ffdaea;
+}
+#mineBoard.paired #dropClaw {
+  order: -1;
+}
+#mineBoard.paired #digActions {
+  padding-left: 7px;
+}
+#mineBoard:is(.paired, .endless) #digInfo {
+  min-width: 11em;
+  text-align: center;
+}
+#mineBoard.endless #digInfo {
+  min-width: 15em;
+}
+#mineBoard.paired :is(#dropClaw, #dropClaw2) {
+  gap: 0.45em;
+  padding-inline: 0.78em;
+}
+@media (max-width: 975px) {
+  #mineBoard.paired.endless kbd {
+    display: none;
+  }
+}
+@media (max-width: 840px) {
+  #mineBoard.endless kbd {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  #mineBoard.paired #goalBadge svg {
+    display: none;
+  }
+  #mineBoard.paired #goalBadge {
+    padding-inline: 0.6em;
+  }
+  #mineBoard.paired #mineStats {
+    top: calc(5px + env(safe-area-inset-top));
+  }
+}
+@media (max-width: 520px) and (max-height: 440px) {
+  #mineBoard.paired #timerBadge svg {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  #mineBoard.paired #digActions {
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  #mineBoard.paired :is(#dropClaw, #dropClaw2) {
+    font-size: 12px;
+    min-height: 44px;
+    padding-inline: 6px;
+    min-width: 0;
+  }
+  #mineBoard.paired #mineTools button {
+    width: clamp(49px, 15vw, 66px);
+    min-height: 44px;
+    padding: 4px 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+  }
+  #mineBoard.paired #mineTools span {
+    width: 100%;
+    font-size: 11px;
+    order: 2;
+  }
+}
+@media (max-width: 380px) {
+  #mineBoard.paired #digInfo {
+    font-size: 11px;
   }
 }

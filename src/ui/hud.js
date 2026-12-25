@@ -1,6 +1,7 @@
 import { honeySpots } from '../world/locations.js';
-import { honeyTotal, interaction, ready } from '../game/progress.js';
+import { honeySources, honeyTotal, interaction, ready } from '../game/progress.js';
 import { doorAt } from '../features/houses/doors.js';
+import { pastimes } from '../features/pastimes/catalog.js';
 const $ = (id) => document.getElementById(id);
 
 let timer;
@@ -17,7 +18,7 @@ export function updateHoney(state) {
   $('count').textContent = total;
   $('total').textContent = total > honeySpots.length ? '罐' : honeySpots.length;
   $('loot').classList.toggle('overflow', total > honeySpots.length);
-  $('loot').title = '主线任务 (J) · 岛上拾取 ' + state.got.size + ' 罐 · 挖矿奖励 ' + state.mineHoney + ' 罐';
+  $('loot').title = '主线任务 (J) · ' + honeySources(state);
 }
 
 export const actionLabels = {
@@ -35,6 +36,21 @@ export function updateHud(state, partner) {
   const second = !first && partner && interaction(state, partner);
   const action = first || second;
   $('interact').hidden = !action;
+  const play = $('roomPlay');
+  play.hidden = !state.room;
+  if (state.room) {
+    const id = state.room.id;
+    const title = pastimes[id].title;
+    const stars = state.roomBest[id] ?? 0;
+    if (play.dataset.id !== id || play.dataset.stars !== String(stars)) {
+      play.dataset.id = id;
+      play.dataset.stars = stars;
+      play.querySelector('span').textContent = title;
+      play.querySelector('small').textContent = stars ? '★'.repeat(stars) : '';
+      play.title = title + (stars ? ' · 最佳 ' + stars + ' 星' : ' · 首次通关得 1 罐蜂蜜');
+    }
+    play.querySelector('kbd').textContent = state.pad1 || state.p2 ? '←' : 'G';
+  }
   const text = (id, value) => {
     if ($(id).textContent !== value) $(id).textContent = value;
   };

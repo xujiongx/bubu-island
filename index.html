@@ -82,7 +82,17 @@
           <svg><use href="#up" /></svg>
         </button>
       </div>
-      <button id="interact" hidden><kbd>F</kbd><span id="actionText"></span></button>
+      <div id="worldActions">
+        <button id="roomPlay" hidden aria-haspopup="dialog">
+          <kbd>G</kbd>
+          <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10 7h12c4 0 6 6 7 14 .6 6-4 6-7 2l-2-2h-8l-2 2c-3 4-8 4-7-2C4 13 6 7 10 7Z"/>
+            <path d="M8 14h6m-3-3v6m9-1h.1m3-4h.1"/>
+          </svg>
+          <span></span><small></small>
+        </button>
+        <button id="interact" hidden><kbd>F</kbd><span id="actionText"></span></button>
+      </div>
       <div id="climbHint" role="status" hidden></div>
       <div id="crossing" role="status" hidden>
         <svg><use href="#pin" /></svg><span id="routeName"></span>
@@ -99,6 +109,7 @@
       <h1 id="gestureTitle">做个动作</h1>
       <div id="gestureList"></div>
     </dialog>
+    <dialog id="pastime" aria-labelledby="pastimeName"></dialog>
     <dialog id="shopRoom" aria-label="贝壳换装屋"></dialog>
     <dialog id="mineRoom" aria-labelledby="minerTitle">
       <section id="mineChat" class="mineCard">
@@ -119,6 +130,7 @@
           <button id="enterMine" class="primary">
             <svg><use href="#pick" /></svg>下井挖矿
           </button>
+          <button id="enterEndless" class="primary">无尽矿井</button>
         </div>
       </section>
       <div id="mineBoard" hidden>
@@ -143,7 +155,9 @@
         </div>
         <div id="digActions">
           <div id="digInfo" aria-live="polite"></div>
+          <div id="mineTools" hidden></div>
           <button id="dropClaw"><kbd>空格</kbd><span>放钩</span></button>
+          <button id="dropClaw2" hidden><kbd>Enter</kbd><span>一二放钩</span></button>
         </div>
         <div id="mineOverlay" hidden>
           <section id="mineResult" class="mineCard">

@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [需求开发进度](development-progress.md) · [游戏扩展开发约定](development-guidelines.md)
 
-游戏在浏览器里运行，使用原生 JavaScript 模块。Three.js 渲染室内外场景，cannon-es 模拟可推动的物体，Canvas 2D 绘制地图和井下抓钩小游戏。Web Audio 播放角色拟声、配乐和音效，设备可用时由本地语音朗读台词。HTML 与 CSS 负责操作界面。进度保存在当前浏览器的 `localStorage` 中。运行游戏无需后端服务。
+游戏在浏览器里运行，使用原生 JavaScript 模块。Three.js 渲染室内外场景，cannon-es 模拟可推动的物体，Canvas 2D 绘制地图、房间小游戏与井下矿场。Web Audio 播放角色拟声、配乐和音效，设备可用时由本地语音朗读台词。HTML 与 CSS 负责操作界面。进度保存在当前浏览器的 `localStorage` 中。运行游戏无需后端服务。
 
 ## 入口与运行流程
 
@@ -21,6 +21,9 @@ flowchart TD
   Start --> Shop["房主对话与试衣 · shop.js"]
   Shop -->|确认穿搭| Play
   Shop --> Preview["试衣镜与合照 · preview.js"]
+  Start --> Activities["室内小游戏 · pastimes.js"]
+  Activities -->|最佳星级| Rules
+  Shop -->|穿搭委托| Rules
   Start --> Mine["矿场对话与结算 · mine.js"]
   Start --> UI["地图、任务面板与界面提示"]
   Play --> Quest["航行、救援与跟随 · quest.js"]
@@ -45,7 +48,7 @@ flowchart TD
 
 - **探索时**，[input.js](../src/game/input.js) 与 [gamepads.js](../src/game/gamepads.js) 把键鼠、触屏和手柄操作传给 [play.js](../src/game/play.js)。每帧先计算移动、碰撞、地点发现和蜂蜜拾取，再更新任务、角色动作、特效与镜头，最后由 [scene.js](../src/game/scene.js) 渲染。小地图和状态栏按较低频率刷新。
 - **对话时**，`panelOpen()` 屏蔽探索输入，主线信件、岩叔和绒绒的交谈仍调用 `controls.frame()`。户外天气、角色动作、刚体和镜头继续更新，跳起的角色会落地。对话期间跳过地点发现和拾取。室内读信时房间动画照常运行。
-- **地图、设置、动作菜单、试衣或下井时**，暂停外景，切换设置与调整窗口时仍可按零时间步重绘。矿场和换装屋复用主循环，分别用 `mineGame.frame(now)` 和 `shop.frame(now)` 管理对话头像、抓钩计时和试衣预览。隐藏页面会停止声音并清除计时基准。
+- **地图、设置、动作菜单、房间游戏、试衣或下井时**，暂停外景，切换设置与调整窗口时仍可按零时间步重绘。房间游戏、矿场和换装屋复用主循环，由 `activity.frame(now)`、`mineGame.frame(now)` 和 `shop.frame(now)` 更新各自的画面和计时。隐藏页面会停止声音并清除计时基准。
 - **航行时**，角色移动与传送暂时锁定。[quest.js](../src/features/rescue/quest.js) 控制船、角色和镜头，靠岸后由 `play.js` 的 `arrive()` 切换岛屿、放置角色并保存。
 
 ## 按改动定位代码
@@ -58,9 +61,12 @@ flowchart TD
 | 全屏与双人探索 | [切换全屏](../src/ui/fullscreen.js)、[手柄](../src/game/gamepads.js)、[双人运动与取景](../src/game/coop.js) | [操作提示](../src/ui/gamepadHints.js)、[手柄测试](../tests/unit/gamepads.test.js)、[双人测试](../tests/unit/coop.test.js)、[浏览器测试](../tests/e2e/game.test.js) |
 | 角色物理与手电 | [移动](../src/game/playerBody.js)、[刚体](../src/game/rigidBodies.js)、[手电](../src/game/flashlight.js) | [碰撞](../src/game/collision.js)、[攀爬](../src/game/climbing.js)、[瞭望台](../src/game/lookout.js)、[物理测试](../tests/unit/physics.test.js) |
 | 房屋 | [正门](../src/features/houses/doors.js)、[进出与移动](../src/features/houses/rooms.js) | [内景](../src/features/houses/interior.js)、[陈设](../src/features/houses/furniture.js)、[外景](../src/world/decor.js)、[房间测试](../tests/unit/houses.test.js) |
+| 表面材质与室内光照 | [几何合并](../src/render/art.js)、[材料与纹理](../src/world/surfaces.js)、[地面光影](../src/features/houses/lighting.js) | [建筑](../src/world/hamlet.js)、[材质测试](../tests/unit/artwork.test.js) |
+| 房间小游戏 | [玩法目录](../src/features/pastimes/catalog.js)、[状态与判定](../src/features/pastimes/rules.js)、[界面](../src/features/pastimes/pastimes.js) | [规则测试](../tests/unit/pastimes.test.js)、[触屏与存档测试](../tests/e2e/venues.js)、[穿搭委托](../src/features/wardrobe/orders.js) |
 | 地图、指引和传送 | [map.js](../src/features/map/map.js) | [底图绘制](../src/features/map/cartography.js) 与 `play.js` 的 `travel()` |
 | 主线和交互 | [进度判断](../src/game/progress.js)、[救援流程](../src/features/rescue/quest.js) | [任务面板](../src/features/rescue/mission.js)、[状态栏与按钮](../src/ui/hud.js)、[帆船和码头](../src/features/rescue/ship.js) |
 | 井下玩法与奖励 | [矿层配置](../src/features/mining/levels.js)、[抓钩计算](../src/features/mining/dig.js)、[对话与结算](../src/features/mining/mine.js) | [矿口外景](../src/features/mining/mineArt.js)、[井下绘制](../src/features/mining/digArt.js)、[存档](../src/game/save.js) |
+| 无尽矿井与双人抓钩 | [无尽关卡](../src/features/mining/endless.js)、[道具](../src/features/mining/tools.js)、[移动目标绘制](../src/features/mining/lootArt.js) | [手柄分配](../src/game/gamepads.js)、[无尽与双人测试](../tests/unit/miningEndless.test.js) |
 | 星贝岛换装屋 | [店面与碰撞](../src/features/wardrobe/house.js)、[绒绒](../src/features/wardrobe/tailor.js)、[交谈与穿搭](../src/features/wardrobe/shop.js) | [试衣镜](../src/features/wardrobe/preview.js)、[地图目标](../src/world/locations.js)、[图标与头像](../src/features/wardrobe/art.js)、[样式](../src/styles/wardrobe.css) |
 | 声音与对话 | [音色和音节](../src/audio/synthesis.js)、[事件和播放](../src/audio/voice.js)、[重听](../src/features/dialogue/line.js) | [设置与试听](../src/ui/settings.js)、[动作顺序](../src/characters/motion.js)、[合成测试](../tests/unit/voice.test.js)、[配乐与朗读测试](../tests/unit/audio.test.js) |
 | 界面、图标和设置 | [页面结构](../index.html)、[界面逻辑](../src/ui/)、[样式入口](../src/styles/index.css) | 按钮与对话框通过元素 ID 绑定，改名时检查事件监听、样式和浏览器测试 |
@@ -89,11 +95,23 @@ flowchart TD
 - 靠近符合条件的粗树或瞭望台梯子时，攀爬控制器接管跳跃输入。树干绘制和[攀爬](../src/game/climbing.js)共用[树干截面](../src/world/trunk.js)。胸部跟随弯曲的树干中心，[四肢定位](../src/characters/grip.js)在各自的高度和角度求树皮三角形上的接触点，再调整关节。低枝限制上爬高度，陡坡处爬到木质树干下缘后松手落地。同一棵树或同一架梯子一次只能由一人占用。
 - 夜间由角色动作决定是否持灯。手电从手掌骨骼读取世界坐标，灯口的聚光灯使用平方反比衰减、柔和锥边与 512×512 阴影贴图。前方约 3.8 米处的地形高度决定俯角，转向和步态随角色更新。
 
+## 物件材质和室内光照
+
+[几何构建器](../src/render/art.js)按部件写入可选的 `surface` 顶点属性，在合并模型前记录木纹方向、端面和材质编号。室内外共享一张由固定种子生成的纹理，按部件选择木材、石材、金属、织物、玻璃、灰泥和釉面效果。户外使用 `weatheredSurface` 跟随雨水湿度，房间使用 `drySurface`。
+
+进屋时，[lighting.js](../src/features/houses/lighting.js)根据家具和墙的朝向、位置及窗格形状生成局部地面贴图。红色通道用于家具下的阴影，绿色通道保留透窗光斑。切换昼夜时只更新光色、强度和窗面，退出时释放当前房间的贴图，保留共享材质纹理。
+
 ## 房间如何切换
 
 十处门口位置由建筑坐标、朝向和局部偏移计算。地图用 `door:` 开头的临时目标指引步行，`interaction()` 判断能否进入。矿场和贝壳换装屋保留各自的对话和专用玩法。
 
 进屋时保留户外坐标与朝向，将布布和同行的一二挂入当前室内场景。房间拥有独立的镜头和时钟，按家具朝向计算碰撞，并根据相机位置隐藏前景墙。室内按帧更新钟摆、传动轴和炉火等部件，户外时钟停在进屋时刻。出门或传送时先还原角色，再释放房间几何体、材质和阴影资源。
+
+### 房间小游戏和穿搭委托
+
+- `state.room.id` 同时关联房屋、小游戏目录与通关记录。地图、室内入口和对话框共用目录里的标题。`G`、手柄方向键左和屏幕按钮都调用 `playRoom()`，释放移动输入后才打开面板。
+- `createRound` 生成局面，`move`、`act`、`advance` 分别处理移动、操作与计时。[绘制与点击区域](../src/features/pastimes/illustration.js)、[工坊玩法](../src/features/pastimes/workshop.js)和[户外主题玩法](../src/features/pastimes/landscape.js)共用 720 × 456 的逻辑画布。切换屏幕方向保留局面，失焦时自动暂停。返回后恢复原房间和角色位置。
+- 换装屋的委托走原有试衣预览。临时搭配只在副本中修改，完成三份订单后调用同一结算回调。正常试衣仍由「确认穿上」写入正式穿搭。
 
 ## 探索镜头如何跟随布布
 
@@ -109,11 +127,11 @@ flowchart TD
 
 眼睛、圆腮红和嘴型按脸部曲面定位。眼睛在睁眼、笑眼、眯眼和睡眼中切换，求助表情会隐藏另两种嘴型。[几何工具](../src/characters/geometry.js)让描边复用原网格，按整只小熊的比例控制线宽。坐下时躯干变短，颈部抵消这次缩放，头和头饰保持原比例。
 
-[角色配置](../src/characters/looks.js)中的 `bearColors` 供三维模型、头像和井下布布共用。`facePaths` 提供[头像与动作图标](../src/features/wardrobe/art.js)和[井下矿工](../src/features/mining/miner.js)共用的二维脸部轮廓、表情与眼镜。
+[角色配置](../src/characters/looks.js)中的 `bearColors` 供三维模型、头像和井下两位矿工共用。`facePaths` 提供[头像与动作图标](../src/features/wardrobe/art.js)和[井下矿工](../src/features/mining/miner.js)共用的二维脸部轮廓、表情与眼镜。
 
 1. [位置配置](../src/world/locations.js)中的 `boutique` 分别定义传送落点、店面中心和房主位置。地图和任务面板仅在星贝岛提供入口。救援交互优先，和房主交谈不会消耗蜂蜜或修改救援状态。
 2. 进屋时，[穿搭校验](../src/features/wardrobe/outfits.js)逐项复制 `state.looks`。预览用独立的三维角色，首次进入时创建并复用渲染器。双人动作共享起始时间，贴贴使用固定的左右站位。合照将室内 SVG 与当前渲染帧绘入同一张 PNG。
-3. [服饰模块](../src/characters/wardrobe.js)按变化部位重建几何体，每帧更新关节后和单独换装时都调用 `fitWardrobe()`，按坐姿调整衣袖和双脚的位置。坐下或比心时挎包移到身侧。确认时 `controls.dress()` 同步两只世界角色，再刷新头像并保存。返回岛上或重新下井时，井下布布也读取已确认的搭配。取消试衣直接丢弃副本。
+3. [服饰模块](../src/characters/wardrobe.js)按变化部位重建几何体，每帧更新关节后和单独换装时都调用 `fitWardrobe()`，按坐姿调整衣袖和双脚的位置。坐下或比心时挎包移到身侧。确认时 `controls.dress()` 同步两只世界角色，再刷新头像并保存。返回岛上或重新下井时，井下两位矿工也读取已确认的搭配。取消试衣直接丢弃副本。
 
 ## 拟声、朗读和混音
 
@@ -133,18 +151,22 @@ flowchart TD
 
 矿场有两组状态。[mine.js](../src/features/mining/mine.js) 管理对话、游戏、暂停和结算面板。[dig.js](../src/features/mining/dig.js) 管理抓钩与计时。每次进入新矿层都会创建新的抓钩状态，暂停时则保留原状态。
 
+- 经典模式使用固定五层。无尽模式向 `createDig` 传入本趟随机种子，按层号推算布局和难度。矿车、星萤晶和补给箱使用同一移动时钟，冰晶会暂停移动和倒计时。重试重建同一层并重置道具，重新下井另选种子。
+- 下井时的 `state.p2` 决定是否创建第二只钩。每只钩有独立的原点、角度、状态与载荷。判定在移动目标的参考系里计算最早接触时刻，两只钩碰到同一件物品时仅移除一次，另一只钩继续检查剩余目标。两人分别累计贡献，共用总分和道具。
+- 手柄按已分配的玩家身份分发出钩操作。P2 断开时暂停并保留双钩，允许键盘和触屏接手。同一趟内重新接入匹配的手柄可恢复 P2，恢复连接后仍需手动继续。
 - 抓钩在 `swing` 阶段摆动。第一次放钩进入 `down` 并开始倒计时，命中后进入 `haul`，落空或丢石则进入 `up`。
 - 矿石回到绞盘才计分。倒计时结束时，已经钩住的矿石仍允许收回，收回后再判断是否过关。
 - 通过一层先结算奖励，再展示通关动画和结果。重试会重新创建本层，离井会结束本趟挑战。处理动画或面板切换时，避免再次调用奖励函数。
 
 ## 从获得蜂蜜到救出一二宝
 
-[progress.js](../src/game/progress.js) 统一计算 `honeyTotal(state) = state.got.size + state.mineHoney`。当总数达到 `honeySpots.length` 时，`ready(state)` 返回真。当前门槛为 24 罐。背包保留超额蜂蜜，任务面板的进度最多显示 24 / 24。
+[progress.js](../src/game/progress.js) 统一计算 `honeyTotal(state) = state.got.size + state.mineHoney + roomHoney(state)`。当总数达到 `honeySpots.length` 时，`ready(state)` 返回真。当前门槛为 24 罐。背包保留超额蜂蜜，任务面板的进度最多显示 24 / 24。
 
 1. **在岛上拾取蜂蜜时**，`play.js` 的 `discover()` 检测距离，调用 `collectHoney(state, index)` 将点位下标加入 `got`，隐藏对应罐子并调用保存回调。重复拾取不增加数量。
-2. **在矿场挖矿时**，`dig.js` 计算抓钩运动、得分和胜负。`mine.js` 的 `finish()` 在通关时调用一次 `rewardMining(state, floor)`，累加配置中的奖励、更新最高层并立即保存。领取奖励不会隐藏地图上的蜂蜜。离井和打开结算面板都不再发奖。
-3. **判断是否开启出航指引时**，`collectHoney` 和 `rewardMining` 的返回值都表示本次操作是否首次达到门槛。即使返回 `false`，背包数量也可能已经增加。首次达标会清空手动目的地并开启任务指引，地图把目标切换到码头。
-4. **出航和救援时**，`interaction(state)` 根据位置、游泳状态和任务进度决定当前操作。靠近码头可查看条件、出航或返航。到达星贝岛后，靠近一二宝并互动会移除泡泡碰撞体，写入 `rescued` 并启用同伴跟随。救援保留蜂蜜。
+2. **在矿场挖矿时**，`dig.js` 计算抓钩运动、得分和胜负。`mine.js` 的 `finish()` 在通关时按玩法调用一次 `rewardMining` 或 `rewardEndless`，累加配置中的奖励、更新最高层并立即保存。领取奖励不会隐藏地图上的蜂蜜。离井和打开结算面板都不再发奖。
+3. **首次完成房间挑战时**，`rewardRoom` 只接受已知场所和 1 至 3 的整星。按最佳星级记录中的地点数计算蜂蜜，每个地点最多计一次。刷新纪录只更新星级。
+4. **检查出航条件时**，三种来源共用 `unlockVoyage`。首次达标会清空手动目的地并开启任务指引，地图把目标切换到码头。
+5. **出航和救援时**，`interaction(state)` 根据位置、游泳状态和任务进度决定当前操作。靠近码头可查看条件、出航或返航。到达星贝岛后，靠近一二宝并互动会移除泡泡碰撞体，写入 `rescued` 并启用同伴跟随。救援保留蜂蜜。
 
 ## 存档与兼容性
 
@@ -153,7 +175,8 @@ flowchart TD
 | 数据 | 保存方式与恢复规则 |
 | --- | --- |
 | `got`、`seen` | 运行时为集合，保存时转为数组。读档过滤无效下标并去重，风铃草甸（下标 0）默认已发现。 |
-| `mineHoney`、`mineBest` | 保存累计奖励和最高通关层数。重新下井从第一层开始，已获得的蜂蜜保留。 |
+| `mineHoney`、`mineBest`、`endlessBest` | 共用矿场累计奖励，经典与无尽分别保存最高层。旧存档的无尽纪录为 0。再次下井从第一层开始。 |
+| `roomBest` | 按房间 ID 或 `boutique` 记录最佳星级。旧档默认为空对象，读档时先过滤未知地点与非法星级，再检查出航条件。 |
 | `onIsland`、`rescued` | 分别表示身处星贝岛和已救出一二宝。只有蜂蜜达标才恢复这两个标记。航行途中刷新会回到出发岛。 |
 | `looks.bubu`、`looks.yier` | 每只按服装、头饰、配饰保存三组 `[款式下标, 颜色下标]`。旧存档采用[默认造型](../src/characters/looks.js)，损坏的款式或颜色单独回退。试穿、动作和旋转角度不保存。 |
 | `night`、`quality`、`tipsOpt` | 分别控制夜景、省电模式和操作提示。 |

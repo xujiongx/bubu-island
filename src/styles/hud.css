@@ -384,7 +384,7 @@
   height: 41px;
 }
 
-#interact,
+#worldActions,
 #climbHint,
 #crossing {
   left: 50%;
@@ -398,9 +398,37 @@
   white-space: nowrap;
   letter-spacing: 0.5px;
 }
-#interact {
+#worldActions {
   bottom: calc(6vh + 59px);
-  padding: 10px 21px 10px 15px;
+  gap: 14px;
+}
+#worldActions button {
+  border-radius: 48px;
+  gap: 8px;
+  font-size: inherit;
+  min-height: 48px;
+  padding: 10px 19px 10px 15px;
+}
+#roomPlay {
+  background: linear-gradient(#408575, #205c56);
+  color: #fff6d4;
+  border: 3px solid #fff9de;
+  box-shadow:
+    0 4px #173d3a,
+    0 7px 12px #2913095c;
+}
+#roomPlay svg {
+  width: 1.4em;
+  height: 1.4em;
+}
+#roomPlay small {
+  font-size: 0.82em;
+  color: #ffd36a;
+}
+#roomPlay small:empty {
+  display: none;
+}
+#interact {
   background: linear-gradient(#ffdb55, #ffb027);
   border: 3px solid #fffad3;
   box-shadow:
@@ -408,7 +436,7 @@
     0 7px 12px #7534144a;
 }
 #interact:hover {
-  transform: translate(-50%, -2px);
+  transform: translateY(-2px);
   filter: brightness(1.08);
 }
 #climbHint {
@@ -428,7 +456,7 @@
   background: #abedb4;
 }
 #interact:active {
-  transform: translate(-50%, 1px);
+  transform: translateY(1px);
 }
 #crossing {
   bottom: 9%;
@@ -467,13 +495,20 @@
   #shade {
     display: none;
   }
-  #interact kbd {
+  #worldActions kbd {
     display: none;
   }
-  #interact {
-    padding: 12px 20px;
+  #hud.pad #worldActions kbd {
+    display: block;
+  }
+  #worldActions {
     bottom: calc(42px + env(safe-area-inset-bottom));
     font-size: 15px;
+  }
+  #worldActions button {
+    padding: 9px 13px;
+    min-height: 42px;
+    gap: 5px;
   }
 }
 @media (max-width: 760px), (max-height: 530px) {
@@ -550,7 +585,7 @@
 }
 @media (max-width: 530px) {
   #climbHint,
-  #interact {
+  #worldActions {
     bottom: calc(145px + env(safe-area-inset-bottom));
     max-width: 95vw;
   }
@@ -577,10 +612,38 @@
     transform: scale(0.61);
   }
 }
-@media (max-height: 380px) {
+@media (max-width: 600px) {
+  #worldActions:has(#roomPlay:not([hidden])) {
+    bottom: calc(150px + env(safe-area-inset-bottom));
+    gap: 7px;
+    font-size: 13px;
+  }
+  #worldActions:has(#roomPlay:not([hidden])) button {
+    padding-inline: 10px;
+  }
+  #hud.pad #worldActions:has(#roomPlay:not([hidden])) {
+    bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+  #hud.pad #roomPlay svg {
+    display: none;
+  }
+}
+@media (max-height: 410px) and (max-width: 600px) {
+  #worldActions:has(#roomPlay:not([hidden])) {
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    flex-direction: column;
+  }
+}
+@media (max-height: 380px), (max-width: 380px) {
   #recenter {
     right: calc(116px + env(safe-area-inset-right));
     bottom: calc(75px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 495px) and (max-height: 380px) {
+  #hud:has(#roomPlay:not([hidden])) #recenter {
+    right: calc(108px + env(safe-area-inset-right));
+    bottom: calc(40px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 1020px) and (min-width: 761px) {

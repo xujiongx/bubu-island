@@ -46,6 +46,22 @@ export function sprigTexture(pine) {
       ctx.quadraticCurveTo(w * 1.8, -l * 0.4, 0, -l);
       ctx.quadraticCurveTo(-w * 1.9, -l * 0.6, 0, 0);
       ctx.fill();
+      if (!pine) {
+        ctx.fillStyle = '#46573242';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-w * 1.9, -l * 0.6, 0, -l);
+        ctx.fill();
+        ctx.strokeStyle = '#fffbca6b';
+        ctx.lineWidth = 0.94;
+        ctx.beginPath();
+        for (const side of [-1, 1])
+          for (let v = 2; v < 6; v++) {
+            ctx.moveTo(0, (-l * v) / 9);
+            ctx.lineTo(side * w * (v === 5 ? 0.62 : 0.76), (-l * (v + 1.3)) / 9);
+          }
+        ctx.stroke();
+      }
       ctx.strokeStyle = '#fffac975';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -150,7 +166,20 @@ export function tree(style) {
         const x = end[0] * 1.32,
           z = end[2] * 1.32;
         o.beam('stem', 0x654631, end, [x, y - 0.36, z], 0.018);
-        o.part('ball', i % 2 ? 0xe44121 : 0xd43a20, x, y - 0.46, z, 0.155, 0.16, 0.155);
+        o.part('fruit', i % 2 ? 0xe44121 : 0xd43a20, x, y - 0.46, z, 0.155, 0.157, 0.155);
+        o.part(
+          'peb',
+          0x83b438,
+          x + 0.069 * cos(a),
+          y - 0.271,
+          z - 0.069 * sin(a),
+          0.123,
+          0.028,
+          0.062,
+          0,
+          a,
+          0.32,
+        );
       }
     }
     tips.push({ a, t, end });

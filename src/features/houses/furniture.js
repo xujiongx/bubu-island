@@ -1,4 +1,5 @@
 import { PI, TAU, cos, sin } from '../../shared/math.js';
+import { finish } from '../../world/surfaces.js';
 
 const oak = 0xa6663d,
   pine = 0xd79651,
@@ -13,44 +14,128 @@ const colors = [red, 0x509675, gold, 0x456f9e, 0x9d565f, cream, 0xa46c43];
 const sides = [-1, 1];
 
 function bouquet(b, x, y, z, color) {
+  const phase = x * 1.7 + y * 3.3 + (color % 11);
+  b.finish = finish.tile;
   b.part('beam', 0xc16946, x, y + 0.18, z, 0.28, 0.36, 0.28, PI);
   b.cyl(0xe38e56, x, y + 0.35, z, 0.29, 0.087);
+  b.cyl(0xf7c17d, x, y + 0.307, z, 0.28, 0.022);
+  b.cyl(0x863d2b, x, y + 0.021, z, 0.211, 0.041);
+  b.finish = finish.stone;
   b.cyl(dark, x, y + 0.4, z, 0.25, 0.031);
+  b.finish = finish.plain;
   for (let j = 0; j < 6; j++) {
-    const u = 0.26 * sin(j * 2.4),
-      v = 0.26 * cos(j * 2.4);
-    const h = 0.91 + 0.094 * (j % 3);
-    b.beam('disc', 0x48754a, [x, y + 0.37, z], [x + u, y + h, z + v], 0.018);
-    b.part('leaf', j % 2 ? 0x749c48 : 0x3c8054, x + u, y + 0.57, z + v, 0.138, 0.28, 0.078, 0.65, j * 2.4);
-    b.part('ball', j % 3 ? color : cream, x + u, y + h, z + v, 0.13);
-    b.orb(gold, x + u, y + h, z + v + 0.099, 0.056);
+    const a = j * 2.4 + phase,
+      r = j ? 0.267 : 0.027;
+    const u = r * sin(a),
+      v = r * cos(a);
+    const h = j ? 0.93 + 0.14 * cos(a * 1.35 + phase) - v * 0.32 : 1.23;
+    const px = x + u,
+      py = y + h,
+      pz = z + v;
+    b.beam('stem', 0x48754a, [x + u * 0.4, y + 0.37, z + v * 0.4], [px, py, pz], 0.018);
+    for (const side of sides) {
+      const leaf = a + side * 0.64;
+      b.part(
+        'ball',
+        j % 2 ? 0x749c48 : 0x3c8054,
+        x + u * 0.64 + 0.106 * sin(leaf),
+        y + 0.59 + side * 0.06,
+        z + v * 0.64 + 0.106 * cos(leaf),
+        0.09,
+        0.199,
+        0.037,
+        0.81,
+        leaf,
+      );
+    }
+    const n = 5 + ((color + j) % 3);
+    for (let k = 0; k < n; k++) {
+      const t = a + (k * TAU) / n;
+      b.part(
+        'peb',
+        j === 2 ? cream : color,
+        px + 0.077 * sin(t),
+        py + 0.061 * cos(t),
+        pz - 0.052 * cos(t),
+        0.058,
+        0.095,
+        0.043,
+        -0.69,
+        0,
+        -t,
+      );
+    }
+    b.part('ball', gold, px, py + 0.025, pz + 0.032, 0.055);
   }
+  b.finish = finish.auto;
 }
 
 function jar(b, x, y, z, color) {
+  b.finish = finish.glass;
   b.cyl(color, x, y + 0.208, z, 0.18, 0.375);
+  b.orb(color, x, y + 0.363, z, 0.179, 0.061, 0.179);
+  b.finish = finish.fabric;
   b.cyl(cream, x, y + 0.194, z, 0.185, 0.141);
-  b.cyl(brass, x, y + 0.396, z, 0.192, 0.072);
-  b.orb(gold, x, y + 0.44, z, 0.061);
+  b.disc(color, x, y + 0.195, z + 0.183, 0.047, 0.011);
+  b.part('beam', color === red ? 0xfbe0ac : cream, x, y + 0.396, z, 0.209, 0.079, 0.209);
+  b.finish = finish.metal;
+  b.cyl(brass, x, y + 0.435, z, 0.166, 0.048);
+  b.cyl(gold, x, y + 0.46, z, 0.158, 0.012);
+  b.finish = finish.auto;
 }
 
 function loaf(b, x, y, z) {
-  b.orb(0xc86729, x, y + 0.114, z, 0.303, 0.14, 0.19);
-  b.orb(0xe69a39, x, y + 0.165, z, 0.281, 0.11, 0.18);
-  for (const dx of [-0.15, 0, 0.15])
-    b.part('orb', 0xffdb8a, x + dx, y + 0.245 - Math.abs(dx) * 0.1, z, 0.03, 0.035, 0.13, 0, 0.29);
+  const phase = sin(7.83 * x + y * 8.31 + z * 4);
+  const r = 0.266 + 0.027 * phase,
+    h = 0.133 - 0.016 * phase;
+  b.finish = finish.plaster;
+  b.orb(0xb95720, x, y + h * 0.78, z, r, h, 0.178);
+  b.orb(phase < -0.3 ? 0xcf782f : 0xe6973b, x, y + h * 1.12, z, r * 0.96, h * 0.88, 0.17);
+  for (const dx of [-0.122, 0, 0.122]) {
+    const t = y + 1.915 * h - Math.abs(dx) * 0.119;
+    b.part('orb', 0x964314, x + dx, t - 0.007, z, 0.037, 0.029, 0.112, 0, 0.39);
+    b.part('orb', 0xffda91, x + dx + 0.011, t, z, 0.024, 0.028, 0.105, 0, 0.39);
+  }
+  for (let i = 0; i < 9; i++) {
+    const u = 0.192 * sin(i * 2.4 + phase),
+      v = 0.093 * cos(i * 2.4 + phase);
+    b.part(
+      'peb',
+      cream,
+      x + u,
+      y + h * (1.12 + 0.88 * Math.sqrt(1 - (u / r) ** 2 - (v / 0.17) ** 2)),
+      z + v,
+      0.012,
+      0.009,
+      0.023,
+      0,
+      i * 1.6,
+    );
+  }
+  b.finish = finish.auto;
 }
 
 function face(b, x, y, z, r) {
   b.disc(dark, x, y, z, r, 0.19);
+  b.finish = finish.metal;
   b.disc(gold, x, y, z + 0.082, r * 0.94, 0.116);
+  b.disc(brass, x, y, z + 0.126, r * 0.85, 0.05);
+  b.finish = finish.plain;
   b.disc(cream, x, y, z + 0.139, r * 0.808, 0.045);
   for (let i = 0; i < 12; i++) {
     const a = (i * TAU) / 12;
     b.box(dark, x + r * 0.663 * sin(a), y + r * 0.663 * cos(a), z + 0.176, r * 0.064, r * 0.15, 0.03, -a);
   }
+  for (let i = 0; i < 60; i++) {
+    if (i % 5 === 0) continue;
+    const a = (i * TAU) / 60;
+    b.box(brass, x + r * 0.726 * sin(a), y + r * 0.726 * cos(a), z + 0.168, r * 0.015, r * 0.054, 0.012, -a);
+  }
+  b.finish = finish.metal;
+  b.box(red, x + r * 0.245, y - r * 0.098, z + 0.203, r * 0.022, r * 0.703, 0.02, 1.19);
   b.box(slate, x - r * 0.16, y + r * 0.135, z + 0.191, r * 0.083, r * 0.474, 0.046, 0.85);
   b.orb(brass, x, y, z + 0.221, r * 0.087);
+  b.finish = finish.auto;
 }
 
 function gear(b) {
@@ -61,6 +146,9 @@ function gear(b) {
     b.box(pine, 0.975 * sin(a), 0.975 * cos(a), 0, 0.187, 0.234, 0.226, -a);
     if (i % 2 === 0) b.box(oak, 0.45 * sin(a), 0.45 * cos(a), 0.15, 0.131, 0.85, 0.08, -a);
   }
+  b.finish = finish.metal;
+  for (let j = 0; j < 8; j++)
+    b.disc(gold, 0.805 * sin((j * PI) / 4), 0.805 * cos((j * PI) / 4), 0.118, 0.037, 0.035);
   b.disc(brass, 0, 0, 0.205, 0.29, 0.17);
   b.disc(gold, 0, 0, 0.314, 0.121, 0.105);
 }
@@ -124,6 +212,12 @@ export function furnish(house, w, d, add, moving) {
       (b) => {
         b.box(dark, 0, h / 2, -0.32, width, h, 0.12);
         for (const s of sides) b.box(oak, (width / 2 - 0.078) * s, h / 2, 0, 0.15, h, 0.76);
+        b.box(pine, 0, h + 0.041, 0, width + 0.101, 0.082, 0.842);
+        for (const side of sides) {
+          const x = side * (width * 0.5 - 0.077);
+          b.box(pine, x, h * 0.5, 0.39, 0.039, h, 0.028);
+          for (const y of [0.148, h - 0.079]) b.box(brass, x, y, 0.402, 0.159, 0.236, 0.046);
+        }
         for (let row = 0; row <= rows; row++) {
           const y = 0.18 + row * 0.717;
           b.box(oak, 0, y - 0.062, 0, width + 0.083, 0.122, 0.78);
@@ -132,12 +226,20 @@ export function furnish(house, w, d, add, moving) {
           const n = Math.floor((width - 0.29) / (kind === '书柜' ? 0.203 : kind === '面包架' ? 0.71 : 0.475));
           for (let j = 0; j < n; j++) {
             const u = ((j + 0.5) / n - 0.5) * (width - 0.29),
-              color = colors[(j * 9 + row * 3) % colors.length];
+              color = colors[(j * 9 + row * 3 + Math.floor(Math.abs(x + z) * 7) + (j % 3)) % colors.length];
             if (kind === '书柜') {
-              const height = 0.403 + 0.15 * sin(j * 7 + row * 11);
-              b.box(color, u, y + height / 2, 0, 0.186, height, 0.55);
-              b.box(gold, u, y + height * 0.81, 0.279, 0.173, 0.028, 0.02);
-            } else if (kind === '面包架') loaf(b, u, y, 0.037);
+              const height = 0.436 + 0.124 * sin(j * 3.9 + row * 11 + x);
+              const depth = 0.497 + 0.068 * cos(j * 4.3 + z + row);
+              const spine = depth / 2;
+              b.finish = finish.fabric;
+              b.box(color, u, y + height / 2, 0, 0.183, height, depth);
+              b.box(cream, u, y + height - 0.012, -0.008, 0.141, 0.025, depth - 0.044);
+              b.finish = finish.metal;
+              for (const f of [0.156, 0.819]) b.box(gold, u, y + height * f, spine, 0.175, 0.018, 0.013);
+              if ((j + row) % 3 === 0) b.box(cream, u, y + height * 0.54, spine, 0.102, 0.065, 0.016);
+              else b.box(brass, u, y + height * 0.56, spine, 0.059, 0.059, 0.016, PI / 4);
+              b.finish = finish.auto;
+            } else if (kind === '面包架') loaf(b, u, y, 0.047 + 0.074 * sin(j * 6.9 + row * 2));
             else jar(b, u, y, 0, color);
           }
         }
@@ -177,9 +279,15 @@ export function furnish(house, w, d, add, moving) {
         b.box(oak, 0, 0.68, -1.36, 1.85, 1.36, 0.18);
         for (const s of sides) b.orb(gold, s * 0.789, 1.345, -1.36, 0.107);
       }
+      b.finish = finish.fabric;
       b.box(cream, 0, y + 0.12, 0, 1.71, 0.243, 2.82);
       b.orb(0xfff8ea, 0, y + 0.306, -0.88, 0.745, 0.126, 0.375);
       b.box(accent, 0, y + 0.24, 0.456, 1.776, 0.23, 1.973);
+      b.orb(cream, 0, y + 0.343, -0.421, 0.913, 0.081, 0.124);
+      for (let j = -3; j <= 3; j++) {
+        b.box(cream, j * 0.233, y + 0.359, 1.028, 0.014, 0.006, 0.113);
+        b.box(cream, j * 0.233, y + 0.359, -0.177, 0.014, 0.006, 0.199);
+      }
       for (const v of [-0.373, 1.139, 1.251]) b.box(cream, 0, y + 0.262, v, 1.788, 0.204, 0.071);
       for (let j = -2; j <= 2; j++)
         b.part('box', gold, j * 0.31, y + 0.36, 0.362, 0.144, 0.012, 0.144, 0, PI / 4);
@@ -188,7 +296,24 @@ export function furnish(house, w, d, add, moving) {
   function hearth(x, z, oven) {
     const stove = add(oven ? '烤炉' : '壁炉', x, z, 2.39, 1.316, 3.4, (b) => {
       const brick = oven ? 0xad4f33 : 0x777777;
-      b.box(brick, 0, 1.85, -0.22, 1.55, 3.7, 0.76);
+      b.finish = finish.stone;
+      b.box(oven ? 0x814229 : 0x484447, 0, 1.85, -0.22, 1.55, 3.7, 0.76);
+      const bricks = oven ? [0xcd6f42, brick, 0xb85c39, 0xbd603f] : [0x938981, brick, 0x8d786b, 0x887f78];
+      for (let j = 0; j < 7; j++) {
+        for (let i = 0; i < (j % 2 ? 5 : 4); i++) {
+          const clip = j % 2 && (i === 0 || i === 4);
+          const x = (i - (j % 2 ? 2 : 1.5)) * 0.392;
+          b.box(
+            bricks[(i * 3 + j) % 4],
+            clip ? x * 0.875 : x,
+            2.209 + j * 0.226,
+            0.178,
+            clip ? 0.182 : 0.378,
+            0.213,
+            0.056,
+          );
+        }
+      }
       b.box(dark, 0, 0.941, 0.17, 1.94, 1.734, 0.742);
       b.box(0x382127, 0, 0.859, 0.552, 1.55, 1.33, 0.037);
       for (let i = 0; i < 6; i++) {
@@ -204,7 +329,30 @@ export function furnish(house, w, d, add, moving) {
           );
       }
       for (const y of [0.134, 1.787]) b.box(brick, 0, y, 0, 2.31, 0.265, 1.38);
+      for (let j = -4; j <= 4; j++) {
+        const a = 0.283 * j;
+        b.box(bricks[(j + 5) % 4], 0.77 * sin(a), 0.997 + 0.662 * cos(a), 0.671, 0.197, 0.356, 0.156, -a);
+      }
+      b.finish = finish.wood;
       b.box(oak, 0, 2, 0, 2.45, 0.193, 1.41);
+      b.box(pine, 0, 1.951, 0.709, 2.42, 0.046, 0.056);
+      for (let i = -1; i <= 1; i++)
+        b.part(
+          'disc',
+          0x51291c,
+          0,
+          0.328 + 0.058 * (i + 1),
+          0.641 + i * 0.043,
+          0.061,
+          0.968,
+          0.061,
+          0.13 * i,
+          0,
+          PI * 0.5 + i * 0.14,
+        );
+      b.finish = finish.metal;
+      for (let i = -4; i <= 4; i++) b.box(0x392a24, i * 0.152, 0.386, 0.804, 0.026, 0.294, 0.038);
+      for (const y of [0.346, 0.477]) b.box(slate, 0, y, 0.815, 1.398, 0.032, 0.039);
       face(b, 0, 2.905, 0.192, 0.526);
       for (const side of sides) jar(b, 0.92 * side, 2.1, 0.407, cream);
       if (oven) {
@@ -218,29 +366,81 @@ export function furnish(house, w, d, add, moving) {
       0.27,
       0.589,
       (b) => {
+        b.finish = finish.plain;
         for (let j = -3; j <= 3; j++) {
-          const height = (oven ? 0.453 : 0.845) * (1 - 0.145 * Math.abs(j));
+          const height = (oven ? 0.453 : 0.845) * (1 - 0.145 * Math.abs(j) + 0.16 * sin(j * 2.4));
           b.part('cap', 0xff6418, j * 0.17, height / 2, 0, 0.173, height, 0.115);
           b.part('cap', 0xffdd54, j * 0.17, height / 3, 0.074, 0.086, height * 0.657, 0.07);
         }
       },
       (m, t) => {
+        m.rotation.z = 0.068 * cos(t * 5.4);
         m.scale.y = 1 + 0.12 * sin(t * 9.3) + 0.072 * cos(t * 13);
       },
     );
   }
   function barrel(x, z, flower = false) {
     add('木桶', x, z, 1.05, 1.05, flower ? 2.04 : 1.23, (b) => {
-      b.cyl(oak, 0, 0.624, 0, 0.497, 1.236);
-      for (const y of [0.136, 0.972, 1.145]) b.cyl(slate, 0, y, 0, 0.525, 0.081);
-      if (flower) bouquet(b, 0, 1.241, 0, 0xff7780);
-      else b.cyl(pine, 0, 1.244, 0, 0.433, 0.029);
+      b.finish = finish.wood;
+      b.cyl(dark, 0, 0.624, 0, 0.464, 1.228);
+      for (let i = 0; i < 16; i++) {
+        const a = (i * TAU) / 16;
+        b.part(
+          'box',
+          [0x995d33, 0xb27339, 0xae682d, 0x9e5e31][i % 4],
+          0.458 * sin(a),
+          0.625,
+          0.458 * cos(a),
+          0.184,
+          1.229,
+          0.057,
+          0,
+          a,
+        );
+      }
+      b.finish = finish.metal;
+      for (const y of [0.127, 0.365, 1.083]) {
+        b.cyl(slate, 0, y, 0, 0.52, 0.083);
+        for (let i = 0; i < 10; i++) {
+          const a = (i * TAU) / 10;
+          b.part('peb', 0xb49a78, 0.524 * sin(a), y, 0.524 * cos(a), 0.026);
+        }
+      }
+      b.finish = finish.wood;
+      if (flower)
+        bouquet(
+          b,
+          0,
+          1.241,
+          0,
+          id === 'flowers'
+            ? [0xf89542, 0xe9597f, 0xfffded, 0x9b6ae0][(Math.round(z * 2) + (x < 0 ? 5 : 4)) % 4]
+            : 0xff7780,
+        );
+      else {
+        for (let i = -2; i <= 2; i++)
+          b.box(
+            i % 2 ? pine : 0xca8b49,
+            i * 0.164,
+            1.244,
+            0,
+            0.158,
+            0.031,
+            2 * Math.sqrt(0.42 ** 2 - (i * 0.164) ** 2),
+          );
+        b.cyl(oak, 0.19, 1.274, 0.183, 0.048, 0.035);
+      }
     });
   }
   function clock(x, z, r) {
     const base = add('落地钟', x, z, r * 2.28, 0.947, 2.59 + r, (b) => {
       b.box(oak, 0, 1.32, 0, r * 1.9, 2.645, 0.759);
       b.box(dark, 0, 1.137, 0.394, r * 1.27, 1.605, 0.044);
+      for (const s of sides) {
+        b.cyl(pine, s * r * 0.802, 1.11, 0.366, 0.058, 1.827);
+        b.cyl(brass, s * r * 0.48, 1.457, 0.437, 0.014, 0.929);
+        b.cyl(gold, s * r * 0.48, 0.998, 0.437, 0.055, 0.35);
+      }
       for (const y of [0.184, 1.967]) b.box(pine, 0, y, 0, r * 2.21, 0.166, 0.883);
       face(b, 0, 2.54, 0.316, r);
     });
@@ -274,6 +474,7 @@ export function furnish(house, w, d, add, moving) {
       for (const s of sides) b.box(dark, s * 1.19, 1.76, -0.21, 0.257, 3.52, 0.261);
       b.box(pine, 0, 3.55, -0.21, 2.798, 0.22, 0.313);
       b.box(dark, 0, 1.18, -0.21, 2.798, 0.16, 0.313);
+      b.finish = finish.stone;
       b.cyl(0x7e716a, 0, 0.397, 0, 1.066, 0.791);
       b.cyl(oak, 0, 0.469, 0, 1.096, 0.19);
     });
@@ -286,7 +487,13 @@ export function furnish(house, w, d, add, moving) {
       0.883,
       0,
       (b) => {
+        b.finish = finish.stone;
         b.cyl(0xb69d89, 0, 0, 0, 1.048, 0.26);
+        for (let i = 0; i < 15; i++) {
+          const a = (i * TAU) / 15;
+          b.part('box', 0x776658, 0.686 * sin(a), 0.131, 0.686 * cos(a), 0.018, 0.004, 0.602, 0, a + 0.261);
+        }
+        b.finish = finish.wood;
         b.box(dark, 0, 0.143, 0, 1.873, 0.05, 0.129);
       },
       (m, t) => {
@@ -296,20 +503,45 @@ export function furnish(house, w, d, add, moving) {
     for (const side of sides) {
       barrel(side * 2.36, -2.304);
       add('麦穗', side * 3.41, -0.733, 1.25, 1.26, 2.34, (b) => {
-        b.orb(0xe5cca1, 0, 0.593, 0, 0.612, 0.694, 0.612);
+        b.finish = finish.fabric;
+        b.orb(0xe5cca1, 0, 0.589, 0, 0.612, 0.627, 0.612);
+        for (let i = -3; i <= 3; i++)
+          b.box(0x906541, 0.129 * sin(i * 0.5), 0.592 + i * 0.066, 0.601, 0.055, 0.016, 0.038, PI / 6);
+        b.cyl(0xc49b66, 0, 0.084, 0, 0.336, 0.167);
         b.cyl(oak, 0, 1.056, 0, 0.459, 0.123);
         for (let i = 0; i < 25; i++) {
           const x = 0.485 * sin(i * 2.4),
             z = 0.446 * cos(i * 2.4),
             y = 1.657 + 0.379 * sin(i * 4.1);
           b.beam('disc', gold, [0, 0.829, 0], [x, y, z], 0.025);
-          b.orb(i % 2 ? gold : 0xf9ce68, x, y, z, 0.077, 0.273, 0.078, -x * 0.69);
+          for (let j = 0; j < 6; j++) {
+            const t = (j - 2.5) * 0.068;
+            b.part(
+              'peb',
+              j % 2 ? gold : 0xf9ce68,
+              x + x * 0.6 * t + (j % 2 ? -0.028 : 0.028),
+              y + t,
+              z + 0.5 * z * t,
+              0.054,
+              0.111,
+              0.043,
+              0,
+              0,
+              (j % 2 ? 0.51 : -0.51) - x * 0.69,
+            );
+          }
         }
       });
     }
   } else if (id === 'light') {
     const beacon = add('灯塔透镜', 0, -3.07, 2.44, 1.79, 3.62, (b) => {
+      b.finish = finish.metal;
       b.cyl(slate, 0, 0.617, 0, 1.121, 1.23);
+      for (let i = 0; i < 10; i++) {
+        const a = (i * TAU) / 10;
+        b.cyl(0x665441, 1.117 * sin(a), 0.639, 1.117 * cos(a), 0.029, 0.916);
+        for (const y of [0.149, 1.14, 1.363, 2.945]) b.orb(gold, 1.154 * sin(a), y, 1.154 * cos(a), 0.042);
+      }
       for (const y of [0.149, 1.14, 1.363, 2.945]) b.cyl(brass, 0, y, 0, 1.153, 0.14);
       b.part('cap', red, 0, 3.246, 0, 1.234, 0.555, 1.234);
       b.orb(gold, 0, 3.59, 0, 0.136);
@@ -322,6 +554,7 @@ export function furnish(house, w, d, add, moving) {
       2.15,
       0,
       (b) => {
+        b.finish = finish.glass;
         for (let i = -4; i <= 4; i++)
           b.cyl(i % 2 ? 0xffffaa : 0xffc24e, 0, i * 0.156, 0, 0.848 - 0.063 * Math.abs(i), 0.168);
         for (let i = 0; i < 8; i++) b.cyl(slate, sin((i * PI) / 4), 0, cos((i * PI) / 4), 0.049, 1.535);
@@ -427,6 +660,19 @@ export function furnish(house, w, d, add, moving) {
         b.box(oak, 0, 2.271, 0, 0.093, 4.039, 0.109, s * 1.043);
         b.orb(pine, s * 1.605, 1.318, 0, 0.194, 0.465, 0.114, s * 1.043);
       }
+      b.finish = finish.fabric;
+      const knot = (i, j) => [
+        i * 0.251,
+        3.19 - j * 0.258 - 0.73 * cos(i * 0.163),
+        -0.132 + 0.09 * cos(i * 0.331 + j * 0.91),
+      ];
+      for (let j = 0; j < 6; j++)
+        for (let i = -9; i <= 9; i++) {
+          if ((i + j) % 2 !== 0) continue;
+          for (const s of sides)
+            if (Math.abs(i + s) <= 9) b.beam('stem', 0xba8c56, knot(i, j), knot(i + s, j + 1), 0.013);
+          if (j === 0) b.orb(i % 4 ? cream : red, ...knot(i, j), 0.069);
+        }
       for (let i = 0; i < 24; i++) {
         const a = (i * TAU) / 24;
         b.box(i % 6 < 3 ? red : cream, sin(a) * 0.675, 2.348 + cos(a) * 0.675, 0.18, 0.312, 0.228, 0.2, -a);
@@ -486,7 +732,11 @@ export function furnish(house, w, d, add, moving) {
       0.31,
       (b) => {
         b.cyl(dark, 0, -0.235, 0, 0.024, 0.47);
+        b.finish = finish.glass;
         b.cyl(0xffd260, 0, -0.851, 0, 0.313, 0.649);
+        b.finish = finish.metal;
+        for (let i = 0; i < 8; i++)
+          b.cyl(brass, 0.32 * sin((i * PI) / 4), -0.851, 0.32 * cos((i * PI) / 4), 0.017, 0.69);
         for (const h of [-0.486, -1.186]) b.cyl(slate, 0, h, 0, 0.365, 0.107);
       },
       (m, t) => {

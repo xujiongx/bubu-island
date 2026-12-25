@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { finish, timber } from '../../world/surfaces.js';
 import { Sculpture } from '../../render/art.js';
 
 const oak = 0x9c5129,
@@ -10,7 +11,6 @@ const teal = 0x128c87,
   gold = 0xffbb2f,
   white = 0xfff6dc;
 const { sin, cos, PI } = Math;
-const enamel = new T.MeshLambertMaterial({ vertexColors: true });
 
 function polygon(model, tint, ...points) {
   const start = model.pos.length / 3,
@@ -187,16 +187,21 @@ export function createShip() {
   const root = new T.Group(),
     o = new Sculpture();
   root.name = '蜂蜜号';
+  o.finish = finish.auto;
   hull(o);
+  o.finish = finish.wood;
   const mast = 0.86;
   o.part('beam', oak, 0, 1.37, mast, 0.089, 1.58, 0.089);
   o.part('disc', oak, 0, 4.314, mast, 0.057, 0.565, 0.057);
   o.part('disc', dark, 0, 0.717, mast, 0.18, 0.195, 0.18);
+  o.finish = finish.metal;
   o.part('disc', gold, 0, 0.85, mast, 0.14, 0.08, 0.14);
   o.part('orb', gold, 0, 4.615, mast, 0.093);
-  for (let i = 0; i < 6; i++) o.part('disc', sand, 0, 0.93 + i * 0.051, mast, 0.106, 0.042, 0.106);
+  o.finish = finish.fabric;
+  for (let i = 0; i < 6; i++) o.part('hoop', sand, 0, 0.93 + i * 0.051, mast, 0.097, 0.194, 0.097);
   const rig = new T.Group(),
     yard = new Sculpture();
+  yard.finish = finish.auto;
   rig.position.z = mast;
   rig.rotation.y = 0.38;
   for (const [r, h] of [
@@ -207,7 +212,7 @@ export function createShip() {
     yard.part('disc', gold, 0, h, 0.041, 0.105, 0.113, 0.105);
     for (const sign of [-1, 1]) yard.part('orb', gold, r * sign, h, 0.11, 0.068);
   }
-  rig.add(yard.mesh(true, enamel), sail());
+  rig.add(yard.mesh(true, timber), sail());
   const flagGeo = new T.PlaneGeometry(1, 1, 9, 1),
     fp = flagGeo.attributes.position;
   const flag = new T.Mesh(flagGeo, new T.MeshLambertMaterial({ color: red, side: T.DoubleSide }));
@@ -231,7 +236,7 @@ export function createShip() {
   };
   update(0);
   root.userData.update = update;
-  root.add(o.mesh(true, enamel), rig, flag);
+  root.add(o.mesh(true, timber), rig, flag);
   return root;
 }
 // Local X runs out from the beach. The last 3.5 metres are kept clear for boarding.
@@ -244,6 +249,7 @@ export function createDock(length = 7) {
     step = length / count;
   for (let i = 0; i < count; i++) {
     const x = (i + 0.5) * step;
+    o.finish = finish.wood;
     o.part(
       'box',
       [0xe29d52, 0xd68548, 0xd99046, 0xe8aa64][i % 4],
@@ -254,8 +260,10 @@ export function createDock(length = 7) {
       0.19,
       3.266 + 0.031 * sin(i * 37),
     );
+    o.finish = finish.metal;
     for (const side of [-1, 1]) o.part('disc', dark, x, 0.643, 1.215 * side, 0.034, 0.009, 0.034);
   }
+  o.finish = finish.wood;
   star(o, length - 1, 0.649, 0, 0.665, true);
   for (const side of [-1, 1]) {
     const z = side * 1.469;
@@ -264,15 +272,21 @@ export function createDock(length = 7) {
     for (let j = 0; j < posts; j++) {
       const space = (length - 4.05) / (posts - 1),
         x = 0.34 + j * space;
+      o.finish = finish.wood;
       o.part('disc', oak, x, 0.36, z, 0.128, 2.373, 0.128);
       o.part('disc', dark, x, 1.481, z, 0.162, 0.148, 0.162);
       o.part('disc', maple, x, 1.558, z, 0.161, 0.052, 0.161);
-      for (let k = 0; k < 3; k++) o.part('disc', sand, x, 1.175 + k * 0.071, z, 0.14, 0.054, 0.14);
+      o.finish = finish.metal;
+      o.part('disc', teal, x, 0.772, z, 0.14, 0.166, 0.14);
+      o.part('disc', gold, x, 0.841, z, 0.147, 0.024, 0.147);
+      o.finish = finish.fabric;
+      for (let k = 0; k < 3; k++) o.part('hoop', sand, x, 1.175 + k * 0.071, z, 0.138, 0.25, 0.138);
       if (j > 0) {
         const sag = (t) => [x - space * t, 1.249 - 0.23 * sin(t * PI), z];
         for (let k = 0; k < 6; k++) o.beam('disc', sand, sag(k / 6), sag((k + 1) / 6), 0.033);
       }
       if (j === posts - 1) {
+        o.finish = finish.metal;
         o.part('disc', teal, x, 1.624, z, 0.17, 0.099, 0.17);
         o.part('disc', gold, x, 1.694, z, 0.155, 0.048, 0.155);
         lights.part('disc', white, x, 1.907, z, 0.135, 0.382, 0.135);
@@ -283,10 +297,11 @@ export function createDock(length = 7) {
         o.part('orb', gold, x, 2.253, z, 0.062);
       }
     }
+    o.finish = finish.wood;
     o.part('disc', oak, length - 0.213, -0.197, z, 0.146, 1.244, 0.146);
   }
   const mat = new T.MeshLambertMaterial({ color: 0xffdc89, emissive: 0xffb32c });
-  root.add(o.mesh(true, enamel));
+  root.add(o.mesh(true, timber));
   if (lights.pos.length) root.add(lights.mesh(false, mat));
   root.userData.update = (t, night = 0) => {
     mat.emissiveIntensity = 0.35 + night * (1.21 + 0.09 * sin(2.7 * t));

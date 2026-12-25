@@ -5,7 +5,7 @@ import { ground, road, buildings } from './land.js';
 import { mine, honeySpots, places } from './locations.js';
 import { petalDrift, plantWind } from './wind.js';
 import { tree, shrub } from './canopy.js';
-import { timber } from './surfaces.js';
+import { finish, timber } from './surfaces.js';
 import { seed, sin, cos, TAU } from '../shared/math.js';
 
 function mushroom() {
@@ -26,25 +26,32 @@ function flower(color, type = 'wild') {
   const o = new Sculpture(),
     h = sunflower ? 1.52 : island ? 0.56 : 0.42;
   o.part('stem', 0x4d782f, 0, h * 0.49, 0, sunflower ? 0.04 : 0.014, h, sunflower ? 0.04 : 0.014);
-  for (const s of [-1, 1])
-    o.part(
-      'peb',
-      0x61903b,
-      0.072 * s * h * 2.3,
-      0.44 * h + s * 0.049,
-      0,
-      0.305 * h,
-      0.094 * h,
-      0.14 * h,
-      0,
-      0.36,
-      s * 0.56,
-    );
+  // A folded blade with a bright midrib, a drooping tip and a darker base.
+  for (let j = 0; j < 3; j++) {
+    const k = o.pos.length / 3,
+      a = j * 2.4 + 0.41,
+      base = h * (0.23 + j * 0.183);
+    for (const [x, y, z, t] of [
+      [0.233, 0.145, 0, 1.32],
+      [0, 0, 0, 0.41],
+      [0.155, 0.067, -0.118, 0.82],
+      [0.31, 0.134, -0.081, 1.14],
+      [0.467, 0.106, 0, 1.24],
+      [0.31, 0.134, 0.081, 0.92],
+      [0.155, 0.067, 0.118, 0.72],
+    ]) {
+      o.pos.push(h * (x * cos(a) + z * sin(a)), base + h * y, h * (z * cos(a) - x * sin(a)));
+      o.col.push(0.114 * t, 0.283 * t, 0.032 * t);
+    }
+    for (let i = 0; i < 6; i++) o.idx.push(k, k + 1 + ((i + 1) % 6), k + 1 + i);
+  }
   const n = sunflower ? 16 : island ? 5 : 8,
     tilt = sunflower ? 1.23 : 0.57,
     r = sunflower ? 0.27 : island ? 0.175 : 0.093,
     width = sunflower ? 0.29 : island ? 0.97 : 0.46;
   // Build each flower face-up, then lean the whole bloom toward the light.
+  // Petal coordinates stay local to each flower as the wind bends the stem.
+  const bloom = new Array((o.pos.length / 3) * 2).fill(0);
   const tint = new T.Color();
   function point(x, y, z, rgb, light = 1) {
     o.pos.push(r * x, h + r * (y * cos(tilt) + z * sin(tilt)), r * (z * cos(tilt) - y * sin(tilt)));
@@ -57,6 +64,7 @@ function flower(color, type = 'wild') {
       k = o.pos.length / 3,
       curl = 0.15 + 0.19 * sin(2.3 * i);
     function petal(x, rise, z, light) {
+      bloom.push(x, z);
       point(z * sin(a) + width * x * cos(a), rise, z * cos(a) - width * x * sin(a), color, light);
     }
     petal(0, 0.01, 1.19, 0.85);
@@ -69,21 +77,26 @@ function flower(color, type = 'wild') {
     for (let j = 0; j < 6; j++) o.idx.push(k, k + 1 + j, k + 1 + ((j + 1) % 6));
   }
   const core = o.pos.length / 3;
+  bloom.push(4, 0);
   point(0, 0.32, 0, sunflower ? 0x5e2b18 : 0xffeb5d);
   for (let i = 0; i < n; i++) {
     const a = (i * TAU) / n,
       p = core + 1 + i * 2,
       q = core + 1 + ((i + 1) % n) * 2;
+    bloom.push(4 + 0.66 * sin(a), 0.66 * cos(a), 4 + sin(a), cos(a));
     point(0.54 * sin(a), 0.28, 0.54 * cos(a), sunflower ? 0x9b4e1a : 0xffba26, i % 2 ? 0.76 : 1.08);
     point(0.8 * sin(a), -0.08, 0.8 * cos(a), sunflower ? 0xd07c18 : 0xe08709);
     o.idx.push(core, p, q, p, p + 1, q, q, p + 1, q + 1);
   }
   const geometry = o.geo().deleteAttribute('normal');
+  geometry.setAttribute('bloom', new T.Float32BufferAttribute(bloom, 2));
   geometry.computeVertexNormals();
   return geometry;
 }
 function stone() {
-  const o = new Sculpture().part('leaf', 0xffffff, 0, -0.03, 0, 0.97, 0.82, 0.82);
+  const o = new Sculpture();
+  o.finish = finish.stone;
+  o.part('leaf', 0xffffff, 0, -0.03, 0, 0.97, 0.82, 0.82);
   for (let i = 0; i < o.pos.length; i += 3) {
     const x = o.pos[i],
       y = o.pos[i + 1],
@@ -92,7 +105,10 @@ function stone() {
     o.pos[i] += 0.14 * y + 0.12 * facet;
     o.pos[i + 1] = Math.min(0.63, y + 0.09 * facet) - 0.12 * z;
     const light = 0.84 + 0.45 * y + facet * 0.17;
-    o.col[i] = o.col[i + 1] = o.col[i + 2] = light;
+    const moss = Math.max(0, 0.45 - y) * Math.max(0, 0.5 + facet * 0.5);
+    o.col[i] = light * (1 - 0.3 * moss);
+    o.col[i + 1] = light * (1 + 0.08 * moss);
+    o.col[i + 2] = light * (1 - 0.54 * moss);
   }
   return o.geo();
 }
@@ -137,7 +153,18 @@ function grass(rand) {
       dz = s * sin(a),
       h = 0.09 + rand() * 0.25;
     pos.push(x + dx, -0.044, z + dz, x + dz * 4.1, h, z - dx * 4.1, x - dx, -0.044, z - dz);
-    color.push(0.085, 0.19, 0.04, 0.51, 0.69, 0.19, 0.085, 0.19, 0.04);
+    const age = 0.5 + 0.5 * sin(a + 13 * i);
+    color.push(
+      0.044,
+      0.116,
+      0.018,
+      0.34 + 0.29 * age,
+      0.55 + 0.21 * age,
+      0.12 + 0.045 * age,
+      0.104,
+      0.261,
+      0.035,
+    );
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -398,6 +425,7 @@ export function flora(scene, blocks, shade, garden) {
     if (geo === trees.pine) wind.conifer(m);
     else if (geo.attributes.uv) wind.broadleaf(m);
     else if (geo === rock) m.material = timber;
+    else if (geo.attributes.bloom) wind.flowers(m);
     else if (geo !== mush) wind.herb(m);
   });
   function tick(camera, t, weather, player, lowPower) {

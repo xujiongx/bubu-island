@@ -1,7 +1,7 @@
 import { honeySpots, places } from '../world/locations.js';
 import { floors } from '../features/mining/levels.js';
 import { copyLooks } from '../features/wardrobe/outfits.js';
-import { ready } from './progress.js';
+import { ready, roomIds } from './progress.js';
 import { weatherNames } from '../world/weather.js';
 
 const storageKey = 'bubu-windbell-v1';
@@ -13,6 +13,8 @@ export function loadState(storage) {
     looks: copyLooks(),
     mineHoney: 0,
     mineBest: 0,
+    endlessBest: 0,
+    roomBest: {},
     onIsland: false,
     rescued: false,
     sailing: false,
@@ -47,6 +49,11 @@ export function loadState(storage) {
   if (Number.isSafeInteger(save.mineHoney) && save.mineHoney > 0) state.mineHoney = save.mineHoney;
   if (Number.isInteger(save.mineBest) && save.mineBest >= 1 && save.mineBest <= floors.length)
     state.mineBest = save.mineBest;
+  if (Number.isSafeInteger(save.endlessBest) && save.endlessBest > 0) state.endlessBest = save.endlessBest;
+  for (const id of roomIds) {
+    const stars = save.roomBest?.[id];
+    if (Number.isInteger(stars) && stars >= 1 && stars <= 3) state.roomBest[id] = stars;
+  }
   if (ready(state)) {
     state.onIsland = save.onIsland === true;
     state.rescued = save.rescued === true;
@@ -80,6 +87,8 @@ export function saveState(state, storage) {
         rescued,
         mineHoney,
         mineBest,
+        endlessBest: state.endlessBest,
+        roomBest: state.roomBest,
       }),
     );
     return true;

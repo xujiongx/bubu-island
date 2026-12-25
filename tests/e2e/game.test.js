@@ -9,6 +9,9 @@ import { build } from 'vite';
 import { houses } from '../../src/features/houses/doors.js';
 import { floor } from '../../src/world/land.js';
 import { boutique } from '../../src/world/locations.js';
+import { venues } from './venues.js';
+import { labels } from '../../src/characters/looks.js';
+import { swatches } from '../../src/features/wardrobe/outfits.js';
 import { playerRadius } from '../../src/game/collision.js';
 
 // A separate build keeps test hooks out of dist and prevents one run from overwriting another.
@@ -92,6 +95,16 @@ async function runInChrome(t, url) {
     await scenario('gamepad hotplug, local co-op, indoor controls and reconnect', desktop, controllers);
     await scenario('exploration, settings, pickups, legacy saves and rescue', desktop, explore);
     await scenario('mine dialogue, pause, retry, payouts and mixed-source voyage', desktop, mine);
+    await scenario(
+      'two independent mine hooks, gamepad roles, equipment, disconnect and payouts',
+      desktop,
+      pairedMine,
+    );
+    await scenario('endless moving targets, tools, retry and independent records', mobile, endless);
+    await scenario('all room games, touch controls, replays and saved stars', mobile, (p) =>
+      venues(p, { position, getState, reloadGame }),
+    );
+    await scenario('tailor commissions preserve both real outfits and award stars', mobile, tailorOrders);
     await scenario('touch input and responsive layouts', mobile, touchControls);
     await scenario('touch orbit, pinch, thumbstick and recenter', mobile, touchCamera);
     await scenario('island weather, pause, night and power saving across touch layouts', mobile, weather);
@@ -170,8 +183,7 @@ async function fullscreen(p) {
   await active(false);
 }
 
-async function controllers(p) {
-  await p.evaluate(listen);
+async function connectPads(p) {
   await p.click('#world');
   await p.evaluate(() => {
     window.connectPad = () => ({
@@ -196,6 +208,12 @@ async function controllers(p) {
       [button, pad],
     );
   await p.waitForFunction(() => window.__game.state.pad1);
+  return press;
+}
+
+async function controllers(p) {
+  await p.evaluate(listen);
+  const press = await connectPads(p);
   assert.match(await p.textContent('#tips'), /Start/);
   await p.evaluate(() => {
     window.pads[0].axes[1] = -1;
@@ -243,6 +261,13 @@ async function controllers(p) {
   await p.waitForFunction(() => document.querySelector('#actionText').textContent.includes('P2'));
   await press(2);
   await p.waitForFunction(() => !!window.__game.state.room);
+  await press(14);
+  await p.waitForSelector('#pastime[data-phase="ready"]');
+  await press(0);
+  await press(9);
+  await p.waitForSelector('#pastime[data-phase="paused"]');
+  await press(1);
+  await p.waitForSelector('#pastime', { state: 'hidden' });
   await p.evaluate(() => {
     window.pads[0].axes[1] = -1;
   });
@@ -1056,4 +1081,183 @@ async function touchControls(m) {
   await m.tap('#pauseDig');
   await m.tap('#leaveMine');
   assert.equal(await m.isVisible('#mineRoom'), false);
+}
+
+async function tailorOrders(p) {
+  await loadIsland(p, true);
+  const original = (await getState(p)).looks;
+  await p.tap('#loot');
+  await p.tap('#tailorLink');
+  await p.tap('#interact');
+  await p.tap('#takeOrders');
+  await p.tap('#wearLooks');
+  assert.match(await p.textContent('#orderHint'), /再看看/);
+  for (let step = 0; step < 3; step++) {
+    if (step === 1) await p.setViewportSize({ width: 844, height: 390 });
+    if (step === 2) await p.setViewportSize({ width: 390, height: 844 });
+    const chips = p.locator('#orderItems button');
+    const items = await chips.allTextContents();
+    assert.equal(items.length, step + 1);
+    for (const [i, text] of items.entries()) {
+      await chips.nth(i).tap();
+      const color = swatches.findIndex((name) => text.startsWith(name));
+      const item = labels[i].indexOf(text.slice(swatches[color].length));
+      assert.ok(color >= 0 && item > 0);
+      await p.locator('#styles button').nth(item).tap();
+      await p.locator('#swatches button').nth(color).tap();
+    }
+    await p.tap('#wearLooks');
+  }
+  assert.match(await p.textContent('#orderTitle'), /★★$/);
+  assert.match(await p.textContent('#orderHint'), /蜂蜜 \+1/);
+  await p.tap('#wearLooks');
+  assert.equal(await p.locator('#orderItems button').count(), 1);
+  await p.tap('#cancelLooks');
+  await reloadGame(p);
+  const saved = await getState(p);
+  assert.deepEqual(saved.looks, original);
+  assert.deepEqual(saved.roomBest, { boutique: 2 });
+  assert.ok(saved.rescued && saved.onIsland);
+}
+
+async function enterShaft(p) {
+  await p.keyboard.press('j');
+  await p.click('#mineLink');
+  await p.waitForSelector('#interact');
+  await p.keyboard.press('f');
+  await p.waitForSelector('#mineChat');
+}
+
+// Speed up only the animation clock. Cast from each player's own origin and
+// let ordinary hook motion, collisions and the winch determine the result.
+async function clearLayer(p) {
+  const outcome = await p.evaluate(() => {
+    const { mineGame } = window.__game,
+      d = mineGame.dig;
+    let now = performance.now();
+    for (let i = 0; i < 1800 && !d.result; i++) {
+      const hooks = d.p2 ? [d, d.p2] : [d];
+      for (const [index, h] of hooks.entries()) {
+        const aligned = (o) =>
+          o.type !== 'stone' && Math.abs(Math.atan2(o.x - h.origin, o.y) - h.angle) < 0.031;
+        if ((h.phase === 'swing' && d.items.some(aligned)) || h.load?.type === 'stone')
+          document.getElementById(index ? 'dropClaw2' : 'dropClaw').click();
+      }
+      now += hooks.some((h) => h.phase === 'swing') ? 1000 / 35 : 100;
+      mineGame.frame(now);
+    }
+    return { result: d.result, score: d.score, contribution: d.contribution, layout: d.level.layout };
+  });
+  assert.equal(outcome.result, 'won', JSON.stringify(outcome));
+  assert.equal(outcome.score, outcome.contribution[0] + outcome.contribution[1]);
+  await p.waitForSelector('#mineOverlay');
+}
+
+async function pairedMine(p) {
+  const press = await connectPads(p);
+  await press(9);
+  await enterShaft(p);
+  await p.click('#enterMine');
+  await p.waitForSelector('#dropClaw2');
+  await press(0);
+  assert.ok(
+    await p.evaluate(() => {
+      const d = window.__game.mineGame.dig;
+      return d.phase === 'swing' && d.p2.phase !== 'swing' && d.origin < 0 && d.p2.origin > 0;
+    }),
+  );
+  await p.keyboard.press('Space');
+  await clearLayer(p);
+  assert.equal((await getState(p)).mineHoney, 1);
+  await p.click('#leaveMine');
+  await p.evaluate(() => {
+    window.pads.push(window.connectPad());
+  });
+  await p.waitForFunction(() => window.__game.state.pad1);
+  await p.keyboard.press('f');
+  await p.click('#enterEndless');
+  await p.waitForSelector('#dropClaw2');
+  await press(4);
+  await press(3, 1);
+  await press(5);
+  assert.ok(
+    await p.evaluate(async () => {
+      const d = window.__game.mineGame.dig;
+      const button = window.pads.map((p) => p.buttons[0]);
+      for (const b of button) b.pressed = true;
+      await new Promise(requestAnimationFrame);
+      for (const b of button) b.pressed = false;
+      return (
+        d.phase !== 'swing' &&
+        d.p2.phase !== 'swing' &&
+        d.active.winch > 0 &&
+        d.active.frost > 0 &&
+        d.tools.magnet === 0
+      );
+    }),
+  );
+  await p.evaluate(() => {
+    window.pads[0] = null;
+  });
+  await p.waitForSelector('#mineOverlay');
+  assert.ok(!(await getState(p)).p2);
+  await p.evaluate(() => {
+    window.pads[0] = window.connectPad();
+  });
+  await p.waitForFunction(() => window.__game.state.p2 && window.__game.state.pad1);
+  assert.ok(await p.isVisible('#mineOverlay'));
+  await p.click('#digNext');
+  await p.evaluate(() => {
+    window.pads[0] = null;
+  });
+  await p.waitForSelector('#mineOverlay');
+  assert.ok(!(await getState(p)).p2);
+  await p.click('#digNext');
+  await clearLayer(p);
+  const saved = await getState(p);
+  assert.deepEqual([saved.mineHoney, saved.mineBest, saved.endlessBest], [2, 1, 1]);
+  await p.click('#leaveMine');
+  await p.keyboard.press('f');
+  await p.click('#enterMine');
+  assert.equal(await p.isVisible('#dropClaw2'), false);
+}
+
+async function endless(p) {
+  await enterShaft(p);
+  await p.tap('#enterEndless');
+  await p.waitForFunction(() => window.__game.mineGame.dig?.motion > 0.1);
+  const getLoot = () =>
+    p.evaluate(() => window.__game.mineGame.dig.items.filter((o) => o.mobile).map((o) => [o.type, o.x, o.y]));
+  const mobile = await getLoot();
+  assert.deepEqual(mobile.map(([type]) => type).sort(), ['cart', 'chest', 'firefly']);
+  await p.tap('#tool-magnet');
+  await p.tap('#tool-frost');
+  assert.notDeepEqual(await getLoot(), mobile);
+  const still = await getLoot();
+  await p.tap('#tool-winch');
+  assert.deepEqual(await getLoot(), still);
+  assert.ok(await p.evaluate(() => Object.values(window.__game.mineGame.dig.tools).every((n) => n === 0)));
+  await p.tap('#pauseDig');
+  await p.setViewportSize({ width: 844, height: 390 });
+  await p.tap('#digNext');
+  await clearLayer(p);
+  await p.tap('#digNext');
+  const layout = await p.evaluate(() => {
+    const d = window.__game.mineGame.dig;
+    return d.level.target > 500 && d.level.seconds < 35 && d.index === 1 ? d.level.layout : null;
+  });
+  assert.ok(layout);
+  await p.tap('#dropClaw');
+  await p.evaluate(() => {
+    window.__game.mineGame.dig.seconds = 0.01;
+  });
+  await p.waitForSelector('#mineOverlay');
+  assert.equal(await p.textContent('#digNext'), '重试本层');
+  await p.tap('#digNext');
+  assert.deepEqual(await p.evaluate(() => window.__game.mineGame.dig.level.layout), layout);
+  await p.tap('#pauseDig');
+  await p.tap('#leaveMine');
+  await reloadGame(p);
+  const saved = await getState(p);
+  assert.deepEqual([saved.mineHoney, saved.mineBest, saved.endlessBest], [1, 0, 1]);
 }

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { timber, finish, weatheredSurface } from '../../world/surfaces.js';
 import { Sculpture } from '../../render/art.js';
 import { boutique } from '../../world/locations.js';
 import { cx, cz, plateau } from '../../world/isletGround.js';
@@ -74,12 +75,14 @@ function roof(root, b, lights) {
     .rotateX(-PI / 2)
     .scale(3.5, 2.47, 1);
   const mat = new T.MeshLambertMaterial({ color: 0xf38783 });
+  mat.onBeforeCompile = weatheredSurface;
   const arch = new T.Mesh(vault, mat);
   arch.position.y = 3.34;
   arch.castShadow = arch.receiveShadow = true;
   root.add(arch);
   b.part('box', wood, 0, 3.31, 0, 7.13, 0.24, 5.34);
   b.part('box', cream, 0, 3.42, 0, 7.22, 0.14, 5.47);
+  b.finish = finish.tile;
   for (let j = -10; j <= 10; j++) {
     const a = (j * PI) / 22,
       x = 3.46 * sin(a),
@@ -95,6 +98,7 @@ function roof(root, b, lights) {
     rib(cream, 0.36, 2.845);
     rib(j % 2 ? 0xff9990 : 0xffb4a0, 0.295, 2.92);
   }
+  b.finish = finish.metal;
   // Pearl and brass hanger.
   lights.part('orb', cream, 0, 5.61, 3.08, 0.125);
   const hook = [
@@ -122,6 +126,7 @@ function roof(root, b, lights) {
     b.beam('disc', gold, a, c, 0.04);
     b.part('orb', gold, ...a, 0.04);
   }
+  b.finish = finish.auto;
   b.part('box', wood, 0, 3.67, 2.941, 4.45, 1.14, 0.325);
   b.part('box', gold, 0, 3.67, 3.113, 4.27, 1.024, 0.077);
   if (typeof document !== 'undefined') root.add(shopSign());
@@ -149,11 +154,14 @@ function roof(root, b, lights) {
 }
 
 function shopFront(b, lamps) {
+  b.finish = finish.plaster;
   b.part('box', cream, 0, 1.52, 0, 6.25, 3.52, 4.36);
   b.part('box', teal, 0, 0.31, 0, 6.39, 0.54, 4.44);
   b.part('box', mint, 0, 0.6, 0, 6.47, 0.12, 4.55);
+  b.finish = finish.wood;
   b.part('box', wood, 0, 0.07, 0, 6.44, 0.16, 4.52);
   for (const side of sides) {
+    b.finish = finish.wood;
     for (const z of [-2.135, 2.135]) b.part('box', peach, side * 3.104, 1.68, z, 0.214, 3.38, 0.224);
     const offset = side * 3.17;
     for (const [r, u, color] of [
@@ -173,12 +181,35 @@ function shopFront(b, lamps) {
     lamps.part('box', 0xffda9c, x, 1.69, 2.336, 1.548, 1.693, 0.068);
     b.part('box', wood, x, 0.81, 2.37, 1.97, 0.15, 0.54);
     b.part('box', cream, x, 0.875, 2.39, 1.98, 0.075, 0.57);
+    for (const edge of sides) {
+      const u = x + edge * 0.68;
+      b.part('box', wood, u, 0.672, 2.397, 0.073, 0.236, 0.27);
+      b.part('peb', gold, u, 0.673, 2.536, 0.042, 0.042, 0.023);
+      b.finish = finish.fabric;
+      for (let i = 0; i < 3; i++)
+        b.part(
+          'beam',
+          i === 1 ? peach : blush,
+          u - edge * i * 0.047,
+          1.626,
+          2.398,
+          0.058,
+          0.946,
+          0.052,
+          0,
+          0,
+          edge * i * 0.046,
+        );
+      b.part('box', gold, u - edge * 0.047, 1.519, 2.439, 0.174, 0.05, 0.044);
+    }
+    b.finish = finish.metal;
     b.part('box', cocoa, x, 2.36, 2.406, 1.53, 0.044, 0.063);
     for (const dir of sides) {
       b.beam('disc', cocoa, [x, 2.236, 2.44], [x + dir * 0.421, 2.029, 2.44], 0.028);
       b.beam('disc', cream, [x + dir * 0.19, 2.105, 2.437], [x + dir * 0.48, 1.873, 2.437], 0.152);
     }
     b.part('box', cocoa, x, 2.284, 2.44, 0.053, 0.191, 0.06);
+    b.finish = finish.fabric;
     b.part('box', cream, x, 1.799, 2.452, 0.638, 0.598, 0.098);
     const color = side < 0 ? coral : 0x51a1d8;
     for (const dir of sides) {
@@ -188,9 +219,14 @@ function shopFront(b, lamps) {
     }
     b.part('box', color, x, 1.656, 2.507, 0.66, 0.333, 0.064);
     if (side < 0) b.part('beam', color, x, 1.361, 2.5, 0.493, 0.459, 0.093);
+    for (let i = -4; i <= 4; i++) {
+      b.part('box', cream, x + i * 0.069, 1.749, 2.544, 0.029, 0.011, 0.009);
+      b.part('box', cream, x + i * 0.069, 1.523, 2.544, 0.029, 0.011, 0.009);
+    }
     b.part('ball', cream, x, 1.61, 2.549, 0.121, 0.099, 0.043);
     b.part('orb', gold, x, 1.61, 2.586, 0.053);
   }
+  b.finish = finish.wood;
   for (const [color, r, z] of [
     [wood, 1, 2.23],
     [peach, 0.899, 2.307],
@@ -199,12 +235,18 @@ function shopFront(b, lamps) {
     b.part('box', color, 0, 0.814, z, 2 * r, 1.625, 0.133);
     b.part('disc', color, 0, 1.62, z, r, 0.133, r, PI / 2);
   }
+  b.finish = finish.metal;
+  for (const y of [0.438, 1.12]) {
+    b.part('box', cocoa, -0.66, y, 2.427, 0.346, 0.06, 0.044);
+    for (const x of [-0.738, -0.563]) b.part('peb', gold, x, y, 2.448, 0.028);
+  }
   b.part('disc', gold, 0, 1.667, 2.41, 0.461, 0.124, 0.461, PI / 2);
   lamps.part('disc', cream, 0, 1.667, 2.484, 0.388, 0.06, 0.388, PI / 2);
   b.part('box', wood, 0, 1.667, 2.525, 0.777, 0.062, 0.048);
   b.part('box', wood, 0, 1.667, 2.525, 0.064, 0.777, 0.048);
   b.part('orb', gold, 0.552, 0.948, 2.436, 0.121);
   b.part('box', cocoa, 0, 0.047, 2.492, 2.22, 0.095, 0.486);
+  b.finish = finish.fabric;
   b.part('box', coral, 0, 0.01, 3.483, 1.95, 0.028, 1.5);
   for (const side of sides) {
     b.part('box', cream, 0.811 * side, 0.028, 3.48, 0.055, 0.012, 1.49);
@@ -258,11 +300,13 @@ export function createBoutique(island, block, shadows) {
     lamps = new Sculpture();
   root.name = boutique.name;
   root.position.set(x, plateau, z);
+  b.finish = finish.auto;
   roof(root, b, lamps);
   shopFront(b, lamps);
+  b.finish = finish.auto;
   garden(b);
   const glow = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0xffae48 });
-  root.add(b.mesh(), lamps.mesh(false, glow));
+  root.add(b.mesh(true, timber), lamps.mesh(false, glow));
   island.add(root);
   // Separate low props from the building so the follow camera passes over them.
   block(x, z + 0.124, 4.11, plateau + 5.9, null, null, { hx: 3.32, hz: 2.425, yaw: 0 });

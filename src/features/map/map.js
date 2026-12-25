@@ -1,7 +1,8 @@
 import { region } from '../../world/land.js';
 import { houses } from '../houses/doors.js';
+import { pastimes } from '../pastimes/catalog.js';
 import { honeySpots, places, harbor, mine, landing, friend, boutique } from '../../world/locations.js';
-import { near, ready, interaction, honeyTotal } from '../../game/progress.js';
+import { near, ready, interaction, honeyTotal, honeySources } from '../../game/progress.js';
 import { mainland, island, seaInk, legend, disk, poly, landscape, voyage } from './cartography.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,14 +20,14 @@ const minePin = {
   ...mine,
   id: 'mine',
   label: [47, 25],
-  text: '风车村北边的地下矿场。找矿场主岩叔聊聊，下井挖矿赚蜂蜜。',
+  text: '找岩叔下井挖矿赚蜂蜜。可以挑战经典五层，或带道具闯无尽矿井。',
 };
 mainPins.push(dock, minePin);
 const shop = {
   ...boutique,
   id: 'boutique',
   label: [44, 14],
-  text: '星贝岛北边的海滨小店。和房主绒绒聊聊，给一二和布布搭配新衣服。',
+  text: '找绒绒试衣、合照，或接下她的穿搭委托。',
 };
 const islandPins = [jetty, clearing, shop];
 const doors = houses.map(({ id, name, x, z }) => ({
@@ -35,7 +36,8 @@ const doors = houses.map(({ id, name, x, z }) => ({
   x,
   z,
   door: true,
-  text: '沿指引走到门前，点「进入」或按 F。进屋后可以走动、做动作和拍照。',
+  game: id,
+  text: '门前按 F 进屋，按 G 玩「' + pastimes[id].title + '」。',
 }));
 const jars = honeySpots.map(([x, z]) => ({ x, z, name: '蜂蜜' }));
 
@@ -245,7 +247,10 @@ export function maps(blocks, state, travel, close) {
     paint(chart, false, p.door ? p : destination());
     const known = unlocked(p);
     $('selected').textContent = p.name;
-    $('description').textContent = p.text;
+    const venue = p === shop ? 'boutique' : p.game;
+    const stars = state.roomBest[venue];
+    const reward = stars ? '最佳 ' + '★'.repeat(stars) : '首次通关得 1 罐蜂蜜。';
+    $('description').textContent = p.text + (venue ? reward : '');
     $('walk').textContent = destination() === p ? '取消指引' : '指引方向';
     $('travel').disabled = !known || !!state.sailing;
     $('travel').textContent = known
@@ -281,15 +286,20 @@ export function maps(blocks, state, travel, close) {
   function show() {
     $('mapName').textContent = state.onIsland ? landing.name + '地图' : '风铃岛地图';
     finder.hidden = state.onIsland;
+    for (const option of finder.options) {
+      const door = doors.find((p) => p.id === option.value);
+      if (!door) continue;
+      option.text = door.name + '  ' + '★'.repeat(state.roomBest[door.game] ?? 0);
+    }
     $('discovered').textContent = state.seen.size + ' / ' + places.length;
-    $('collection').title = '岛上拾取 ' + state.got.size + ' 罐 · 挖矿奖励 ' + state.mineHoney + ' 罐';
+    $('collection').title = honeySources(state);
     $('collection').textContent =
       honeyTotal(state) > honeySpots.length
         ? honeyTotal(state) + ' 罐'
         : honeyTotal(state) + ' / ' + honeySpots.length;
     dock.text = ready(state)
       ? '前往栈桥尽头，乘船去星贝岛。'
-      : `在岛上拾取或挖矿攒够 ${honeySpots.length} 罐蜂蜜，就能乘船去救一二宝。`;
+      : `拾取、挖矿或玩房间小游戏攒够 ${honeySpots.length} 罐蜂蜜，就能乘船去救一二宝。`;
     clearing.name = state.rescued ? '贝壳广场' : friend.name;
     clearing.text = state.rescued
       ? '一二宝获救了！一起去海边找贝壳吧。'

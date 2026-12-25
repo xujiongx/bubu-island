@@ -1,5 +1,6 @@
 import { drawMiner } from './miner.js';
 import { paintCave } from './cave.js';
+import { drawLoot, powers, rails } from './lootArt.js';
 const { sin, PI } = Math;
 function path(c, points, color, stroke, width = 2) {
   c.beginPath();
@@ -179,6 +180,11 @@ export function ore(c, o, x, y, t) {
   c.rotate(o.tilt);
   c.scale(o.r / 24, o.r / 24);
   c.lineJoin = 'round';
+  if (o.mobile) {
+    drawLoot(c, o);
+    c.restore();
+    return;
+  }
   const gem = o.type === 'gem',
     gold = o.type === 'honey',
     gray = o.type === 'stone';
@@ -204,15 +210,16 @@ export function ore(c, o, x, y, t) {
   }
   c.restore();
 }
-function claw(c, d) {
-  const { angle, phase, length, field: f, load } = d,
-    k = f.scale;
+function claw(c, d, hook) {
+  const { angle, phase, length, load } = hook,
+    k = d.field.scale,
+    second = hook === d.p2;
   c.save();
   c.rotate(-angle);
   c.lineJoin = c.lineCap = 'round';
   if (phase === 'swing') {
     c.save();
-    c.strokeStyle = '#ffefab9c';
+    c.strokeStyle = second ? '#ffaacaaa' : '#ffefab9c';
     c.lineWidth = 3.7 * k;
     c.setLineDash([0.5, 13 * k]);
     c.beginPath();
@@ -231,8 +238,8 @@ function claw(c, d) {
     c.stroke();
   };
   line('#482c31', 7);
-  line('#ec9b46', 4);
-  line('#ffe589', 3, [2 * k, 6 * k]);
+  line(second ? '#f47c96' : '#ec9b46', 4);
+  line(second ? '#ffdfeb' : '#ffe589', 3, [2 * k, 6 * k]);
   c.setLineDash([]);
   c.translate(0, length - 11 * k);
   if (load) {
@@ -260,7 +267,7 @@ function claw(c, d) {
         [x - 6, 2],
         [1, 9],
       ],
-      '#d69a55',
+      second ? '#e47993' : '#d69a55',
       '#502b31',
       3.3,
     );
@@ -282,7 +289,7 @@ function claw(c, d) {
         [3, 6],
         [2, 3],
       ],
-      '#ffe28c',
+      second ? '#ffeaf3' : '#ffe28c',
     );
     dot(c, x - 1, 0, 3.75, '#cebccc', '#50303b', 2);
     c.restore();
@@ -299,8 +306,8 @@ function claw(c, d) {
     '#382a37',
     3,
   );
-  dot(c, 0, 2, 9, '#ffb130', '#482635', 3);
-  dot(c, -1, 1, 4, '#fff2a5', '#db772a', 1.5);
+  dot(c, 0, 2, 9, second ? '#ff84a4' : '#ffb130', '#482635', 3);
+  dot(c, -1, 1, 4, second ? '#fff0f7' : '#fff2a5', second ? '#bf4167' : '#db772a', 1.5);
   c.restore();
 }
 export function scenePainter(canvas, getLook) {
@@ -318,6 +325,7 @@ export function scenePainter(canvas, getLook) {
     const bg = back.getContext('2d');
     bg.scale(scaleX, scaleY);
     paintCave(bg, w, h, deck, d.index + 1);
+    if (d.endless) rails(bg, d);
   }
   function paint(d) {
     const { field: f, t } = d;
@@ -335,10 +343,20 @@ export function scenePainter(canvas, getLook) {
       );
     }
     for (const o of d.items) ore(c, o, o.x, o.y, t);
-    claw(c, d);
-    drawMiner(c, d, getLook());
-    if (d.burst && t - d.burst.t < 0.92) {
-      const a = (t - d.burst.t) / 0.92;
+    if (d.endless) powers(c, d);
+    player(d, d);
+    if (d.p2) player(d, d.p2);
+  }
+  function player(d, hook) {
+    const { burst, origin } = hook;
+    const second = hook === d.p2;
+    c.save();
+    c.translate(origin, 0);
+    claw(c, d, hook);
+    if (d.p2) c.scale(0.79, 0.79);
+    drawMiner(c, d, hook, getLook(second));
+    if (burst && d.t - burst.t < 0.92) {
+      const a = (d.t - burst.t) / 0.92;
       c.save();
       c.globalAlpha = Math.min(1, (1 - a) * 3);
       for (let i = 0; i < 15; i++) {
@@ -355,12 +373,13 @@ export function scenePainter(canvas, getLook) {
       c.font = '900 32px "Arial Rounded MT Bold",Arial';
       c.lineWidth = 6;
       c.strokeStyle = '#713528';
-      c.fillStyle = '#ffed76';
+      c.fillStyle = second ? '#ffdcea' : '#ffed76';
       c.textAlign = 'center';
-      c.strokeText('+' + d.burst.points, 88, 47 - 63 * a);
-      c.fillText('+' + d.burst.points, 88, 47 - 63 * a);
+      c.strokeText('+' + burst.points, 88, 47 - 63 * a);
+      c.fillText('+' + burst.points, 88, 47 - 63 * a);
       c.restore();
     }
+    c.restore();
   }
   return { resize, paint };
 }

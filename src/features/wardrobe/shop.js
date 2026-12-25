@@ -4,6 +4,7 @@ import { names } from '../../characters/motion.js';
 import { icon, portrait, lookArt, actionArt, updatePortraits } from './art.js';
 import { actors, swatches, copyLooks, randomLook } from './outfits.js';
 import { createPreview } from './preview.js';
+import { commissions, mismatch, orderStars } from './orders.js';
 import { savePhoto } from '../../ui/hud.js';
 import interior from './interior.svg?inline';
 
@@ -25,6 +26,7 @@ const template = `
     <div><h1>绒绒 <small>贝壳换装屋房主</small></h1><p id="tailorWords" aria-live="polite"></p></div>
   </div>
   <div class="tailorChoices"><button class="soft" id="askTailor">聊聊搭配</button>
+    <button class="soft" id="takeOrders">穿搭委托</button>
     <button class="primary" id="enterShop">${icon('hanger')}进屋试衣</button></div>
 </section>
 <section id="fitting" hidden>
@@ -33,11 +35,15 @@ const template = `
     <canvas id="previewBears" aria-label="一二在左，布布在右。点选角色，左右拖动转身。"></canvas>
     <header><h1>${icon('hanger')}贝壳换装屋</h1><span>点选小熊 · 拖动转身</span></header>
     <button id="fitPhoto" title="拍张合照 (P)" aria-label="拍张合照"><svg><use href="#camera" /></svg>合照</button>
+    <section id="orderCard" hidden aria-live="polite">
+      <strong id="orderTitle"></strong><span id="orderHint"></span>
+      <div id="orderItems"></div>
+    </section>
     <div id="motionBar"><button id="syncMotion" aria-pressed="true" title="两只小熊同步做动作"><i></i>同步</button>
       <div id="motions" role="group" aria-label="动作与表情"></div></div>
   </div>
   <div id="closet">
-    <div class="closetTitle"><h2>今日穿搭</h2>
+    <div class="closetTitle"><h2 id="closetName">今日穿搭</h2>
       <button id="shuffleLook">${icon('dice')}随机搭配</button>
       <button id="cancelLooks" title="取消换装 (Esc)" aria-label="取消换装">${icon('close')}</button>
     </div>
@@ -46,7 +52,7 @@ const template = `
     <div id="styles" role="group" aria-label="款式"></div>
     <div class="colors"><span>配色</span><div id="swatches" role="group" aria-label="配色"></div></div>
     <div class="closetActions"><button id="resetLook">${icon('reset')}还原</button>
-      <button id="wearLooks">${icon('check')}确认穿上</button></div>
+      <button id="wearLooks">${icon('check')}<span>确认穿上</span></button></div>
   </div>
 </section>`;
 
@@ -65,12 +71,14 @@ function mark(buttons, index) {
   buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
 }
 
-export function createShop(state, controls, save, notify, close, voice) {
+export function createShop(state, controls, save, notify, close, voice, won) {
   const room = $('shopRoom');
   room.innerHTML = template;
   updatePortraits(state.looks);
   $('atelier').src = interior;
   let preview, draft, who, slot, sync, tip;
+  let orders, mistakes, step;
+  const submit = $('wearLooks').querySelector('span');
   const bears = options('actors', ['一二', '布布'], select, (name, i) => portrait(i === 1) + name);
   const tabs = options('slots', ['服装', '头饰', '配饰'], (i) => {
     slot = i;
@@ -137,18 +145,76 @@ export function createShop(state, controls, save, notify, close, voice) {
     room.close();
     close();
   }
-  function enter() {
+  function nextOrder() {
+    const { theme, model, items } = orders[step];
+    const name = model ? '布布' : '一二';
+    $('orderTitle').textContent = step + 1 + '/3 · ' + name + '的' + theme;
+    $('orderHint').textContent = step ? '上一套完成！' : '按清单搭配，首胜得蜂蜜';
+    $('orderItems').replaceChildren(
+      ...items.map(([style, color], i) => {
+        const chip = document.createElement('button');
+        chip.style.setProperty('--dye', palette[color]);
+        chip.textContent = swatches[color] + labels[i][style];
+        chip.onclick = () => {
+          slot = i;
+          select(model);
+        };
+        return chip;
+      }),
+    );
+    // Start from a blank model so even a saved matching look requires play.
+    draft[actors[model]] = labels.map(() => [0, 0]);
+    preview.dress(model, draft[actors[model]]);
+    slot = 0;
+    select(model);
+    tabs[0].focus({ preventScroll: true });
+  }
+  function deliver() {
+    if (step === orders.length) return enter(true);
+    const order = orders[step];
+    const missing = mismatch(order, draft[actors[order.model]]);
+    if (missing !== -1) {
+      mistakes++;
+      $('orderHint').textContent = '再看看' + ['服装', '头饰', '配饰'][missing] + '和配色';
+      slot = missing;
+      select(order.model);
+      voice.sfx('switch');
+      return;
+    }
+    if (++step < orders.length) {
+      voice.sfx('honey');
+      nextOrder();
+      return;
+    }
+    const stars = orderStars(mistakes);
+    $('orderTitle').textContent = '三套交齐！' + '★'.repeat(stars);
+    $('orderHint').textContent = won('boutique', stars);
+    $('orderItems').textContent = '已为你保留原来的穿搭';
+    submit.textContent = '再接一单';
+    preview.act(who, 4, true);
+    voice.sfx('win');
+    render();
+  }
+  function enter(challenge = false) {
     voice.stopTalk();
     voice.sfx('door');
     $('tailorChat').hidden = true;
     $('fitting').hidden = false;
     draft = copyLooks(state.looks);
+    orders = challenge ? commissions() : null;
+    step = mistakes = 0;
+    $('orderCard').hidden = !challenge;
+    $('motionBar').hidden = $('shuffleLook').hidden = challenge;
+    $('closetName').textContent = challenge ? '绒绒的委托' : '今日穿搭';
+    submit.textContent = challenge ? '交给绒绒' : '确认穿上';
+    $('cancelLooks').setAttribute('aria-label', challenge ? '退出委托' : '取消换装');
     slot = 0;
     sync = true;
     $('syncMotion').setAttribute('aria-pressed', 'true');
     preview ??= createPreview($('previewBears'), select);
     preview.reset(draft);
     preview.resize(state.quality);
+    if (challenge) return nextOrder();
     select(1);
     bears[who].focus({ preventScroll: true });
   }
@@ -156,6 +222,7 @@ export function createShop(state, controls, save, notify, close, voice) {
     $('fitting').hidden = true;
     $('tailorChat').hidden = false;
     tip = 0;
+    $('takeOrders').textContent = '穿搭委托' + '★'.repeat(state.roomBest.boutique ?? 0);
     $('tailorWords').textContent = state.rescued
       ? '一二，布布，欢迎光临！要不要试试我刚缝好的新衣服？今天两位的搭配都由你来定。'
       : '布布，试衣镜能照见泡泡里的一二。你可以先给她挑件新衣服，别忘了去星星拱门救她哦！';
@@ -174,7 +241,8 @@ export function createShop(state, controls, save, notify, close, voice) {
     voice.sfx('switch');
     speakLine($('tailorWords'), 'tailor', state, voice);
   };
-  $('enterShop').onclick = enter;
+  $('enterShop').onclick = () => enter();
+  $('takeOrders').onclick = () => enter(true);
   $('byeTailor').onclick = $('cancelLooks').onclick = leave;
   room.oncancel = (e) => {
     e.preventDefault();
@@ -200,6 +268,7 @@ export function createShop(state, controls, save, notify, close, voice) {
     $('previewBears').animate([{ opacity: 0.2 }, { opacity: 1 }], 260);
   };
   $('wearLooks').onclick = () => {
+    if (orders) return deliver();
     controls.dress(draft);
     updatePortraits(state.looks);
     const saved = save();

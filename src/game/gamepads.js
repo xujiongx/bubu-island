@@ -70,7 +70,7 @@ function neighbor(items, current, direction) {
   return best ?? items[(items.indexOf(current) + sign + items.length) % items.length];
 }
 
-function navigate(dialog, pressed, direction, key) {
+function navigate(dialog, pressed, direction, key, p1 = 0, p2 = 0) {
   if (
     pressed & B ||
     (dialog.id === 'atlas' && pressed & VIEW) ||
@@ -79,6 +79,20 @@ function navigate(dialog, pressed, direction, key) {
   )
     return key('Escape');
   if (dialog.id === 'mineRoom' && dialog.querySelector('#mineBoard:not([hidden]) #mineOverlay[hidden]')) {
+    if (pressed & LB) key('Digit1');
+    if (pressed & Y) key('Digit2');
+    if (pressed & RB) key('Digit3');
+    // Pad order can differ from player order when a lone pad joined as P2.
+    if (p1 & (A | X)) key('Space');
+    if (p2 & (A | X)) key('Enter');
+    return;
+  }
+  if (dialog.id === 'pastime') {
+    if (pressed & START) return key('KeyP');
+    if (direction & LEFT) key('ArrowLeft');
+    else if (direction & RIGHT) key('ArrowRight');
+    else if (direction & UP) key('ArrowUp');
+    else if (direction & DOWN) key('ArrowDown');
     if (pressed & (A | X)) key('Space');
     return;
   }
@@ -112,10 +126,14 @@ function navigate(dialog, pressed, direction, key) {
   current.focus();
 }
 
-export function bindGamepads({ controls, state, shortcut, setP2, onChange, unlock }, browser = window) {
+export function bindGamepads(
+  { controls, state, shortcut, setP2, onChange, unlock, pairedMine },
+  browser = window,
+) {
   const { document, navigator } = browser;
   const pads = new Map();
   let partner,
+    missingPartner,
     last,
     previous,
     repeatAt,
@@ -152,6 +170,7 @@ export function bindGamepads({ controls, state, shortcut, setP2, onChange, unloc
     return true;
   }
   function read() {
+    if (missingPartner && !pairedMine?.()) missingPartner = undefined;
     let connected;
     try {
       connected = navigator.getGamepads?.() ?? [];
@@ -164,6 +183,9 @@ export function bindGamepads({ controls, state, shortcut, setP2, onChange, unloc
       const device = connected[i];
       if (device && device.connected !== false && device.id === pad.id) continue;
       if (pad === partner) {
+        // In a two-hook run the second winch stays in play even when the pad
+        // drops. Reclaim only a newly connected matching pad, never P1's.
+        if (pairedMine?.()) missingPartner = pad;
         setP2(false);
         partner = undefined;
       }
@@ -176,6 +198,10 @@ export function bindGamepads({ controls, state, shortcut, setP2, onChange, unloc
       if (!device || device.connected === false) continue;
       if (!pads.has(i)) {
         pads.set(i, { id: device.id });
+        if (missingPartner && missingPartner.id === device.id && pads.size <= 2 && setP2(true)) {
+          partner = pads.get(i);
+          missingPartner = undefined;
+        }
         dirty = true;
       }
       const pad = pads.get(i);
@@ -204,10 +230,20 @@ export function bindGamepads({ controls, state, shortcut, setP2, onChange, unloc
     previous = direction;
     if (dialog || state.sailing) {
       clear();
-      if (dialog && (pressed || navigateNow)) navigate(dialog, pressed, navigateNow ? direction : 0, key);
+      if (dialog && (pressed || navigateNow)) {
+        navigate(
+          dialog,
+          pressed,
+          navigateNow ? direction : 0,
+          key,
+          partner ? p1?.pressed : pressed,
+          partner?.pressed,
+        );
+      }
       return;
     }
     if (pressed & START) return toggleP2();
+    if (state.room && pressed & LEFT) return key('KeyG');
     if (pressed & RIGHT) return key('F11');
     if (pressed & B) key('Escape');
     else if (pressed & VIEW) key('KeyM');

@@ -247,3 +247,55 @@ test('a lone P2 pad can navigate, confirm once and return from dialogue', () => 
   frame();
   assert.deepEqual(events, [1, 'Escape']);
 });
+
+test('room activities and mine equipment take focus without world shortcuts', () => {
+  const { browser, plug, frame, events, state } = setup();
+  const pad = plug(0);
+  frame();
+  function tap(i) {
+    pad.buttons[i].pressed = true;
+    frame();
+    frame();
+    pad.buttons[i].pressed = false;
+    frame();
+  }
+  state.room = { id: 'mill' };
+  tap(14);
+  const panel = { id: 'pastime', querySelector: () => true };
+  browser.document.querySelector = () => panel;
+  for (const i of [14, 15, 12, 13, 0, 2, 9, 1]) tap(i);
+  assert.deepEqual(events, [
+    'KeyG',
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowDown',
+    'Space',
+    'Space',
+    'KeyP',
+    'Escape',
+  ]);
+  events.length = 0;
+  panel.id = 'mineRoom';
+  for (const i of [4, 3, 5, 0, 1]) tap(i);
+  assert.deepEqual(events, ['Digit1', 'Digit2', 'Digit3', 'Space', 'Escape']);
+});
+
+test('co-op miners can cast simultaneously and keep their roles after the keyboard player adds a pad', () => {
+  const { browser, plug, frame, events, toggleP2 } = setup();
+  const a = plug(1);
+  frame();
+  toggleP2();
+  browser.document.querySelector = () => ({ id: 'mineRoom', querySelector: () => true });
+  a.buttons[0].pressed = true;
+  frame();
+  frame();
+  assert.deepEqual(events, ['Enter']);
+  a.buttons[0].pressed = false;
+  const b = plug(0);
+  frame();
+  a.buttons[2].pressed = b.buttons[0].pressed = true;
+  frame();
+  frame();
+  assert.deepEqual(events, ['Enter', 'Space', 'Enter']);
+});

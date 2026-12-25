@@ -5,6 +5,8 @@ function shape(kind) {
   if (cache.has(kind)) return cache.get(kind);
   const geometry = {
     box: () => new T.BoxGeometry(),
+    hoop: () => new T.TorusGeometry(1, 0.13, 4, 12).rotateX(Math.PI / 2),
+    fruit: () => new T.SphereGeometry(1, 8, 4),
     orb: () => new T.SphereGeometry(1, 10, 7),
     peb: () => new T.IcosahedronGeometry(1, 0),
     ball: () => new T.DodecahedronGeometry(1, 0),
@@ -31,6 +33,45 @@ function shape(kind) {
 }
 const up = new T.Vector3(0, 1, 0);
 const matte = new T.MeshLambertMaterial({ vertexColors: true });
+// Keep grain in the frame of each board, even for tilted planks in a merged mesh.
+// xy is measured in metres along/across the board. z is the half-width, negative
+// on end grain. A zero z lets raw triangles use the geometric projection instead.
+export function panelData(data, base, geometry, sx, sy, sz, tag) {
+  const { position, normal, uv } = geometry.attributes;
+  const phase = ((base * 0.0371) % 7) - 3.5;
+  const code = tag + 1;
+  while (data.length < base * 4) data.push(0, 0, 0, 0);
+  if (geometry.type === 'BoxGeometry') {
+    const span = [sx, sy, sz];
+    const long = span.indexOf(Math.max(...span));
+    const point = new T.Vector3();
+    for (let i = 0; i < position.count; i++) {
+      const face = normal.getX(i) ? 0 : normal.getY(i) ? 1 : 2;
+      let a = (face + 1) % 3,
+        b = (face + 2) % 3;
+      if (span[a] < span[b]) [a, b] = [b, a];
+      point.fromBufferAttribute(position, i);
+      data.push(
+        point.getComponent(a) * span[a] + (long === face ? 0 : phase),
+        point.getComponent(b) * span[b],
+        span[b] * (long === face ? -0.5 : 0.5),
+        code,
+      );
+    }
+  } else {
+    for (let i = 0; i < position.count; i++) {
+      if (geometry.type === 'CylinderGeometry' && !normal.getY(i)) {
+        data.push(
+          position.getY(i) * sy,
+          uv.getX(i) * Math.PI * (sx + sz) * geometry.parameters.radiusBottom,
+          8,
+          code,
+        );
+      } else data.push(0, 0, 0, code);
+    }
+  }
+}
+
 export class Sculpture {
   pos = [];
   col = [];
@@ -47,6 +88,7 @@ export class Sculpture {
     const N = new T.Matrix3().getNormalMatrix(M),
       v = new T.Vector3(),
       base = this.pos.length / 3;
+    if (this.finish !== undefined) panelData((this.panels ??= []), base, g, sx, sy, sz, this.finish);
     const c = new T.Color(color);
     for (let i = 0; i < position.count; i++) {
       v.fromBufferAttribute(position, i).applyMatrix4(M);
@@ -81,6 +123,11 @@ export class Sculpture {
     const g = new T.BufferGeometry();
     for (const [attr, data] of Object.entries({ position: this.pos, normal: this.norm, color: this.col }))
       g.setAttribute(attr, new T.Float32BufferAttribute(data, 3));
+    if (this.panels) {
+      // Free-form faces added between or after solids carry the automatic finish.
+      while (this.panels.length < g.attributes.position.count * 4) this.panels.push(0, 0, 0, 0);
+      g.setAttribute('surface', new T.Float32BufferAttribute(this.panels, 4));
+    }
     g.setIndex(this.idx);
     return g;
   }

@@ -1,6 +1,6 @@
 import { speakLine } from '../dialogue/line.js';
 import { honeySpots } from '../../world/locations.js';
-import { ready, interaction, honeyTotal } from '../../game/progress.js';
+import { ready, interaction, honeyTotal, honeySources, roomHoney } from '../../game/progress.js';
 import { actionLabels, updateHud } from '../../ui/hud.js';
 const $ = (id) => document.getElementById(id);
 
@@ -14,9 +14,8 @@ export function showMission(state, { act, close, travel, voice }) {
     close();
     travel('boutique');
   };
-  $('honeySources').textContent =
-    '岛上拾取 ' + state.got.size + ' 罐  ·  挖矿奖励 ' + state.mineHoney + ' 罐';
-  $('honeySources').hidden = !state.mineHoney;
+  $('honeySources').textContent = honeySources(state);
+  $('honeySources').hidden = !state.mineHoney && !roomHoney(state);
   $('story').textContent = [
     `漂流瓶里有一张字条：“布布，我被泡泡困在星贝岛了！请带上 ${honeySpots.length} 罐蜂蜜来救我。——一二宝”`,
     '蜂蜜号已经准备好啦！去风铃岛东北岸的蜂蜜码头，在木栈桥尽头登船，出发去救一二宝。',
