@@ -157,3 +157,88 @@
     margin-top: 9px;
   }
 }
+
+#mission::backdrop {
+  background: #29241f57;
+  backdrop-filter: none;
+}
+body:has(#mission[open]) #hud {
+  display: none;
+}
+.replayLine {
+  position: absolute;
+  top: 15px;
+  right: 61px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #d8f2de;
+  border: 2px solid #b2ddbd;
+  color: #306449;
+}
+.replayLine:focus-visible {
+  outline-width: 3px;
+  outline-offset: 1px;
+}
+.replayLine svg {
+  width: 20px;
+  height: 20px;
+}
+@media (max-height: 540px), (max-width: 380px) {
+  #mission .close,
+  #mission .replayLine {
+    top: 9px;
+    right: 10px;
+    width: 31px;
+    height: 31px;
+  }
+  #mission .replayLine {
+    right: 49px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #letter > svg > g {
+    animation: letterFloat 3.2s ease-in-out infinite alternate;
+  }
+  #letter > svg > path:first-child {
+    animation: cloudsPass 21s ease-in-out infinite alternate;
+  }
+  #letter > svg > g > path:last-child {
+    animation: letterGlint 1.5s ease-in-out infinite alternate;
+  }
+  #mission[open],
+  #mineChat,
+  #tailorChat {
+    animation: greet 220ms ease-out;
+  }
+}
+@keyframes letterFloat {
+  from {
+    translate: -3px 1px;
+  }
+  to {
+    translate: 3px -4px;
+  }
+}
+@keyframes cloudsPass {
+  from {
+    translate: -24px;
+  }
+  to {
+    translate: 18px;
+  }
+}
+@keyframes letterGlint {
+  from {
+    opacity: 0.42;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes greet {
+  from {
+    opacity: 0.28;
+    translate: 0 11px;
+  }
+}

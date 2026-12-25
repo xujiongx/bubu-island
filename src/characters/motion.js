@@ -170,6 +170,18 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
         arms[j] = [side * 0.89, -0.13 + 0.36 * side * cos(time * 7.4), 0.33 + 0.89 * side * sin(time * 7.4)];
         feet[j] = 0.98 + 0.43 * side * sin(time * 9);
       }
+    } else if (travel.climbing) {
+      // The hands and opposite knees trade the load. A stationary grip keeps
+      // the stagger between the two paws without running the stride in place.
+      const reach = sin(stride);
+      lean = -0.12;
+      nod = -0.13;
+      rock = 0.08 * reach;
+      for (let j = 0; j < 2; j++) {
+        const side = j ? 1 : -1;
+        arms[j] = [-0.26 * side, 0.26 + 0.68 * side * reach, 1];
+        feet[j] = -0.86 + 0.47 * side * reach;
+      }
     } else if (travel.airborne) {
       lean = -0.21 * Math.tanh(travel.verticalSpeed / 5);
       nod = -lean * 0.68;
@@ -198,6 +210,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
         feet[j] = swing * (0.68 + 0.5 * run);
       }
     }
+    if (travel.holdingLight) arms[0] = [-0.43, -0.11 - 0.07 * sin(stride) * gait, 1];
   }
   const blend = force || !b.motion || paused ? 1 : 1 - Math.exp(-delta * 13);
   const target = b.motion || (b.motion = {});
@@ -253,7 +266,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
   for (let j = 0; j < 2; j++) {
     const arm = b.arms[j];
     const raised = id === 1 && j === outer;
-    const length = id === 8 ? 1.3 : id === 0 || (id === 1 && !raised) ? 0.848 : 1;
+    const length = travel?.climbing ? 1.23 : id === 8 ? 1.3 : id === 0 || (id === 1 && !raised) ? 0.848 : 1;
     arm.pivot.scale.y = mix(arm.pivot.scale.y, length, blend);
     const flick = target.hop * 0.21 - target.tuck * 0.16 + 0.015 * breath;
     b.ears[j].rotation.z = arm.side * flick;
@@ -264,7 +277,17 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     // Bring the shoulders forward when the paws meet over the chest.
     arm.pivot.position.z = mix(
       arm.pivot.position.z,
-      id === 8 ? 0.275 : id === 4 ? 0.403 : id === 6 ? 0.33 : raised ? 0.172 : 0.153,
+      travel?.climbing
+        ? 0.45
+        : id === 8
+          ? 0.275
+          : id === 4
+            ? 0.403
+            : id === 6
+              ? 0.33
+              : raised
+                ? 0.172
+                : 0.153,
       blend,
     );
     arm.pivot.position.x = mix(

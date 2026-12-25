@@ -458,3 +458,25 @@ body:has(#mineRoom[open]) #hud {
     font-size: 12px;
   }
 }
+
+@media (max-width: 640px), (max-height: 545px) {
+  .mineCard .mineDismiss,
+  .mineCard .replayLine {
+    top: 9px;
+    right: 9px;
+    width: 29px;
+    height: 29px;
+  }
+  .mineCard .replayLine {
+    right: 45px;
+  }
+  .mineCard .replayLine svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+@media (max-width: 340px) {
+  .mineCard h1 small {
+    display: none;
+  }
+}

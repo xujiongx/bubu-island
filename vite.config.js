@@ -2,17 +2,19 @@ import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-const license = readFileSync(new URL('../LICENSE', import.meta.resolve('three')), 'utf8');
+const licenses = ['three', 'cannon-es']
+  .map((name) => name + '\n' + readFileSync(new URL('../LICENSE', import.meta.resolve(name)), 'utf8'))
+  .join('\n');
 
 export default defineConfig({
   plugins: [
     viteSingleFile(),
     {
-      name: 'three-license',
+      name: 'runtime-licenses',
       apply: 'build',
       // Embed the notice in the HTML so JS minification cannot strip it.
       transformIndexHtml(html) {
-        return html.replace('</head>', () => '<!-- Three.js\n' + license + '-->\n  </head>');
+        return html.replace('</head>', () => '<!-- ' + licenses + '-->\n  </head>');
       },
     },
   ],

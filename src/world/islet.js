@@ -103,7 +103,9 @@ function palms(b, leaves, flex, rand, block, x, y, z, h, bend) {
     b.beam('beam', [0x845536, 0x9d6a48, 0xaa7757][i % 3], trunk(t), trunk((i + 1.44) / n), 0.35 - 0.16 * t);
   }
   b.part('ball', 0x9d592d, x, y + 0.12, z, 0.48, 0.43, 0.47);
-  block(x, z, 0.35, y + h + 1.4, 1.45, y + h - 1.3);
+  // Centre the collision post on the curved trunk at chest height.
+  const [tx, , tz] = trunk(1.18 / h);
+  block(tx, tz, 0.55, y + h + 1.4, 1.45, y + h - 1.3);
   const [u, v, w] = trunk(1);
   for (let k = 0; k < 12; k++) {
     const a = k * 2.4 + 0.13 * x,
@@ -188,7 +190,7 @@ function gate(b, root, block, shadows) {
     ivory = 0xffedc4;
   for (const side of [-1, 1]) {
     const z = side * r;
-    block(x, z, 0.62, top + 1.1);
+    block(x, z, 0.87, top + 1.1);
     shadows.push([x, z, 1.82, 0.38]);
     b.part('disc', 0xe0956d, x, y - 0.14, z, 0.82, 0.94, 0.82);
     b.part('disc', ivory, x, y + 0.34, z, 0.85, 0.24, 0.85);
@@ -300,7 +302,7 @@ export function createIslet(scene, blocks, atmosphere) {
   ]) {
     const h = at(x, z);
     b.part('ball', 0xad9381, x, h + 0.14, z, r, r * 0.94, r * 0.91, 0.23, x * 0.67, 0.04);
-    block(x, z, r * 0.77, h + r * 0.92);
+    block(x, z, r * 0.98, h + 0.14 + r * 0.94);
     shadows.push([x, z, r * 1.64, 0.43]);
     for (let k = 1; k <= 3; k++) {
       const a = k * 2.43,
@@ -319,6 +321,7 @@ export function createIslet(scene, blocks, atmosphere) {
     const h = at(x, z);
     if (h < 0.66 || hypot(x - 3, z) < 4.72 || terrace(x, z) < r || shopPath(x, z) < r) continue;
     garden.shrubs.push([x + cx, h - 0.04, z + cz, r]);
+    if (r > 0.88) block(x, z, r * 0.64, h + r * 0.92);
     shadows.push([x, z, r * 1.53, 0.34]);
   }
   for (let j = 0; j < 123; j++) {

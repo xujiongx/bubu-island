@@ -30,8 +30,12 @@ export function createTailor(shop) {
     body.part('orb', mint, 0.092 * side, 0.74, 0.259, 0.103, 0.072, 0.052, 0, 0, side * 0.26);
     body.part('orb', trim, 0.126 * side, 0.598, 0.267, 0.031);
   }
-  face.part('orb', dark, 0, -0.168, 0.451, 0.042, 0.051, 0.018);
-  face.part('orb', pink, 0, -0.192, 0.468, 0.025, 0.02, 0.009);
+  const mouth = new Sculpture();
+  mouth.part('orb', dark, 0, 0, 0, 0.046, 0.038, 0.018);
+  mouth.part('orb', pink, 0, -0.016, 0.017, 0.025, 0.013, 0.009);
+  const lips = mouth.mesh(false);
+  lips.position.set(0, -0.175, 0.451);
+  lips.name = '绒绒口型';
   face.part('orb', 0xb95558, 0, -0.092, 0.49, 0.048, 0.032, 0.032);
   body.part('orb', apron, 0, 0.499, 0, 0.332, 0.387, 0.293);
   body.part('beam', apron, 0, 0.39, 0, 0.381, 0.261, 0.352);
@@ -43,7 +47,7 @@ export function createTailor(shop) {
   const head = face.mesh(),
     gaze = eyes.mesh(false);
   head.position.y = 1.101;
-  head.add(gaze);
+  head.add(gaze, lips);
   bunny.add(head, body.mesh());
   const joints = [-1, 1].map((side) => {
     const ear = new Sculpture(),

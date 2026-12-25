@@ -436,6 +436,7 @@ body:has(#shopRoom[open]) #hud {
     padding: 15px 17px;
   }
   #tailorChat h1 {
+    min-height: 30px;
     font-size: 17px;
     margin: 0 0 3px;
   }
@@ -622,4 +623,41 @@ body:has(#shopRoom[open]) #hud {
   font-size: 11px;
   letter-spacing: 0.5px;
   border-radius: 12px;
+}
+
+#tailorMouth,
+.tailorEyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+#tailorMouth {
+  transform: scaleY(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tailorEyes {
+    animation: tailorBlink 3.9s ease-in-out infinite;
+  }
+  #tailorFace {
+    animation: tailorNod 2.1s ease-in-out infinite alternate;
+  }
+}
+@keyframes tailorBlink {
+  0%,
+  60%,
+  66%,
+  100% {
+    transform: scaleY(1);
+  }
+  63% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes tailorNod {
+  from {
+    rotate: -2deg;
+  }
+  to {
+    rotate: 2deg;
+    translate: 0 -3px;
+  }
 }

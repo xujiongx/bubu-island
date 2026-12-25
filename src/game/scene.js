@@ -50,8 +50,6 @@ export function createScene(canvas, state) {
     sea = terrain(scene, shade, atmosphere.uniforms);
   const bear = createBear(state.looks.bubu);
   scene.add(bear.root);
-  const lantern = new T.PointLight(0xffd589, 0, 5, 1.75);
-  scene.add(lantern);
   const bugs = fireflies(scene);
   const effects = weatherEffects(scene, camera, blocks, atmosphere.uniforms);
   const pad = document.createElement('canvas');
@@ -94,7 +92,6 @@ export function createScene(canvas, state) {
     const { cloud, fog, rain } = weather;
     const overcast = Math.min(1, cloud * 0.86 + fog * 0.26);
     glow.value = night;
-    lantern.intensity = night * 4.9;
     hemi.color.set(0xfff8eb).lerp(tint.set(0xd1e4fa), overcast).lerp(tint.set(0x9caaff), night);
     hemi.groundColor.set(0xc4d4df).lerp(tint.set(0xa69cce), night);
     hemi.intensity = 1.39 + overcast * 0.93 - rain * 0.51 - night * (0.24 + overcast * 0.74);
@@ -106,7 +103,6 @@ export function createScene(canvas, state) {
       .lerp(tint.set(0xe6ebdf), fog * fog)
       .lerp(tint.set(0x475988), night);
     scene.fog.density = 0.011 + fog * 0.03 + 0.002 * rain;
-    lantern.position.set(x - 0.25, y + 2.16, z + 1.56);
     bugs(t, night, rain, x, z);
     sun.position.copy(bear.root.position).addScaledVector(atmosphere.uniforms.uSun.value, 62);
     sun.target.position.set(x, y, z);

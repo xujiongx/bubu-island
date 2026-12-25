@@ -1,4 +1,5 @@
 import { region } from '../../world/land.js';
+import { houses } from '../houses/doors.js';
 import { honeySpots, places, harbor, mine, landing, friend, boutique } from '../../world/locations.js';
 import { near, ready, interaction, honeyTotal } from '../../game/progress.js';
 import { mainland, island, seaInk, legend, disk, poly, landscape, voyage } from './cartography.js';
@@ -28,6 +29,14 @@ const shop = {
   text: '星贝岛北边的海滨小店。和房主绒绒聊聊，给一二和布布搭配新衣服。',
 };
 const islandPins = [jetty, clearing, shop];
+const doors = houses.map(({ id, name, x, z }) => ({
+  id: 'door:' + id,
+  name,
+  x,
+  z,
+  door: true,
+  text: '沿指引走到门前，点「进入」或按 F。进屋后可以走动、做动作和拍照。',
+}));
 const jars = honeySpots.map(([x, z]) => ({ x, z, name: '蜂蜜' }));
 
 export function maps(blocks, state, travel, close) {
@@ -35,10 +44,19 @@ export function maps(blocks, state, travel, close) {
     mini = $('mini').getContext('2d'),
     chart = $('chart').getContext('2d');
   let inset, selected;
+  const finder = $('findHouse');
+  for (const p of doors) finder.add(new Option(p.name, p.id));
+  finder.onchange = () => {
+    select(doors.find((p) => p.id === finder.value) ?? localPlace());
+  };
   const pins = () => (state.onIsland ? islandPins : mainPins);
   function destination() {
     if (state.sailing) return null;
-    if (!state.tracking) return pins().find((p) => state.target === p.id);
+    if (!state.tracking)
+      return (
+        pins().find((p) => state.target === p.id) ??
+        (!state.onIsland ? doors.find((p) => p.id === state.target) : null)
+      );
     if (state.onIsland) return state.rescued ? jetty : clearing;
     if (ready(state)) return dock;
     let closest,
@@ -111,6 +129,34 @@ export function maps(blocks, state, travel, close) {
       ctx.quadraticCurveTo(0, -0.83, 0.64, -0.24);
       ctx.stroke();
       ctx.restore();
+    }
+    if (small && !state.onIsland) {
+      for (const p of doors) {
+        if (near(state, p) > range || p === target) continue;
+        ctx.save();
+        ctx.translate(p.x, p.z);
+        ctx.scale(k, k);
+        poly(
+          ctx,
+          [
+            [-1.65, -0.28],
+            [0, -1.8],
+            [1.65, -0.28],
+            [1.4, -0.28],
+            [1.4, 1.4],
+            [0.42, 1.4],
+            [0.42, 0.14],
+            [-0.42, 0.14],
+            [-0.42, 1.4],
+            [-1.4, 1.4],
+            [-1.4, -0.28],
+          ],
+          '#326d61',
+          '#fffae4',
+          0.46,
+        );
+        ctx.restore();
+      }
     }
     if (target) {
       ctx.strokeStyle = '#c75424';
@@ -192,6 +238,8 @@ export function maps(blocks, state, travel, close) {
   }
   function select(p) {
     selected = p;
+    finder.value = p.door ? p.id : '';
+    paint(chart, false, p.door ? p : destination());
     const known = unlocked(p);
     $('selected').textContent = p.name;
     $('description').textContent = p.text;
@@ -201,7 +249,7 @@ export function maps(blocks, state, travel, close) {
       ? '传送到这里'
       : p === dock
         ? '集齐蜂蜜后传送'
-        : p === clearing
+        : p === clearing || p.door
           ? '步行前往'
           : '发现后可传送';
     for (const [i, place] of pins().entries()) {
@@ -222,8 +270,14 @@ export function maps(blocks, state, travel, close) {
       close();
     }
   };
+  function localPlace() {
+    const current = region(state.x, state.z);
+    if (state.onIsland) return state.rescued ? jetty : clearing;
+    return mainPins.find((p) => p.name === current) ?? mainPins[0];
+  }
   function show() {
-    $('maptitle').lastChild.textContent = state.onIsland ? landing.name + '地图' : '风铃岛地图';
+    $('mapName').textContent = state.onIsland ? landing.name + '地图' : '风铃岛地图';
+    finder.hidden = state.onIsland;
     $('discovered').textContent = state.seen.size + ' / ' + places.length;
     $('collection').title = '岛上拾取 ' + state.got.size + ' 罐 · 挖矿奖励 ' + state.mineHoney + ' 罐';
     $('collection').textContent =
@@ -252,25 +306,20 @@ export function maps(blocks, state, travel, close) {
         return el;
       }),
     );
-    const active = destination(),
-      current = region(state.x, state.z),
-      fallback = state.onIsland
-        ? state.rescued
-          ? jetty
-          : clearing
-        : (points.find((p) => p.name === current) ?? points[0]);
-    select(points.includes(active) ? active : fallback);
-    paint(chart, false, active);
+    const active = destination();
+    select(points.includes(active) || active?.door ? active : localPlace());
   }
   let last = '';
   function refresh() {
-    const name = state.sailing
-      ? '薄荷海'
-      : state.onIsland
-        ? near(state, boutique) < 4
-          ? boutique.name
-          : landing.name
-        : region(state.x, state.z);
+    const name =
+      state.room?.name ??
+      (state.sailing
+        ? '薄荷海'
+        : state.onIsland
+          ? near(state, boutique) < 4
+            ? boutique.name
+            : landing.name
+          : region(state.x, state.z));
     if (name !== last) {
       $('region').textContent = name;
       last = name;
@@ -280,12 +329,13 @@ export function maps(blocks, state, travel, close) {
     paint(mini, true, p);
     const distance = p && near(state, p);
     el.hidden =
+      !!state.room ||
       !p ||
       distance < 1.2 ||
       (p === minePin && interaction(state) === 'mine') ||
       (p === shop && interaction(state) === 'boutique') ||
       (p === clearing && interaction(state) === 'rescue') ||
-      ((p === dock || p === jetty) && !!interaction(state));
+      ((p === dock || p === jetty) && ['return', 'depart', 'locked'].includes(interaction(state)));
     if (!el.hidden) {
       el.querySelector('svg').style.transform =
         'rotate(' + (Math.atan2(p.x - state.x, state.z - p.z) + state.yaw) + 'rad)';

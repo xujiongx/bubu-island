@@ -1,11 +1,16 @@
 import { createEffects } from '../render/effects.js';
 import { floor } from '../world/land.js';
 import { places, harbor, mine, landing, friend, boutique } from '../world/locations.js';
-import { sin, cos, PI, ease, wrap } from '../shared/math.js';
+import { PI } from '../shared/math.js';
 import { createQuest } from '../features/rescue/quest.js';
 import { collectHoney, interaction, ready, near } from './progress.js';
 import { createCameraController } from './camera.js';
-import { moveWithinWorld } from './collision.js';
+import { createRigidBodies } from './rigidBodies.js';
+import { createPlayerBody } from './playerBody.js';
+import { createFlashlight } from './flashlight.js';
+import { createLookout } from './lookout.js';
+import { createRooms } from '../features/houses/rooms.js';
+import { doorAt } from '../features/houses/doors.js';
 
 export function play(game, state, notify, save, voice) {
   const { scene, bear, jars, blocks } = game;
@@ -13,36 +18,38 @@ export function play(game, state, notify, save, voice) {
   const fx = createEffects(scene);
   const quest = createQuest(game, s, save, notify, fx);
   const camera = createCameraController(game, s, quest);
-  let vx = 0,
-    vz = 0,
-    vy = 0,
-    jumpBuffer = 0,
-    inAir = false,
-    heading = PI,
-    lockRun = false;
-  let energy = 1,
-    restoreAfter = 0,
-    t = 0;
+  const flashlight = createFlashlight(scene, bear);
+  const rooms = createRooms(game, s, quest.yier);
+  const ladder = createLookout(scene, blocks);
+  const physics = createRigidBodies(scene, blocks, voice.sfx);
+  const body = createPlayerBody(s, blocks, ladder, () => voice.jump());
+  let t = 0,
+    indoorTime = 0;
   const keyboard = new Set(),
     axis = { x: 0, y: 0 };
   function stop() {
     camera.stop();
     keyboard.clear();
     axis.x = axis.y = 0;
-    jumpBuffer = 0;
+    body.cancelJump();
+    if (s.room) rooms.stop();
   }
   function jump() {
-    jumpBuffer = 0.19;
+    if (!s.room) body.jump();
+    else if (rooms.jump()) voice.jump();
   }
   function canPose() {
-    return !s.swim && !inAir && !s.sailing;
+    return s.room ? rooms.canPose() : !s.swim && !s.airborne && !s.sailing && !s.climbing;
   }
   function perform(id, partnerId = id) {
     if (!canPose()) return;
-    vx = vz = s.speed = 0;
-    heading = s.yaw;
-    bear.emote(id, 3);
-    if (s.rescued) quest.perform(partnerId, t, 3);
+    if (s.room) rooms.perform(id, partnerId);
+    else {
+      body.brake();
+      body.heading = s.yaw;
+      bear.emote(id, 3);
+      if (s.rescued) quest.perform(partnerId, t, 3);
+    }
     voice.gesture(id, 'bubu', s.rescued ? partnerId : 0);
   }
   function travel(index, arrival = false) {
@@ -52,6 +59,7 @@ export function play(game, state, notify, save, voice) {
     if (index === 'boutique' && (!s.onIsland || !ready(s))) return;
     const p = { mine, harbor, landing, boutique }[index] ?? places[index];
     if (!p || (index === 'mine' && s.onIsland)) return;
+    if (s.room) rooms.leave();
     if (index === 'mine' || index === 'boutique') s.tracking = false;
     if (!isPier && index !== 'boutique' && s.onIsland) {
       s.onIsland = false;
@@ -64,13 +72,10 @@ export function play(game, state, notify, save, voice) {
     s.target = null;
     s.speed = 0;
     camera.place(index, arrival ? (s.onIsland ? -PI / 2 : PI / 2) : p.angle);
-    heading = s.yaw + (index === 0 ? 0.145 : PI);
-    vx = vz = vy = 0;
-    energy = 1;
-    inAir = lockRun = s.swim = false;
+    body.reset(s.yaw + (index === 0 ? 0.145 : PI));
     stop();
     bear.root.position.set(s.x, s.y, s.z);
-    bear.root.rotation.y = heading;
+    bear.root.rotation.y = body.heading;
     bear.emote(0, 0);
     quest.reset();
   }
@@ -82,21 +87,31 @@ export function play(game, state, notify, save, voice) {
     notify(s.onIsland ? '抵达星贝岛' : '回到风铃岛', 'pin');
   }
   function interact() {
+    const requested = interaction(s);
+    if (requested === 'enter' || requested === 'leave') {
+      stop();
+      body.brake();
+      if (requested === 'enter') {
+        flashlight(0, t);
+        rooms.enter(doorAt(s));
+      } else rooms.leave();
+      voice.sfx('door');
+      return requested;
+    }
     const action = quest.act(t);
     if (action) {
       stop();
-      vx = vz = s.speed = 0;
+      body.brake();
     }
     if (s.sailing) {
       voice.sail(s.rescued);
-      inAir = false;
-      vy = 0;
+      body.reset(body.heading);
     }
     if (action === 'rescue') {
       voice.reunion();
       // Show both friends in profile until the player moves or turns the camera.
       const toward = Math.atan2(friend.x - s.x, friend.z - s.z);
-      heading = toward - 0.66;
+      body.heading = toward - 0.66;
       camera.pose(toward);
     }
     return action;
@@ -111,55 +126,16 @@ export function play(game, state, notify, save, voice) {
       x /= len;
       z /= len;
     }
-    const active = len > 0.03,
-      run =
-        active &&
-        !s.swim &&
-        !lockRun &&
-        (key('ShiftLeft') || key('ShiftRight') || Math.hypot(axis.x, axis.y) > 0.88);
-    if (run) {
-      energy = Math.max(0, energy - dt * 0.114);
-      restoreAfter = t + 0.51;
-      if (energy <= 0) lockRun = true;
-    } else if (t > restoreAfter) {
-      energy = Math.min(1, energy + dt * 0.237);
-      if (energy >= 0.36) lockRun = false;
-    }
-    s.energy = energy;
-    camera.steer(dt, key('KeyQ') - key('KeyE'), active || inAir || jumpBuffer > 0);
-    const rate = s.swim ? 3.12 : run ? 7.6 : 4.05;
-    const dx = cos(s.yaw) * x + sin(s.yaw) * z,
-      dz = -sin(s.yaw) * x + cos(s.yaw) * z;
-    const acc = inAir ? 6.2 : s.swim ? 8 : 18;
-    vx = ease(vx, dx * rate, acc, dt);
-    vz = ease(vz, dz * rate, acc, dt);
-    if (!active && Math.hypot(vx, vz) < 0.02) vx = vz = 0;
-    if (active) heading += wrap(Math.atan2(dx, dz) - heading) * (1 - Math.exp(-17 * dt));
-    if (jumpBuffer > 0 && !inAir) {
-      vy = s.swim ? 6.65 : 7.28;
-      inAir = true;
-      voice.jump();
-      jumpBuffer = 0;
-    }
-    jumpBuffer -= dt;
-    const groundY = moveWithinWorld(s, blocks, s.x + vx * dt, s.z + vz * dt);
-    const hy = Math.max(-0.65, groundY);
-    if (inAir) {
-      vy -= 18.7 * dt;
-      s.y += vy * dt;
-      if (s.y <= hy) {
-        s.y = hy;
-        vy = 0;
-        inAir = false;
-      }
-    } else s.y = hy;
-    s.swim = groundY < -0.44 && !inAir;
-    s.speed = Math.hypot(vx, vz);
+    const sprint = key('ShiftLeft') || key('ShiftRight') || Math.hypot(axis.x, axis.y) > 0.88;
+    camera.steer(dt, key('KeyQ') - key('KeyE'), len > 0.03 || s.airborne || body.jumping);
+    body.step(dt, x, z, sprint);
     discover();
   }
   function discover() {
     const { x: u, z: v } = s;
-    if (s.target === 'boutique') {
+    if (typeof s.target === 'string' && s.target.startsWith('door:')) {
+      if ('door:' + doorAt(s)?.id === s.target) s.target = null;
+    } else if (s.target === 'boutique') {
       // The pin is in front of the door. Keep guiding until the owner can answer.
       if (interaction(s) === 'boutique') s.target = null;
     } else if (typeof s.target === 'string' && near(s, { harbor, landing, friend, mine }[s.target]) < 2.5) {
@@ -185,26 +161,41 @@ export function play(game, state, notify, save, voice) {
       j.m.visible = false;
       save();
       fx.spark(t, j.x, Math.max(0, s.y) + 1, j.z);
-      energy = 1;
+      s.energy = 1;
       if (unlocked) notify('蜂蜜集齐！快去蜂蜜码头乘船', 'jar', 3900);
       else notify('蜂蜜 +1', 'jar');
     }
   }
-  function frame(dt, night, talking = false) {
-    const steps = Math.ceil(dt / 0.0167) || 1;
+  function frame(dt, night, talking = false, dialogueOpen = false) {
+    if (s.room) {
+      indoorTime += dt;
+      if (game.weather.night !== night || (s.weather !== 'auto' && game.weather.current !== s.weather))
+        game.advanceWeather(0, s.weather, night);
+      rooms.frame(indoorTime, dt, keyboard, axis);
+      return;
+    }
+    if (dialogueOpen) body.brake();
+    const steps = Math.ceil(dt * 120) || 1;
     for (let i = 0; i < steps; i++) {
       t += dt / steps;
-      if (!s.sailing) move(dt / steps);
+      if (dt && !s.sailing) {
+        if (!dialogueOpen) move(dt / steps);
+        // A letter opened mid-jump locks input, but gravity still brings the bear down.
+        else if (s.airborne || s.swim) body.step(dt / steps, 0, 0, false);
+      }
+      physics.step(dt / steps, s);
     }
+    physics.syncMeshes();
     game.advanceWeather(dt, s.weather, night);
     quest.update(t, dt, night, arrive, camera.posing);
     bear.root.position.set(s.x, s.y, s.z);
-    if (!s.sailing) bear.root.rotation.y = heading;
+    if (!s.sailing) bear.root.rotation.y = body.heading;
     bear.swim = s.swim;
-    bear.update(t, dt, s.speed, inAir, vy, s.swim);
+    bear.update(t, dt, s.speed, s.airborne, body.verticalSpeed, s.swim, false, s.climbing, night);
     fx.tick(t, s);
     if (talking) camera.talkCamera(talking);
-    else if (!s.sailing) camera.follow(dt, inAir);
+    else if (!s.sailing) camera.follow(dt, s.airborne);
+    flashlight(night, t, dt);
     game.render(t, night);
   }
   return {
@@ -223,9 +214,9 @@ export function play(game, state, notify, save, voice) {
     keyboard,
     axis,
     jump,
-    drag: camera.drag,
-    scale: camera.scale,
-    resetCamera: () => camera.reset(heading),
+    drag: (x, y, touch) => (s.room ? rooms : camera).drag(x, y, touch),
+    scale: (d) => (s.room ? rooms : camera).scale(d),
+    resetCamera: () => (s.room ? rooms.resetCamera() : camera.reset(body.heading)),
     stop,
   };
 }

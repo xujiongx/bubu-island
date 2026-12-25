@@ -1,3 +1,4 @@
+import { speakLine } from '../dialogue/line.js';
 import { drawBoss } from './miner.js';
 import { minerals, floors } from './levels.js';
 import { createDig, cast, tickDig, field, resizeDig } from './dig.js';
@@ -38,6 +39,8 @@ export function mining(state, save, notify, close, voice) {
       : `布布，来得正好！我是岩叔。这口矿井有 ${floors.length} 层，帮我把矿石吊上来，每过一层我就送你蜂蜜！`;
     room.setAttribute('aria-labelledby', 'minerTitle');
     room.showModal();
+    voice.sfx('open');
+    speakLine($('bossWords'), 'miner', state, voice);
     $('enterMine').focus({ preventScroll: true });
   }
   function guide(pay) {
@@ -47,6 +50,8 @@ export function mining(state, save, notify, close, voice) {
     $('bossWords').textContent = pay
       ? `每层的奖励都在下面，全部通关一共 ${cumulative(floors.length)} 罐。中途回村也能带走赚到的蜂蜜，欢迎常来！`
       : '瞄准矿石，按空格或点画面放钩。第一钩落下才计时，限时内攒够分就能过关。抓到岩石再按一次就能丢掉。';
+    voice.sfx('switch');
+    speakLine($('bossWords'), 'miner', state, voice);
     if (pay) {
       floors.forEach((floor) => {
         const item = document.createElement('span');
@@ -75,6 +80,8 @@ export function mining(state, save, notify, close, voice) {
     for (const control of [canvas, $('mineStats'), $('digActions')]) control.inert = visible;
   }
   function begin(index) {
+    voice.stopTalk();
+    voice.sfx('door');
     mode = 'playing';
     last = 0;
     room.setAttribute('aria-labelledby', 'floorName');
@@ -170,6 +177,8 @@ export function mining(state, save, notify, close, voice) {
     }
   }
   function leave() {
+    voice.stopTalk();
+    voice.sfx('close');
     mode = 'idle';
     dig = null;
     room.close();
@@ -191,7 +200,7 @@ export function mining(state, save, notify, close, voice) {
       if (!e.repeat) escape();
     } else if (mode === 'playing' && ['KeyF', 'Space', 'ArrowDown', 'KeyS'].includes(e.code)) {
       e.preventDefault();
-      if (!e.repeat) cast(dig);
+      if (!e.repeat) drop();
     } else if (mode === 'talk' && e.code === 'KeyF') {
       e.preventDefault();
       if (!e.repeat) begin(0);
@@ -204,7 +213,7 @@ export function mining(state, save, notify, close, voice) {
     if (mode === 'talk') {
       face.setTransform(2.1, 0, 0, 2.1, 105, 105);
       face.clearRect(-50, -50, 100, 100);
-      drawBoss(face, elapsed);
+      drawBoss(face, elapsed, voice.speaking());
       return;
     }
     if (mode === 'celebrate') {
@@ -217,13 +226,18 @@ export function mining(state, save, notify, close, voice) {
       return;
     }
     if (mode !== 'playing') return;
+    const previous = dig.load;
     tickDig(dig, dt);
+    if (!previous && dig.load) voice.sfx('ore');
     painter.paint(dig);
     hud();
     if (dig.result) finish();
   }
   function drop() {
-    if (mode === 'playing') cast(dig);
+    if (mode !== 'playing') return;
+    const phase = dig.phase;
+    cast(dig);
+    if (dig.phase !== phase) voice.sfx(dig.phase === 'down' ? 'hook' : 'drop');
   }
   $('askPay').onclick = () => guide(true);
   $('askRules').onclick = () => guide(false);

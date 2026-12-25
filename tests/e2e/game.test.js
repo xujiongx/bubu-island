@@ -6,6 +6,10 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { build } from 'vite';
+import { houses } from '../../src/features/houses/doors.js';
+import { floor } from '../../src/world/land.js';
+import { boutique } from '../../src/world/locations.js';
+import { playerRadius } from '../../src/game/collision.js';
 
 // A separate build keeps test hooks out of dist and prevents one run from overwriting another.
 test('offline Vite build', async (t) => {
@@ -19,9 +23,11 @@ test('offline Vite build', async (t) => {
     });
     assert.deepEqual(await readdir(outDir), ['index.html']);
     const page = join(outDir, 'index.html');
-    const license = await readFile(new URL('../LICENSE', import.meta.resolve('three')), 'utf8');
     const html = await readFile(page, 'utf8');
-    assert.ok(html.includes(license.trim()), 'Offline HTML includes the Three.js license');
+    for (const dependency of ['three', 'cannon-es']) {
+      const license = await readFile(new URL('../LICENSE', import.meta.resolve(dependency)), 'utf8');
+      assert.ok(html.includes(license.trim()), 'Offline HTML includes the license of ' + dependency);
+    }
     await runInChrome(t, pathToFileURL(page).href);
   } finally {
     await rm(outDir, { recursive: true, force: true });
@@ -66,6 +72,9 @@ async function runInChrome(t, url) {
     await scenario('touch orbit, pinch, thumbstick and recenter', mobile, touchCamera);
     await scenario('island weather, pause, night and power saving across touch layouts', mobile, weather);
     await scenario('jump voice, both previews and mute across reloads', mobile, voices);
+    await scenario('music, environmental effects, animated dialogue and replay', desktop, conversations);
+    await scenario('house directions, all ten interiors, exits and travel', desktop, rooms);
+    await scenario('touch climbing, night torch and a pushable ball', mobile, climbing);
     await scenario('island tailor, preview, two outfits and rescue after reloading', desktop, wardrobe);
     await scenario('touch fitting in portrait and landscape after rescue', mobile, touchWardrobe);
   } finally {
@@ -94,10 +103,13 @@ async function reloadGame(p) {
 function listen() {
   const start = AudioBufferSourceNode.prototype.start;
   window.played = [];
+  window.cues = [];
   AudioBufferSourceNode.prototype.start = function (...args) {
     start.apply(this, args);
     const samples = this.buffer?.getChannelData(0);
     if (!samples?.some((x) => Math.abs(x) > 0.001)) return;
+    window.cues.push([this.bubuRole, this.bubuCue]);
+    if (this.bubuRole !== 'voice') return;
     const when = args[0] ?? this.context.currentTime;
     const end = when + this.buffer.duration / this.playbackRate.value;
     window.played.push({ context: this.context, samples, when, end });
@@ -166,8 +178,7 @@ async function weather(p) {
 }
 
 async function voices(p) {
-  const heard = (count) =>
-    p.waitForFunction((n) => window.played[n - 1]?.context.state === 'running', count);
+  const heard = (count) => p.waitForFunction((n) => window.played[n - 1]?.context.state === 'running', count);
   await p.evaluate(listen);
   await p.addInitScript(listen);
   await p.tap('#jump');
@@ -198,6 +209,144 @@ async function voices(p) {
   await p.tap('#voices');
   await p.tap('#hearYier');
   await heard(1);
+}
+
+async function conversations(p) {
+  // Force the synthesized fallback, even on a host with an installed speech service.
+  await p.evaluate(listen);
+  await p.click('#config');
+  await p.click('#narration');
+  await p.click('#weather button[value=rain]');
+  await p.click('#resume');
+  await p.waitForFunction(
+    () =>
+      window.cues.some(([bus]) => bus === 'music') &&
+      window.cues.some(([bus, cue]) => bus === 'effects' && cue === 'rain'),
+  );
+  const during = async (selector, expected) => {
+    await p.waitForSelector(selector + ' .replayLine');
+    await p.waitForFunction((n) => window.cues.filter(([, cue]) => cue === 'talk').length >= n, expected);
+    const before = await p.evaluate(() => window.__game.game.weather.breeze);
+    const original = await getState(p);
+    await p.keyboard.down('w');
+    await p.waitForFunction((t) => window.__game.game.weather.breeze > t + 0.11, before);
+    await p.keyboard.up('w');
+    const current = await getState(p);
+    assert.deepEqual([current.x, current.z, current.got], [original.x, original.z, original.got]);
+    await p.click(selector + ' .replayLine');
+    assert.equal(
+      await p.evaluate(() => window.cues.filter(([, cue]) => cue === 'talk').length),
+      expected + 1,
+    );
+  };
+  await p.keyboard.press('Space');
+  await p.waitForFunction(() => window.__game.state.airborne);
+  await p.keyboard.press('j');
+  await during('#mission', 1);
+  await p.waitForFunction(() => !window.__game.state.airborne);
+  await p.click('#mineLink');
+  await p.keyboard.press('f');
+  await during('#mineChat', 3);
+  await p.click('#askRules');
+  await p.waitForFunction(() => window.__game.game.scene.getObjectByName('岩叔口型').scale.y > 1.03);
+  await p.click('#enterMine');
+  await p.click('#dropClaw');
+  await p.waitForFunction(() => window.cues.some(([, cue]) => cue === 'hook'));
+  await p.keyboard.press('Escape');
+  await p.click('#leaveMine');
+  await p.click('#config');
+  for (const id of ['music', 'effects', 'voices']) await p.click('#' + id);
+  await p.addInitScript(listen);
+  await reloadGame(p);
+  await p.keyboard.press('j');
+  await p.waitForSelector('#mission');
+  assert.ok(!(await p.isVisible('#mission .replayLine')));
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Space');
+  await p.waitForFunction(() => window.__game.state.airborne);
+  assert.deepEqual(await p.evaluate(() => window.cues), []);
+}
+
+async function position(p, x, z) {
+  await p.evaluate(
+    ({ x, y, z }) => {
+      const { state, controls } = window.__game;
+      controls.travel(0);
+      Object.assign(state, { x, y, z });
+      controls.frame(0.04, +state.night);
+    },
+    { x, y: floor(x, z), z },
+  );
+}
+
+async function rooms(p) {
+  await p.keyboard.press('m');
+  await p.selectOption('#findHouse', 'door:books');
+  assert.equal(await p.textContent('#selected'), '山顶书屋');
+  assert.ok(await p.isDisabled('#travel'));
+  await p.click('#walk');
+  await p.waitForSelector('#pointer');
+  assert.match(await p.textContent('#pointer'), /山顶书屋/);
+  assert.equal(houses.length, 10);
+  for (const door of houses) {
+    await position(p, door.x, door.z);
+    await p.waitForFunction(
+      (name) => document.getElementById('actionText').textContent === '进入' + name,
+      door.name,
+    );
+    await p.keyboard.press('f');
+    await p.waitForFunction((id) => window.__game.state.room?.id === id, door.id);
+    assert.equal(await p.evaluate(() => window.__game.game.bear.root.parent.name), door.name);
+    if (door.id === 'mill') {
+      await p.keyboard.down('w');
+      await p.waitForFunction(() => window.__game.game.bear.root.position.z < 1);
+      await p.keyboard.up('w');
+      await p.keyboard.press('Space');
+      await p.waitForFunction(() => window.__game.game.bear.root.position.y > 0.32);
+      await p.waitForFunction(() => !window.__game.state.airborne);
+    }
+    await p.click('#interact');
+    await p.waitForFunction(() => !window.__game.state.room);
+    assert.ok(await p.evaluate(() => window.__game.game.bear.root.parent === window.__game.game.scene));
+  }
+  await p.keyboard.press('f');
+  await p.waitForFunction(() => !!window.__game.state.room);
+  await p.keyboard.press('Escape');
+  await p.click('#home');
+  const returned = await getState(p);
+  assert.ok(!returned.room && returned.z === 32 && !returned.airborne);
+}
+
+async function climbing(p) {
+  await p.evaluate(listen);
+  await p.tap('#config');
+  await p.tap('#night');
+  await p.tap('#resume');
+  await p.waitForFunction(() => {
+    const lamp = window.__game.game.scene.getObjectByName('手电筒光源');
+    return lamp.parent.visible && lamp.decay === 2 && lamp.castShadow && !!lamp.shadow.map;
+  });
+  await position(p, -37.35, 28.38);
+  await p.waitForSelector('#climbHint');
+  assert.match(await p.textContent('#climbHint'), /瞭望台/);
+  const base = (await getState(p)).y;
+  await p.tap('#jump');
+  await p.waitForFunction(
+    () => window.__game.state.climbing && !window.__game.game.scene.getObjectByName('布布的手电筒').visible,
+  );
+  const touch = await p.context().newCDPSession(p);
+  const j = await p.locator('#joystick').boundingBox();
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: j.x + j.width / 2, y: j.y + 7 }],
+  });
+  await p.waitForFunction((y) => !window.__game.state.climbing && window.__game.state.y > y + 3.8, base);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await position(p, 2.05, 31.62);
+  await p.keyboard.down('w');
+  await p.waitForFunction(() => window.__game.game.scene.getObjectByName('彩条皮球').position.z < 29.85);
+  await p.keyboard.up('w');
+  assert.ok(await p.evaluate(() => window.cues.some(([, cue]) => cue === 'ball')));
 }
 
 async function sail(p, home) {
@@ -288,6 +437,7 @@ async function explore(p) {
     game.render = () => {};
     controls.travel(0);
     state.x = 74.65;
+    state.y = 0.64;
     state.z = -48;
     controls.frame(0.03, 0);
     const action = controls.interact();
@@ -421,7 +571,9 @@ async function wardrobe(p) {
     return [approaching, state.target, state.z];
   });
   assert.deepEqual(route.slice(0, 2), ['boutique', null]);
-  assert.ok(route[2] > -54.5 && route[2] < -53.5);
+  // Leave a head radius in front of the shop door, even with forward held against the wall.
+  const clearance = route[2] - (boutique.building.z + 2.549);
+  assert.ok(Math.abs(clearance - playerRadius) < 0.03, 'shop wall clearance ' + clearance);
   await p.keyboard.press('m');
   await p.locator('.pin').filter({ hasText: '贝壳换装屋' }).click();
   await p.click('#travel');
@@ -689,6 +841,21 @@ async function touchCamera(p) {
 }
 
 async function touchControls(m) {
+  await m.tap('#config');
+  for (const [width, height] of [
+    [480, 320],
+    [844, 390],
+    [320, 568],
+    [390, 844],
+  ]) {
+    await m.setViewportSize({ width, height });
+    const fits = await m.$eval(
+      '#settings',
+      (e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight,
+    );
+    assert.ok(fits, 'settings fit at ' + width + 'x' + height);
+  }
+  await m.tap('#resume');
   async function verifyLayout() {
     const overflow = await m.evaluate(() => {
       const els = [...document.querySelectorAll('.pin b')].map((e) => e.getBoundingClientRect());

@@ -142,7 +142,7 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
   function follow(dt, inAir) {
     // Follow terrain rather than every foot of a jump. At close zoom the
     // camera needs to rise more to keep the top of the character in frame.
-    const base = Math.max(-0.27, inAir ? floor(s.x, s.z) : s.y);
+    const base = Math.max(-0.27, inAir ? Math.max(floor(s.x, s.z), s.y - 1.5) : s.y);
     const airborne = Math.max(0, s.y - base) * lerp(0.72, 0.18, smooth(3.6, 7.4, actual));
     followY = ease(followY, base + airborne, 11, dt);
     const right = cos(s.yaw),

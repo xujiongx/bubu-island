@@ -68,6 +68,7 @@
         </button>
       </div>
       <button id="interact" hidden><kbd>F</kbd><span id="actionText"></span></button>
+      <div id="climbHint" role="status" hidden></div>
       <div id="crossing" role="status" hidden>
         <svg><use href="#pin" /></svg><span id="routeName"></span>
       </div>
@@ -199,8 +200,9 @@
         <svg><use href="#cross" /></svg>
       </button>
       <h1 id="maptitle">
-        <svg><use href="#pin" /></svg>风铃岛地图
+        <svg><use href="#pin" /></svg><span id="mapName">风铃岛地图</span>
       </h1>
+      <select id="findHouse" aria-label="寻找房屋"><option value="">寻找房屋</option></select>
       <div id="mapBody">
         <div id="mapbox">
           <canvas id="chart" width="1152" height="1152"></canvas>
@@ -231,18 +233,23 @@
       <div class="skyLabel">岛上天气<span id="forecast"></span></div>
       <div id="weather" role="group" aria-label="岛上天气"></div>
       <div id="settingsOptions">
-        <button id="night" class="option" aria-pressed="false">星月夜景<i></i></button>
+        <button id="night" class="option" aria-pressed="false">夜景与手电<i></i></button>
         <button id="quality" class="option" aria-pressed="false">省电模式<i></i></button>
         <button id="tipsOpt" class="option" aria-pressed="true">操作提示<i></i></button>
-        <button id="voices" class="option" aria-pressed="true">角色声音<i></i></button>
       </div>
+      <div id="soundOptions" role="group" aria-label="游戏声音">
+        <button id="music" class="option" aria-pressed="true">背景音乐<i></i></button>
+        <button id="effects" class="option" aria-pressed="true">环境与音效<i></i></button>
+        <button id="voices" class="option" aria-pressed="true">角色声音<i></i></button>
+        <button id="narration" class="option" aria-pressed="true" aria-describedby="voiceHint">中文朗读<i></i></button>
+      </div>
+      <p id="voiceHint">优先使用设备上的中文语音，没有时用角色拟声。</p>
       <div id="voicePreviews">
         <button id="hearBubu">试听布布</button>
         <button id="hearYier">试听一二</button>
       </div>
       <p id="help">
-        方向键或 WASD 移动，按住 Shift 奔跑，空格跳跃。拖动或按 Q、E 转动视角，滚轮缩放，按 R 回正。按 B 或点布布头像做动作。靠近蜂蜜就能收集。按 M
-        打开地图，按 J 查看主线，靠近矿场主、码头、一二宝或绒绒时按 F 互动。登岛后可从地图前往贝壳换装屋。
+        方向键或 WASD 移动，Shift 奔跑，空格跳跃。靠近粗树或爬梯按空格攀爬，前后上下，再按空格跳离。拖动或按 Q、E 转动视角，滚轮缩放，R 回正。按 F 互动或进出房屋，B 做动作，M 打开地图，J 查看主线。
       </p>
       <div id="actions">
         <button class="soft" id="home">回到草甸</button><button class="primary" id="resume">继续探索</button>

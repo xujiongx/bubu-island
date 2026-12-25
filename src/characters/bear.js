@@ -30,9 +30,19 @@ export function createWorldBear(index, choices) {
     phase = 0;
     remaining = duration;
   }
-  function update(t, dt, speed = 0, airborne = false, verticalSpeed = 0, swimming = false, trapped = false) {
-    const walking = speed > 0.08 && !(airborne || swimming || trapped || actor.aboard);
-    if (walking || airborne || swimming || trapped || actor.aboard || remaining <= 0) action = 0;
+  function update(
+    t,
+    dt,
+    speed = 0,
+    airborne = false,
+    verticalSpeed = 0,
+    swimming = false,
+    trapped = false,
+    climbing = false,
+    night = false,
+  ) {
+    const walking = speed > 0.08 && !(airborne || swimming || trapped || climbing || actor.aboard);
+    if (walking || airborne || swimming || trapped || climbing || actor.aboard || remaining <= 0) action = 0;
     if (travel.airborne && !airborne && !swimming) travel.landing = 1;
     travel.landing *= Math.exp(-dt * 10);
     travel.airborne = airborne;
@@ -40,7 +50,11 @@ export function createWorldBear(index, choices) {
     travel.swimming = swimming;
     travel.trapped = trapped;
     travel.aboard = actor.aboard;
-    travel.gait = walking ? sat(speed / 2) : 0;
+    travel.climbing = climbing;
+    travel.holdingLight = actor.holdingLight = Boolean(
+      night && !action && !swimming && !climbing && !actor.aboard,
+    );
+    travel.gait = walking || climbing ? sat(speed / 2) : 0;
     travel.run = sat(speed / 7.5);
     travel.stride = (travel.stride + dt * (7.5 + 10.4 * travel.run) * travel.gait) % TAU;
     pose(rig, action, t, phase, dt, 0, false, false, travel);

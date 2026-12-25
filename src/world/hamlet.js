@@ -398,9 +398,51 @@ function cottageRoof(b, c) {
   });
 }
 
-export function cottage(variant = 0) {
+// A coloured enamel plaque above the lintel also identifies the door from the road.
+function nameplate(house) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 144;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#' + house.accent.toString(16).padStart(6, '0');
+  ctx.fillRect(0, 0, 640, 144);
+  ctx.fillStyle = ctx.strokeStyle = '#fff1bc';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(9, 9, 622, 126);
+  ctx.font = 'bold 86px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(house.name, 320, 77);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.44),
+    new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0x777777 }));
+  mesh.position.set(-0.956, 2.783, 2.328);
+  return mesh;
+}
+
+export function cottage(variant = 0, house) {
   const b = new Builder();
-  const c = cottages[variant % cottages.length];
+  const c = { ...cottages[variant % cottages.length] };
+  if (house) {
+    c.wall = house.wall;
+    c.doors = house.accent;
+    b.box(beam, -0.956, 2.783, 2.189, 2.056, 0.528, 0.265);
+    if (['bakery', 'flowers', 'fishing'].includes(house.id)) {
+      for (let j = -3; j <= 3; j++) {
+        const x = 1.218 + j * 0.289, color = j % 2 ? ivory : house.accent;
+        b.at(x, 2.414, 2.55, () => b.box(color, 0, 0, 0, 0.289, 0.076, 0.9), 0, 0, 0.38);
+        b.disc(color, x, 2.251, 2.965, 0.144, 0.094);
+      }
+    }
+    if (house.id === 'cabin') {
+      for (let i = 0; i < 8; i++) {
+        const y = 0.6 + i * 0.266;
+        b.box(i % 2 ? oak : 0xb97c4c, 0, y, 0, 5.19, 0.241, 4.18);
+      }
+    }
+  }
   b.box(c.wall, 0, 1.584, 0, 5.038, 2.454, 4.1);
   b.box(0xaf8c76, 0, -0.22, 0, 5.117, 1.178, 4.182);
   b.box(beam, 0, 0.411, 0, 5.198, 0.12, 4.262);
@@ -446,6 +488,7 @@ export function cottage(variant = 0) {
   cottageRoof(b, c);
   const root = new THREE.Group();
   root.userData.chimney = chimney.clone();
+  if (house && typeof document !== 'undefined') root.add(nameplate(house));
   root.add(b.mesh());
   return root;
 }

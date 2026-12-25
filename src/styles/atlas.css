@@ -8,6 +8,36 @@
   align-items: center;
   gap: 20px;
 }
+#findHouse {
+  position: absolute;
+  top: 16px;
+  right: 66px;
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 10px;
+  border-radius: 18px;
+  border: 1px solid #e3c488;
+  color: #704326;
+  background: #fff1cc;
+  cursor: pointer;
+}
+@media (max-height: 540px), (max-width: 530px) {
+  #findHouse {
+    top: 10px;
+    right: 58px;
+    padding: 4px;
+    font-size: 12px;
+    max-width: calc(100% - 205px);
+  }
+}
+@media (max-width: 360px) {
+  #maptitle svg {
+    display: none;
+  }
+  #findHouse {
+    max-width: calc(100% - 163px);
+  }
+}
 #mapbox {
   position: relative;
   width: 100%;
@@ -243,5 +273,15 @@
 @media (max-width: 850px) and (orientation: portrait) {
   #atlas {
     max-width: 94vw;
+  }
+}
+@media (max-width: 360px) {
+  #scores {
+    font-size: 12px;
+    gap: 3px;
+    white-space: nowrap;
+  }
+  #scores svg {
+    width: 16px;
   }
 }

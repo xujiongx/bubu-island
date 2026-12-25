@@ -2,6 +2,7 @@ import * as T from 'three';
 import { harbor, landing, friend } from '../../world/locations.js';
 import { floor } from '../../world/land.js';
 import { sin, cos, PI, lerp, smooth } from '../../shared/math.js';
+import { moveWithinWorld } from '../../game/collision.js';
 import { interaction, near } from '../../game/progress.js';
 import { createShip, createDock } from './ship.js';
 import { createYier } from '../../characters/yier.js';
@@ -69,10 +70,32 @@ function follower(root, blocks) {
     sideX = 0,
     sideZ = 0;
   const pos = new T.Vector3();
+  // Keep the follower's actual footprint clear of the player and scenery.
+  // The lateral offset is only a preference: try nearby angles at a dead end.
+  const feet = {};
+  function settle(s, x, z) {
+    const p = root.position;
+    const angle = Math.atan2(x - s.x, z - s.z);
+    let height;
+    for (let i = 0; i < 17; i++) {
+      feet.x = p.x;
+      feet.y = p.y;
+      feet.z = p.z;
+      feet.onIsland = s.onIsland;
+      if (i || (Math.abs(s.y - p.y) < 1.65 && Math.hypot(x - s.x, z - s.z) < 1.23)) {
+        const a = angle + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (PI / 8);
+        x = s.x + sin(a) * 1.29;
+        z = s.z + cos(a) * 1.29;
+      }
+      height = moveWithinWorld(feet, blocks, x, z, 0.58);
+      if (Math.abs(s.y - height) > 1.65 || near(feet, s) >= 1.19) break;
+    }
+    p.set(feet.x, Math.max(-0.43, height), feet.z);
+    return height;
+  }
   function reset(s) {
-    const x = s.x + 1.28 * cos(s.yaw),
-      z = s.z - 1.28 * sin(s.yaw);
-    root.position.set(x, Math.max(-0.43, floor(x, z)), z);
+    root.position.set(s.x, s.y, s.z);
+    settle(s, s.x + 1.28 * cos(s.yaw), s.z - 1.28 * sin(s.yaw));
     root.rotation.y = s.yaw;
     join();
   }
@@ -120,12 +143,10 @@ function follower(root, blocks) {
       sideX = lerp(sideX, dx * space, k);
       sideZ = lerp(sideZ, dz * space, k);
     }
-    root.position.set(pos.x + sideX, 0, pos.z + sideZ);
+    const h = settle(s, pos.x + sideX, pos.z + sideZ);
     const from = speed > 0.2 ? pos : root.position;
     const yaw = Math.atan2(dest.x - from.x, dest.z - from.z) - root.rotation.y;
     root.rotation.y += Math.atan2(sin(yaw), cos(yaw)) * (1 - Math.exp(-10 * dt));
-    const h = floor(root.position.x, root.position.z);
-    root.position.y = Math.max(-0.43, h);
     return [speed, h < -0.35];
   }
   function join() {

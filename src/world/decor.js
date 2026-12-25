@@ -2,6 +2,7 @@ import { Color } from 'three';
 import { timber, dampness } from './surfaces.js';
 import { hearths } from './hearths.js';
 import { windmill, cottage, lighthouse } from './hamlet.js';
+import { houses, localPoint, tentSite } from '../features/houses/doors.js';
 import { Sculpture } from '../render/art.js';
 import { ground, buildings, bridges, bridgeDeck } from './land.js';
 import { sin, cos, PI, TAU } from '../shared/math.js';
@@ -157,9 +158,7 @@ function fence(points, blocks, shade) {
 }
 function camp(scene, blocks, shade) {
   const o = new Sculpture(),
-    x = -47,
-    z = 30,
-    yaw = 0.84,
+    [, x, z, yaw] = tentSite,
     y = ground(x, z);
   function flap(left, right, z, tint) {
     const index = o.pos.length / 3;
@@ -199,7 +198,11 @@ function camp(scene, blocks, shade) {
   tent.position.set(x, y, z);
   tent.rotation.y = yaw;
   scene.add(tent);
-  blocks.push([x, z, 1.96, y + 3]);
+  blocks.push([x, z, 3.23, y + 3.1, null, null, { hx: 2.19, hz: 2.37, yaw }]);
+  for (const side of [-1, 1]) for (const end of [-1, 1]) {
+    const stake = localPoint(x, z, yaw, side * 2.92, end * 1.97);
+    blocks.push([stake.x, stake.z, 0.18, ground(stake.x, stake.z) + 0.28]);
+  }
   shade.push([x, z, 3.95, 0.5]);
   const fire = new Sculpture();
   for (let j = 0; j < 11; j++)
@@ -218,6 +221,7 @@ function camp(scene, blocks, shade) {
   const pit = fire.mesh(true, timber);
   pit.position.set(-44, ground(-44, 34), 34);
   scene.add(pit);
+  blocks.push([-44, 34, 1.01, pit.position.y + 0.59]);
   shade.push([-44, 34, 1.43, 0.5]);
   const source = pit.position.clone();
   source.y += 0.33;
@@ -226,12 +230,19 @@ function camp(scene, blocks, shade) {
 export function decor(scene, blocks, shade) {
   const anim = [],
     chimneys = [];
-  for (const [type, x, z, yaw, r, variant, y] of buildings) {
-    const m = type === 'mill' ? windmill() : type === 'light' ? lighthouse() : cottage(variant);
+  for (const [index, [type, x, z, yaw, r, variant, y]] of buildings.entries()) {
+    const m = type === 'mill' ? windmill() : type === 'light' ? lighthouse() : cottage(variant, houses[index]);
+    m.name = houses[index].name;
     m.rotation.y = yaw;
     m.position.set(x, y, z);
     scene.add(m);
-    blocks.push([x, z, type === 'house' ? 2.86 : r - 0.2, y + (type === 'house' ? 5 : 12)]);
+    // House corners, projecting flower boxes and the doorstep all rotate with the facade.
+    if (type === 'house') {
+      blocks.push([x, z, 3.92, y + 5, null, null, { hx: 2.97, hz: 2.55, yaw }]);
+    } else blocks.push([x, z, type === 'mill' ? 2.98 : 2.88, y + (type === 'mill' ? 12 : 14.3)]);
+    const step = localPoint(x, z, yaw, type === 'house' ? -0.956 : 0,
+      type === 'house' ? 2.79 : type === 'mill' ? 3.35 : 3.21);
+    blocks.push([step.x, step.z, 0.97, y + 0.27, null, null, { hx: 0.91, hz: 0.29, yaw }]);
     shade.push([x, z, r * 1.67, 0.58]);
     if (m.userData.update) anim.push(m.userData.update);
     if (m.userData.chimney) chimneys.push(m.localToWorld(m.userData.chimney));
@@ -253,7 +264,8 @@ export function decor(scene, blocks, shade) {
     m.scale.setScalar(s);
     anim.push(m.userData.update);
     scene.add(m);
-    blocks.push([x, z, 0.17, y + 2.6]);
+    const board = localPoint(x, z, a, 0.055 * s, 0.08 * s);
+    blocks.push([board.x, board.z, 1.19 * s, y + 2.7 * s, null, null, { hx: 1.17 * s, hz: 0.2 * s, yaw: a }]);
     shade.push([x, z, 0.82, 0.52]);
   }
   for (const pts of [

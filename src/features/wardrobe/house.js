@@ -269,12 +269,12 @@ export function createBoutique(island, block, shadows) {
   root.add(b.mesh(), lamps.mesh(false, glow));
   island.add(root);
   // Separate low props from the building so the follow camera passes over them.
-  for (let i = -2; i <= 2; i++)
-    for (const dz of sides) block(x + 1.05 * i, z + dz * 1.19, 1.16, plateau + 5.9);
-  for (const side of sides) block(x + side * 2.1, z, 1.16, plateau + 5.9);
-  for (const side of sides) block(x + side * 3.17, z + 2.68, 0.403, plateau + 0.88);
-  block(x + 2.21, z + 3.03, 0.495, plateau + 0.82);
-  block(owner.x - cx, owner.z - cz, 0.418, plateau + 1.89);
+  block(x, z + 0.124, 4.11, plateau + 5.9, null, null, { hx: 3.32, hz: 2.425, yaw: 0 });
+  for (const side of sides)
+    block(x + side * 2.013, z + 2.39, 1.04, plateau + 0.916, null, null, { hx: 0.99, hz: 0.285, yaw: 0 });
+  for (const side of sides) block(x + side * 3.17, z + 2.68, 0.47, plateau + 0.88);
+  block(x + 2.21, z + 3.03, 0.76, plateau + 0.82);
+  block(owner.x - cx, owner.z - cz, 0.57, plateau + 1.89);
   shadows.push(
     [x, z, 4.85, 0.53],
     [owner.x - cx, owner.z - cz, 0.77, 0.45],

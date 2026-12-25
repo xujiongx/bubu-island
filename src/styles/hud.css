@@ -337,6 +337,7 @@
 }
 
 #interact,
+#climbHint,
 #crossing {
   left: 50%;
   position: fixed;
@@ -361,6 +362,22 @@
 #interact:hover {
   transform: translate(-50%, -2px);
   filter: brightness(1.08);
+}
+#climbHint {
+  bottom: calc(6vh + 59px);
+  padding: 10px 19px;
+  background: #315946e6;
+  border: 2px solid #fff6d2;
+  box-shadow: var(--shadow);
+  color: #fffbeb;
+  font-size: clamp(12px, 3.4vw, 15px);
+  letter-spacing: 0;
+  max-width: 96vw;
+  white-space: normal;
+  text-align: center;
+}
+#jump.climb {
+  background: #abedb4;
 }
 #interact:active {
   transform: translate(-50%, 1px);
@@ -387,6 +404,11 @@
   }
 }
 @media (pointer: coarse), (max-width: 760px) {
+  #climbHint {
+    bottom: calc(46px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 316px);
+    font-size: 13px;
+  }
   #touch {
     display: block;
   }
@@ -474,8 +496,10 @@
   }
 }
 @media (max-width: 530px) {
+  #climbHint,
   #interact {
     bottom: calc(145px + env(safe-area-inset-bottom));
+    max-width: 95vw;
   }
   #pointer {
     top: 137px;

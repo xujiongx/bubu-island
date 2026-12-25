@@ -1,5 +1,6 @@
 import { honeySpots } from '../world/locations.js';
 import { honeyTotal, interaction, ready } from '../game/progress.js';
+import { doorAt } from '../features/houses/doors.js';
 const $ = (id) => document.getElementById(id);
 
 let timer;
@@ -20,6 +21,8 @@ export function updateHoney(state) {
 }
 
 export const actionLabels = {
+  enter: '进入房屋',
+  leave: '回到屋外',
   mine: '与矿场主岩叔交谈',
   boutique: '与绒绒交谈 · 换装',
   locked: '查看出航条件',
@@ -33,7 +36,22 @@ export function updateHud(state) {
   const text = (id, value) => {
     if ($(id).textContent !== value) $(id).textContent = value;
   };
-  if (action) text('actionText', actionLabels[action]);
+  if (action) text('actionText', action === 'enter' ? '进入' + doorAt(state).name : actionLabels[action]);
+  const climb = !action && !state.sailing && (state.canClimb || state.climbing);
+  $('climbHint').hidden = !climb;
+  const jump = $('jump');
+  jump.classList.toggle('climb', !!climb);
+  jump.setAttribute('aria-label', state.climbing ? '跳离' : climb ? '攀爬' : '跳跃');
+  if (climb) {
+    const key = matchMedia('(pointer: coarse)').matches || innerWidth <= 760 ? '点跳跃' : '按空格';
+    const ladder = state.climbKind === 'ladder';
+    text(
+      'climbHint',
+      state.climbing
+        ? (ladder ? '前后上下，到顶登台' : '前后上下，左右绕树') + ' · ' + key + '跳离'
+        : key + (state.canDescend ? '沿梯子下去' : ladder ? '爬上瞭望台' : '爬树'),
+    );
+  }
   $('hud').classList.toggle('sailing', state.sailing);
   $('crossing').hidden = !state.sailing;
   if (state.sailing) text('routeName', state.onIsland ? '返航风铃岛…' : '驶向星贝岛…');

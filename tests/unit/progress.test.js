@@ -39,6 +39,21 @@ test('character voices default to on for old or invalid saves and remember the m
   assert.equal(honeyTotal(restored), 9);
 });
 
+test('legacy mute applies to new sounds until the player chooses each channel separately', () => {
+  const store = storage({ voices: false, music: 'yes', narration: 0, got: jars(8) });
+  const state = loadState(store);
+  assert.ok(!state.voices && !state.music && !state.effects && state.narration);
+  state.music = true;
+  state.narration = false;
+  state.room = { id: 'temporary' };
+  state.climbing = true;
+  assert.ok(saveState(state, store));
+  const restored = loadState(store);
+  assert.ok(restored.music && !restored.voices && !restored.effects && !restored.narration);
+  assert.ok(!restored.room && !restored.climbing);
+  assert.equal(restored.got.size, 8);
+});
+
 test('weather choice persists without changing old saves or progress', () => {
   const store = storage({ got: jars(24), onIsland: true, rescued: true });
   const state = loadState(store);

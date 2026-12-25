@@ -24,6 +24,9 @@ export function loadState(storage) {
     quality: false,
     tipsOpt: true,
     voices: true,
+    music: true,
+    effects: true,
+    narration: true,
   };
   let save;
   try {
@@ -49,7 +52,9 @@ export function loadState(storage) {
     state.rescued = save.rescued === true;
     state.tracking = !state.rescued;
   }
-  for (const k of ['night', 'quality', 'tipsOpt', 'voices'])
+  // A muted legacy save should still be silent when the two new buses are introduced.
+  if (save.voices === false) state.music = state.effects = false;
+  for (const k of ['night', 'quality', 'tipsOpt', 'voices', 'music', 'effects', 'narration'])
     if (typeof save[k] === 'boolean') state[k] = save[k];
   return state;
 }
@@ -68,6 +73,9 @@ export function saveState(state, storage) {
         quality,
         tipsOpt,
         voices,
+        music: state.music,
+        effects: state.effects,
+        narration: state.narration,
         onIsland,
         rescued,
         mineHoney,

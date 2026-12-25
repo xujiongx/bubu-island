@@ -1,3 +1,4 @@
+import { speakLine } from '../dialogue/line.js';
 import { labels, palette, colors, defaultLooks } from '../../characters/looks.js';
 import { names } from '../../characters/motion.js';
 import { icon, portrait, lookArt, actionArt, updatePortraits } from './art.js';
@@ -16,9 +17,9 @@ const template = `
       <path stroke="#ffada7" stroke-width="7" d="M26 21l9 23m35-25-8 24"/>
       <path fill="#ff887d" d="M23 98Q23 67 50 67T77 98"/>
       <path d="M18 60C15 27 83 23 82 59Q87 82 50 82T18 60Z"/>
-      <path stroke-width="5" d="M36 58v1m28-1v1"/>
+      <path class="tailorEyes" stroke-width="5" d="M36 58v1m28-1v1"/>
       <path stroke="#ffada7" stroke-width="7" d="M26 66h5m38 0h5"/>
-      <path fill="#f28f82" d="M46 61h8q-4 7-8 0"/><path fill="none" d="M43 66q2 4 7-1 4 5 7 1"/>
+      <path fill="#f28f82" d="M46 61h8q-4 7-8 0"/><ellipse id="tailorMouth" cx="50" cy="68.5" rx="3.5" ry="3.6" fill="#d66d62"/><path fill="none" d="M43 66q2 4 7-1 4 5 7 1"/>
       <path fill="#73d2bb" d="M68 34q-19-11-12 7l13-2q15 16 13-4Q79 32 68 34Z"/><circle cx="68" cy="37" r="4" fill="#ffe791"/>
     </svg>
     <div><h1>绒绒 <small>贝壳换装屋房主</small></h1><p id="tailorWords" aria-live="polite"></p></div>
@@ -108,6 +109,7 @@ export function createShop(state, controls, save, notify, close, voice) {
     render();
   }
   function change() {
+    voice.sfx('switch');
     preview.dress(who, draft[actors[who]]);
     render();
   }
@@ -129,11 +131,15 @@ export function createShop(state, controls, save, notify, close, voice) {
     $('resetLook').title = '恢复' + (who ? '布布' : '一二') + '的默认造型';
   }
   function leave() {
+    voice.stopTalk();
+    voice.sfx('close');
     draft = null;
     room.close();
     close();
   }
   function enter() {
+    voice.stopTalk();
+    voice.sfx('door');
     $('tailorChat').hidden = true;
     $('fitting').hidden = false;
     draft = copyLooks(state.looks);
@@ -154,6 +160,8 @@ export function createShop(state, controls, save, notify, close, voice) {
       ? '一二，布布，欢迎光临！要不要试试我刚缝好的新衣服？今天两位的搭配都由你来定。'
       : '布布，试衣镜能照见泡泡里的一二。你可以先给她挑件新衣服，别忘了去星星拱门救她哦！';
     room.showModal();
+    voice.sfx('open');
+    speakLine($('tailorWords'), 'tailor', state, voice);
     $('enterShop').focus({ preventScroll: true });
   }
   $('askTailor').onclick = () => {
@@ -163,6 +171,8 @@ export function createShop(state, controls, save, notify, close, voice) {
       '我只收笑脸，不收蜂蜜。两位都打扮好后，记得点「确认穿上」哦！',
     ];
     $('tailorWords').textContent = lines[tip++ % lines.length];
+    voice.sfx('switch');
+    speakLine($('tailorWords'), 'tailor', state, voice);
   };
   $('enterShop').onclick = enter;
   $('byeTailor').onclick = $('cancelLooks').onclick = leave;
@@ -185,6 +195,7 @@ export function createShop(state, controls, save, notify, close, voice) {
     change();
   };
   $('fitPhoto').onclick = () => {
+    voice.sfx('photo');
     savePhoto(preview.photo($('atelier')), '一二布布合照');
     $('previewBears').animate([{ opacity: 0.2 }, { opacity: 1 }], 260);
   };
@@ -202,6 +213,7 @@ export function createShop(state, controls, save, notify, close, voice) {
     },
     frame(now) {
       if (draft) preview.frame(now, state.quality);
+      else $('tailorMouth').style.transform = 'scaleY(' + voice.speaking().toFixed(2) + ')';
     },
     key(e) {
       if (draft && e.code === 'KeyP') {

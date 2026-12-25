@@ -24,38 +24,36 @@ export function startGame() {
     gestures = $('gestures'),
     mineRoom = $('mineRoom'),
     shopRoom = $('shopRoom');
-  const paused = () =>
-    atlas.open ||
-    settings.open ||
-    mission.open ||
-    gestures.open ||
-    mineRoom.open ||
-    shopRoom.open ||
-    document.hidden;
+  const panelOpen = () =>
+    atlas.open || settings.open || mission.open || gestures.open || mineRoom.open || shopRoom.open;
   const state = loadState();
   function save() {
     updateHoney(state);
     return saveState(state);
   }
   const game = createScene(canvas, state);
-  const voice = createVoice(state.voices);
+  const voice = createVoice(state.voices, state.music, state.effects, state.narration);
   const controls = play(game, state, notify, save, voice);
   const map = maps(game.blocks, state, travel, close);
   const mineGame = mining(state, save, notify, close, voice);
   const shop = createShop(state, controls, save, notify, close, voice);
+  const minerLips = game.scene.getObjectByName('岩叔口型');
+  const tailorLips = game.scene.getObjectByName('绒绒口型');
   updateHoney(state);
   for (const i of state.got) game.jars[i].m.visible = false;
   let last = 0,
     lastMap = -1000,
     dirty = true;
   const release = bindInput(canvas, controls, {
-    blocked: () => paused() || state.sailing,
+    blocked: () => panelOpen() || document.hidden || state.sailing,
     shortcut,
     onRelease: () => {
       last = 0;
     },
   });
   function close() {
+    if (panelOpen()) voice.sfx('close');
+    if (mission.open) voice.stopTalk();
     if (settings.open) settings.close();
     if (atlas.open) atlas.close();
     if (mission.open) mission.close();
@@ -67,6 +65,7 @@ export function startGame() {
   }
   function travel(i) {
     controls.travel(i);
+    voice.sfx('travel');
     if (i !== 'mine') notify(({ harbor, landing, boutique }[i] ?? places[i]).name, 'pin');
     lastMap = -1000;
     dirty = true;
@@ -87,12 +86,13 @@ export function startGame() {
     }
     if (dialog === atlas) map.show();
     if (dialog === settings) showWeather(game.weather.current);
-    if (dialog === mission) showMission(state, { act, close, travel });
+    if (dialog === mission) showMission(state, { act, close, travel, voice });
+    voice.sfx(dialog === atlas ? 'map' : 'open');
     dialog.showModal();
     $('toast').classList.remove('shown');
   }
   function act() {
-    if (paused() || state.sailing) return;
+    if (panelOpen() || document.hidden || state.sailing) return;
     release();
     const action = controls.interact();
     if (action === 'mine') {
@@ -156,7 +156,10 @@ export function startGame() {
       }
     };
   }
-  $('shot').onclick = () => photograph(canvas);
+  $('shot').onclick = () => {
+    voice.sfx('photo');
+    photograph(canvas);
+  };
   // A second thumb can recenter while the first is still holding the joystick.
   $('recenter').onpointerdown = (e) => {
     if (e.button === 0) controls.resetCamera();
@@ -181,12 +184,12 @@ export function startGame() {
     if (toggle) {
       e.preventDefault();
       if (!e.repeat) {
-        if (e.code === 'Escape' && paused()) close();
+        if (e.code === 'Escape' && panelOpen()) close();
         else open(toggle);
       }
       return true;
     }
-    if (paused()) return false;
+    if (panelOpen() || document.hidden) return false;
     if (e.code === 'KeyF' && interaction(state)) {
       e.preventDefault();
       if (!e.repeat) act();
@@ -194,27 +197,42 @@ export function startGame() {
     }
     if (e.code === 'KeyP') {
       e.preventDefault();
-      if (!e.repeat) photograph(canvas);
+      if (!e.repeat) $('shot').click();
       return true;
     }
     return false;
   }
 
-  function frame(now) {
-    if (shopRoom.open && !document.hidden) shop.frame(now);
-    if (mineRoom.open && !document.hidden) mineGame.frame(now);
-    if (!paused() || dirty) {
+  function tick(now) {
+    if (document.hidden) {
+      last = 0;
+      return;
+    }
+    if (shopRoom.open) shop.frame(now);
+    if (mineRoom.open) mineGame.frame(now);
+    // Modal input and simulation have different lifetimes. Conversation locks controls,
+    // while the speaking character and the world remain in motion behind the panel.
+    const fitting = shopRoom.open && !$('fitting').hidden;
+    const digging = mineRoom.open && !$('mineBoard').hidden;
+    const speaker =
+      shopRoom.open && !fitting ? boutique.owner : mineRoom.open && !digging ? mine.owner : null;
+    const dialogue = mission.open || !!speaker;
+    const paused = panelOpen() && !dialogue;
+    voice.update(state, game.weather, {
+      position: game.bear.root.position,
+      indoor: !!state.room || fitting,
+      mine: digging,
+      paused: panelOpen(),
+      airborne: !!state.airborne,
+    });
+    if (!paused || dirty) {
       if (!dirty && state.quality && last && now - last < 31) {
-        requestAnimationFrame(frame);
         return;
       }
-      const dt = paused() || !last ? 0 : Math.min(0.085, Math.max(0, now - last) / 1000);
-      const speaker = shopRoom.open
-        ? boutique.owner
-        : mineRoom.open && !$('mineChat').hidden
-          ? mine.owner
-          : null;
-      controls.frame(dt, +state.night, speaker);
+      const dt = paused || !last ? 0 : Math.min(0.085, Math.max(0, now - last) / 1000);
+      minerLips.scale.y = speaker === mine.owner ? 0.7 + voice.speaking() * 1.8 : 1;
+      tailorLips.scale.y = speaker === boutique.owner ? 0.7 + voice.speaking() * 1.6 : 1;
+      controls.frame(dt, +state.night, speaker, dialogue);
       if (now - lastMap >= 65 || dirty) {
         map.refresh();
         updateHud(state);
@@ -223,6 +241,9 @@ export function startGame() {
       dirty = false;
       last = now;
     } else last = 0;
+  }
+  function frame(now) {
+    tick(now);
     requestAnimationFrame(frame);
   }
   if (import.meta.env.MODE === 'test') window.__game = { state, controls, game, map, mineGame };

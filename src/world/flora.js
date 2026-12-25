@@ -182,7 +182,7 @@ export function flora(scene, blocks, shade, garden) {
       pick([0xffffff, 0xfff7de, 0xd8f5ed, 0xfeffdf]),
     );
     if (type === 'sakura') cherries.push([x, y, z, s]);
-    blocks.push([x, z, 0.35 * s, y + 6 * s, pine ? 1.2 * s : 2.32 * s, y + (pine ? 1.2 : 2.14) * s]);
+    blocks.push([x, z, 0.45 * s, y + (pine ? 6.8 : 6) * s, pine ? 1.2 * s : 2.32 * s, y + (pine ? 1.2 : 2.14) * s]);
     shade.push([x, z, (pine ? 2.6 : 3.4) * s, 0.44], [x, z, s, 0.52]);
   }
   const planted = [
@@ -192,7 +192,7 @@ export function flora(scene, blocks, shade, garden) {
     ['pine', -15.8, 15, 1.3],
     ['pine', -18.8, 18, 1.06],
     ['oak', -21.4, 14.5, 1.2],
-    ['apple', -20, 1, 0.8],
+    ['apple', -18.32, 0.14, 0.8],
     ['pine', -6.35, -7, 0.98],
     ['pine', 0.61, -10, 0.74],
     ['oak', 3, -3, 0.8],
@@ -230,7 +230,8 @@ export function flora(scene, blocks, shade, garden) {
       const s = 1 + rand() * 2.8,
         y = ground(x, z);
       put(mush, x, y, z, s, rand(), 80);
-      blocks.push([x, z, 0.24 * s, y + 1.53 * s]);
+      // A tall cap clears the player. Lower caps need their full width.
+      blocks.push([x, z, (s > 3 ? 0.31 : 0.75) * s, y + 1.53 * s]);
       shade.push([x, z, 1 * s, 0.5]);
     } else
       plant(
@@ -250,6 +251,7 @@ export function flora(scene, blocks, shade, garden) {
     const y = ground(x, z);
     put(bush, x, y - 0.08, z, s, rand() * TAU, 69);
     shade.push([x, z, 1.75 * s, 0.49]);
+    if (s > 0.88) blocks.push([x, z, s * 0.64, y + s * 0.92]);
   }
   for (const a of [
     [-5.1, 28, 0.56],
@@ -298,7 +300,7 @@ export function flora(scene, blocks, shade, garden) {
       s * 0.76,
     );
     shade.push([x, z, 1.42 * s, 0.43]);
-    if (s > 0.6) blocks.push([x, z, s * 0.72, y + s * 0.67]);
+    if (s > 0.48) blocks.push([x, z, s * 0.93, y + s * 0.62]);
   }
   // Flower beds grow in drifts, with the highest concentration near the paths.
   function bed(x, z, n, r, k) {

@@ -1,11 +1,14 @@
 import { floors } from '../features/mining/levels.js';
+import { doorAt } from '../features/houses/doors.js';
 import { boutique, mine, harbor, landing, friend, honeySpots } from '../world/locations.js';
 
 export const honeyTotal = (s) => s.got.size + (s.mineHoney ?? 0);
 export const ready = (s) => honeyTotal(s) >= honeySpots.length;
 export const near = (s, p) => Math.hypot(s.x - p.x, s.z - p.z);
 export function interaction(s) {
-  if (s.sailing) return null;
+  if (s.room) return 'leave';
+  if (s.sailing || s.climbing || s.airborne) return null;
+  if (doorAt(s)) return 'enter';
   if (
     !s.onIsland &&
     !s.swim &&

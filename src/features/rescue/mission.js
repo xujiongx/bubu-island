@@ -1,9 +1,10 @@
+import { speakLine } from '../dialogue/line.js';
 import { honeySpots } from '../../world/locations.js';
 import { ready, interaction, honeyTotal } from '../../game/progress.js';
 import { actionLabels, updateHud } from '../../ui/hud.js';
 const $ = (id) => document.getElementById(id);
 
-export function showMission(state, { act, close, travel }) {
+export function showMission(state, { act, close, travel, voice }) {
   const stage = state.rescued ? 3 : state.onIsland ? 2 : ready(state) ? 1 : 0;
   $('chapter').textContent = stage === 3 ? '已完成' : '主线';
   $('progress').textContent = Math.min(honeySpots.length, honeyTotal(state)) + ' / ' + honeySpots.length;
@@ -22,12 +23,13 @@ export function showMission(state, { act, close, travel }) {
     '一二宝在星星拱门旁边！走到泡泡前，让蜂蜜的甜香飘进去，魔法就会消失。',
     '“布布，谢谢你来救我！” 一二想和你一起去星贝岛北边，找绒绒换身新衣服，再去看风铃岛的风景。',
   ][stage];
+  speakLine($('story'), stage === 1 || stage === 2 ? 'bubu' : 'yier', state, voice);
   document
     .querySelectorAll('#steps li')
     .forEach((li, i) => (li.className = i < stage ? 'done' : i === stage ? 'active' : ''));
   const action = interaction(state);
   let label, run;
-  if (action && action !== 'locked' && action !== 'mine' && action !== 'boutique') {
+  if (['depart', 'return', 'rescue'].includes(action)) {
     label = actionLabels[action];
     run = act;
   } else if (stage === 0 || stage === 2) {

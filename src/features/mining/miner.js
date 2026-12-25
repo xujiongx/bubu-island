@@ -331,7 +331,7 @@ export function drawMiner(c, d, look = defaultLooks.bubu) {
   c.restore();
 }
 /** 岩叔, matching the mole at the mine entrance. Origin at the portrait center. */
-export function drawBoss(c, t) {
+export function drawBoss(c, t, speech = 0) {
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
@@ -359,7 +359,10 @@ export function drawBoss(c, t) {
   }
   eyes(c, t + 0.71, 19.5, 14, 3.65);
   oval(c, 0, 28, 22, 15, fade(c, 13, 43, '#ffe9c3', '#ffcd9d'));
-  shape(c, 'M-6 34 Q0 40 6 34', null, bossInk, 2.2);
+  if (speech > 0.08) {
+    oval(c, 0, 35, 5.8, 1.3 + speech * 4.2, bossInk);
+    oval(c, 0, 36 + speech * 2, 3.2, speech * 1.7, '#ef9183');
+  } else shape(c, 'M-6 34 Q0 40 6 34', null, bossInk, 2.2);
   for (const s of sides) {
     c.save();
     c.scale(s, 1);

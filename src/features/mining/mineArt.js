@@ -239,7 +239,9 @@ function foreman(root, glow) {
   head.part('orb', beige, 0, -0.14, 0.381, 0.418, 0.278, 0.304);
   head.part('orb', pink, 0, -0.057, 0.679, 0.152, 0.113, 0.104);
   head.part('orb', 0xffc0ac, -0.047, -0.028, 0.771, 0.047, 0.021, 0.012);
-  head.part('orb', ink, 0, -0.269, 0.654, 0.062, 0.039, 0.023);
+  const mouth = new Sculpture();
+  mouth.part('orb', ink, 0, 0, 0, 0.069, 0.033, 0.026);
+  mouth.part('orb', pink, 0, -0.014, 0.016, 0.037, 0.012, 0.012);
   const arms = [];
   for (const s of signs) {
     body.part('orb', bark, s * 0.229, 0.142, 0.064, 0.189, 0.145, 0.231);
@@ -275,7 +277,10 @@ function foreman(root, glow) {
     pupils = eyes.mesh();
   pupils.position.y = 0.027;
   face.position.y = 1.329;
-  face.add(pupils, light.mesh(false, glow));
+  const lips = mouth.mesh(false);
+  lips.position.set(0, -0.269, 0.654);
+  lips.name = '岩叔口型';
+  face.add(pupils, light.mesh(false, glow), lips);
   man.add(body.mesh(), face);
   return (t, p) => {
     const dx = p.x - mine.owner.x,
@@ -429,12 +434,14 @@ export function createMineExterior(scene, blocks, shade) {
     obstacle(2.326 * s, -1.135, 2.069, 3.95);
     obstacle(3.608 * s, 0.558, 1.237, 2.47);
     obstacle(2.651 * s, 1.28, 0.931, 3.113);
-    obstacle(1.76 * s, 1.121, 0.379, 3.66);
+    obstacle(1.76 * s, 1.121, 0.45, 3.66);
+    obstacle(1.24 * s, 1.37, 0.23, 2.57);
     obstacle(3.63 * s, 1.886, 0.697, 1.678);
   }
   obstacle(0, -1.744, 2.53, 5.45);
-  obstacle(2.134, 2.918, 0.99, 1.92);
-  blocks.push([mine.owner.x, mine.owner.z, 0.489, y + 2.082]);
+  obstacle(-3.05, 2.16, 0.47, 1.93);
+  blocks.push([x + 2.113, z + 2.84, 1.27, y + 1.92, null, null, { hx: 0.99, hz: 0.78, yaw: 0 }]);
+  blocks.push([mine.owner.x, mine.owner.z, 0.72, y + 2.082]);
   shade.push(
     [x, z, 6.258, 0.766, 4.22],
     [mine.owner.x, mine.owner.z, 1.154, 0.832, 0.807],
