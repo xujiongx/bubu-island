@@ -922,6 +922,237 @@
           max-width: 94vw;
         }
       }
+      #loot {
+        gap: 5px;
+        height: 48px;
+        padding: 0 13px 0 48px;
+        font-size: 18px;
+      }
+      #loot svg {
+        top: -5px;
+        width: 49px;
+        height: 50px;
+      }
+      #objective {
+        font-size: 15px;
+        letter-spacing: 0;
+        padding-left: 10px;
+        border-left: 2px solid #edce96;
+        margin-left: 4px;
+      }
+      #loot:after {
+        content: '';
+        border: solid #a97542;
+        border-width: 0 2.5px 2.5px 0;
+        width: 6px;
+        height: 6px;
+        transform: rotate(-45deg);
+        margin-left: 1px;
+      }
+      #mission {
+        width: min(420px, 92vw);
+        padding: 21px 25px 26px;
+      }
+      #mission h1 {
+        font-size: 21px;
+        margin-bottom: 15px;
+        gap: 12px;
+      }
+      #mission h1 small {
+        color: #945320;
+        background: #ffdf90;
+        padding: 4px 9px;
+        border-radius: 16px;
+        font-size: 14px;
+      }
+      #letter {
+        background: linear-gradient(175deg, #90e0f4 0%, #caf6fa 65%, #4ecbcf 66%, #189faf);
+        border-radius: 18px;
+        overflow: hidden;
+        position: relative;
+      }
+      #letter svg {
+        width: 100%;
+        height: 114px;
+      }
+      #story {
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.7;
+        margin: 13px 1px;
+        color: #794929;
+      }
+      #steps {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px 15px;
+        margin: 0 0 17px;
+        list-style: none;
+        background: #f6e9c7;
+        border-radius: 19px;
+      }
+      #steps li {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 15px;
+        color: #987a56;
+      }
+      #steps li:before {
+        content: '';
+        display: grid;
+        place-content: center;
+        width: 19px;
+        height: 19px;
+        border: 2px solid #d2b788;
+        border-radius: 50%;
+        font: 900 15px/1 Arial;
+        background: #fffbeb;
+      }
+      #steps .active {
+        color: #7e471f;
+      }
+      #steps .active:before {
+        background: #ffb82a;
+        box-shadow: inset 0 0 0 3px #fff5c9;
+        border-color: #ef9d21;
+      }
+      #steps .done {
+        color: #328364;
+      }
+      #steps .done:before {
+        content: '✓';
+        color: white;
+        background: #4aa77d;
+        border-color: #4aa77d;
+      }
+      #progress {
+        margin-left: auto;
+        font-size: 14px;
+      }
+      #missionGo {
+        width: 100%;
+      }
+      #interact,
+      #crossing {
+        left: 50%;
+        position: fixed;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-radius: 48px;
+        font-size: 17px;
+        white-space: nowrap;
+        letter-spacing: 0.5px;
+      }
+      #interact {
+        bottom: calc(6vh + 59px);
+        padding: 10px 21px 10px 15px;
+        background: linear-gradient(#ffdb55, #ffb027);
+        border: 3px solid #fffad3;
+        box-shadow:
+          0 4px 0 #a45826,
+          0 7px 12px #7534144a;
+      }
+      #interact:hover {
+        transform: translate(-50%, -2px);
+        filter: brightness(1.08);
+      }
+      #interact:active {
+        transform: translate(-50%, 1px);
+      }
+      #crossing {
+        bottom: 9%;
+        background: #40342cbc;
+        color: white;
+        padding: 11px 23px;
+      }
+      #hud.sailing > :not(#crossing):not(#shade) {
+        display: none;
+      }
+      @media (pointer: coarse), (max-width: 760px) {
+        #interact kbd {
+          display: none;
+        }
+        #interact {
+          padding: 12px 20px;
+          bottom: calc(42px + env(safe-area-inset-bottom));
+          font-size: 15px;
+        }
+      }
+      @media (max-width: 530px) {
+        #interact {
+          bottom: calc(145px + env(safe-area-inset-bottom));
+        }
+        #pointer {
+          top: 137px;
+          left: 16px;
+          transform: none;
+          font-size: 14px;
+        }
+        #toast {
+          top: calc(24% + 12px);
+          max-width: 96vw;
+          font-size: 13px;
+          padding: 9px 13px;
+        }
+        #mission {
+          padding: 18px 16px 22px;
+        }
+        #story,
+        #steps li {
+          font-size: 14px;
+        }
+      }
+      @media (max-height: 590px) {
+        #letter {
+          display: none;
+        }
+        #mission {
+          padding: 14px 17px 18px;
+          width: min(495px, 94vw);
+        }
+        #story {
+          line-height: 1.47;
+          font-size: 14px;
+          margin: 9px 0;
+        }
+        #steps {
+          gap: 6px;
+          margin-bottom: 10px;
+          padding: 9px 12px;
+        }
+        #steps li {
+          font-size: 14px;
+        }
+        #missionGo {
+          padding: 8px 14px;
+        }
+        #mission h1 {
+          font-size: 18px;
+          margin-bottom: 6px;
+        }
+        #toast {
+          top: 26%;
+        }
+      }
+      @media (max-height: 350px) {
+        #mission {
+          max-height: 95dvh;
+          overflow: auto;
+          touch-action: pan-y;
+        }
+        #mission * {
+          touch-action: pan-y;
+        }
+      }
+      @media (max-width: 340px) {
+        #identity {
+          transform: scale(0.61);
+        }
+      }
     </style>
   </head>
   <body>
@@ -1108,9 +1339,10 @@
             </div>
           </div>
         </div>
-        <div id="loot" aria-label="已收集蜂蜜">
-          <svg><use href="#jar" /></svg><b id="count">0</b><small>/</small><b id="total">24</b>
-        </div>
+        <button id="loot" title="主线任务 (J)" aria-haspopup="dialog">
+          <svg><use href="#jar" /></svg><b id="count">0</b><small>/</small><b id="total">24</b
+          ><span id="objective">拯救一二宝</span>
+        </button>
       </div>
       <div id="tools">
         <button id="shot" class="round" title="拍照保存 (P)" aria-label="拍照保存">
@@ -1130,13 +1362,17 @@
         <span><kbd>W A S D</kbd> 移动</span><span><kbd>Shift</kbd> 奔跑</span><span><kbd>空格</kbd> 跳跃</span
         ><span
           ><svg><use href="#mouse" /></svg> 拖动视角</span
-        ><span><kbd>M</kbd> 地图</span>
+        ><span><kbd>M</kbd> 地图</span><span><kbd>J</kbd> 主线</span>
       </div>
       <div id="touch">
         <div id="joystick"><div id="stick"></div></div>
         <button id="jump" aria-label="跳跃">
           <svg><use href="#up" /></svg>
         </button>
+      </div>
+      <button id="interact" hidden><kbd>F</kbd><span id="actionText"></span></button>
+      <div id="crossing" role="status" hidden>
+        <svg><use href="#pin" /></svg><span id="routeName"></span>
       </div>
       <div id="pointer" hidden>
         <svg><use href="#arrow" /></svg><span></span>
@@ -1145,6 +1381,83 @@
         <svg><use href="#jar" /></svg><span></span>
       </div>
     </div>
+    <dialog id="mission" aria-labelledby="missionTitle">
+      <button class="close" aria-label="关闭主线任务">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <h1 id="missionTitle"><small id="chapter">主线</small>拯救一二宝</h1>
+      <div id="letter" aria-hidden="true">
+        <svg viewBox="0 0 360 114" fill="none">
+          <path
+            d="M-30 53h114c7-17-14-25-25-18-3-25-45-30-49 1-15-8-29 4-40 17M249 65h151V36q-18-4-23 5c-9-38-64-22-61 7-11-8-26-1-28 9-11-5-24-2-39 8"
+            fill="#fffef5"
+            opacity=".85"
+          />
+          <path d="M-50 90Q0 74 63 89T169 88T268 83T420 81V150H-50Z" fill="#41c6c2" />
+          <path
+            d="M8 102h42m26-8h29m174 5h44m-63 8h9m65-14h18"
+            stroke="#aff9ea"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+          <g transform="translate(180 59)" stroke-linecap="round" stroke-linejoin="round">
+            <circle r="52" fill="#c2f9ff" stroke="#fff" stroke-width="2" />
+            <circle r="48" stroke="#82d5ef" stroke-width="5" />
+            <path d="M-41-17Q-34-35-18-41" stroke="white" stroke-width="6" />
+            <path
+              d="M-20 43Q-24 18 0 18Q24 18 20 43Q0 53-20 43Z"
+              fill="#fff2d2"
+              stroke="#8f5131"
+              stroke-width="2.8"
+            />
+            <path d="M-22 21Q-25 32 0 39Q27 31 22 21" fill="#169abe" stroke="#12618f" stroke-width="2" />
+            <circle cy="34" r="4" fill="#ffb723" />
+            <g fill="#d38a6b" stroke="#814932" stroke-width="4">
+              <circle cx="-30" cy="-13" r="8" />
+              <circle cx="30" cy="-13" r="8" />
+            </g>
+            <ellipse rx="34" ry="29" fill="#edc196" stroke="#814932" stroke-width="3" />
+            <ellipse rx="30" ry="23" cy="4" fill="#fff1cf" />
+            <g fill="#49291e">
+              <ellipse cx="-14" rx="3.7" ry="4.7" />
+              <ellipse cx="14" rx="3.7" ry="4.7" />
+              <ellipse cy="10" rx="3.2" ry="4" />
+            </g>
+            <g fill="white">
+              <circle cx="-15" cy="-2" r="1.2" />
+              <circle cx="13" cy="-2" r="1.2" />
+              <ellipse cx="-5" cy="8" rx="7" ry="5" />
+              <ellipse cx="5" cy="8" rx="7" ry="5" />
+            </g>
+            <ellipse cy="5" rx="4.4" ry="3.1" fill="#49291e" />
+            <g fill="#ff9e88">
+              <ellipse cx="-21" cy="7" rx="5" ry="2.8" />
+              <ellipse cx="21" cy="7" rx="5" ry="2.8" />
+            </g>
+            <path d="M-20 9l-15-3m16 6l-15 3m54-6l15-3m-16 6l15 3" stroke="#754438" stroke-width="1.4" />
+            <path
+              d="M-24-39L-17-30L-7-31L-12-21L-8-11L-20-15L-28-9L-28-20L-37-26L-26-29Z"
+              fill="#ffd448"
+              stroke="#e98b14"
+              stroke-width="2.4"
+            />
+            <path
+              d="M-80-21l4 11 10 4-10 4-4 11-4-11-10-4 10-4ZM84-33l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"
+              fill="#ffdb45"
+              stroke="#fff"
+              stroke-width="2.3"
+            />
+          </g>
+        </svg>
+      </div>
+      <p id="story"></p>
+      <ol id="steps">
+        <li>收集风铃岛的蜂蜜<b id="progress"></b></li>
+        <li>从蜂蜜码头乘船去星贝岛</li>
+        <li>用蜂蜜解开魔法泡泡</li>
+      </ol>
+      <button class="primary" id="missionGo">寻找蜂蜜</button>
+    </dialog>
     <dialog id="atlas" aria-labelledby="maptitle">
       <button class="close" aria-label="关闭地图">
         <svg><use href="#cross" /></svg>
@@ -1184,7 +1497,7 @@
       ><button id="tipsOpt" class="option" aria-pressed="true">操作提示<i></i></button>
       <p id="help">
         方向键或 WASD 移动，按住 Shift 奔跑，空格跳跃。拖动旋转视角，滚轮缩放。靠近蜂蜜就能收集。按 M
-        打开地图，可以传送到已发现的地点。
+        打开地图，按 J 查看主线，靠近码头或一二宝时按 F 互动。
       </p>
       <div id="actions">
         <button class="soft" id="home">回到草甸</button><button class="primary" id="resume">继续探索</button>

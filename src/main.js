@@ -1,15 +1,21 @@
 import { createScene } from './scene.js';
 import { maps } from './map.js';
 import { play } from './play.js';
-import { places, honeySpots } from './land.js';
+import { places, honeySpots, harbor, landing } from './land.js';
+import { ready, interaction } from './quest.js';
 const $ = (id) => document.getElementById(id),
   storageKey = 'bubu-windbell-v1';
 const canvas = $('world'),
   atlas = $('atlas'),
-  settings = $('settings');
-const paused = () => atlas.open || settings.open || document.hidden;
+  settings = $('settings'),
+  mission = $('mission');
+const paused = () => atlas.open || settings.open || mission.open || document.hidden;
 const state = {
   got: new Set(),
+  onIsland: false,
+  rescued: false,
+  sailing: false,
+  tracking: false,
   seen: new Set([0]),
   target: null,
   night: false,
@@ -20,26 +26,31 @@ try {
   const save = JSON.parse(localStorage.getItem(storageKey));
   if (save) {
     for (const i of save.got) if (Number.isInteger(i) && honeySpots[i]) state.got.add(i);
+    if (ready(state)) {
+      state.onIsland = save.onIsland === true;
+      state.rescued = save.rescued === true;
+      state.tracking = !state.rescued;
+    }
     for (const i of save.seen) if (Number.isInteger(i) && places[i]) state.seen.add(i);
     for (const k of ['night', 'quality', 'tipsOpt']) if (typeof save[k] === 'boolean') state[k] = save[k];
   }
 } catch {}
 let timer;
-function notify(message, icon = 'jar') {
+function notify(message, icon = 'jar', duration = 1750) {
   const el = $('toast');
   el.querySelector('use').setAttribute('href', '#' + icon);
   el.querySelector('span').textContent = message;
   el.classList.add('shown');
   clearTimeout(timer);
-  timer = setTimeout(() => el.classList.remove('shown'), 1750);
+  timer = setTimeout(() => el.classList.remove('shown'), duration);
 }
 function save() {
   $('count').textContent = state.got.size;
-  const { got, seen, night, quality, tipsOpt } = state;
+  const { got, seen, night, quality, tipsOpt, onIsland, rescued } = state;
   try {
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ got: [...got], seen: [...seen], night, quality, tipsOpt }),
+      JSON.stringify({ got: [...got], seen: [...seen], night, quality, tipsOpt, onIsland, rescued }),
     );
   } catch {}
 }
@@ -66,26 +77,98 @@ function boot() {
   function close() {
     if (settings.open) settings.close();
     if (atlas.open) atlas.close();
+    if (mission.open) mission.close();
     release();
     canvas.focus({ preventScroll: true });
     lastMap = -1000;
   }
   function travel(i) {
     controls.travel(i);
-    notify(places[i].name, 'pin');
+    notify((i === 'harbor' ? harbor : i === 'landing' ? landing : places[i]).name, 'pin');
     lastMap = -1000;
     dirty = true;
   }
   function open(dialog) {
+    if (state.sailing) return;
     if (dialog.open) {
       close();
       return;
     }
     close();
     if (dialog === atlas) map.show();
+    if (dialog === mission) showMission();
     dialog.showModal();
     $('toast').classList.remove('shown');
   }
+  const actionLabels = {
+    locked: '查看出航条件',
+    depart: '登船去星贝岛',
+    return: '乘船回风铃岛',
+    rescue: '用蜂蜜救出一二宝',
+  };
+  function updateHud() {
+    const action = interaction(state);
+    $('interact').hidden = !action;
+    const text = (id, value) => {
+      if ($(id).textContent !== value) $(id).textContent = value;
+    };
+    if (action) text('actionText', actionLabels[action]);
+    $('hud').classList.toggle('sailing', state.sailing);
+    $('crossing').hidden = !state.sailing;
+    if (state.sailing) text('routeName', state.onIsland ? '返航风铃岛…' : '驶向星贝岛…');
+    text(
+      'objective',
+      state.rescued ? '主线完成' : state.onIsland ? '解开泡泡' : ready(state) ? '前往码头' : '拯救一二宝',
+    );
+  }
+  function act() {
+    if (paused() || state.sailing) return;
+    release();
+    const action = controls.interact();
+    if (action === 'locked') open(mission);
+    else {
+      if (state.sailing) $('toast').classList.remove('shown');
+      canvas.focus({ preventScroll: true });
+      updateHud();
+    }
+  }
+  function showMission() {
+    const stage = state.rescued ? 3 : state.onIsland ? 2 : ready(state) ? 1 : 0;
+    $('chapter').textContent = stage === 3 ? '已完成' : '主线';
+    $('progress').textContent = state.got.size + ' / ' + honeySpots.length;
+    $('story').textContent = [
+      '漂流瓶里有一张字条：“布布，我被泡泡困在星贝岛了！请带上 24 罐蜂蜜来救我。——一二宝”',
+      '蜂蜜号已经准备好啦！去风铃岛东北岸的蜂蜜码头，在木栈桥尽头登船，出发去救一二宝。',
+      '一二宝在星星拱门旁边！走到泡泡前，让蜂蜜的甜香飘进去，魔法就会消失。',
+      '“布布，谢谢你来救我！” 一二宝把海星别在耳边，准备和你一起去看风铃岛的每一处风景。',
+    ][stage];
+    document
+      .querySelectorAll('#steps li')
+      .forEach((li, i) => (li.className = i < stage ? 'done' : i === stage ? 'active' : ''));
+    const action = interaction(state);
+    let label, run;
+    if (action && action !== 'locked') {
+      label = actionLabels[action];
+      run = act;
+    } else if (stage === 0 || stage === 2) {
+      label = state.tracking ? '取消任务指引' : stage === 0 ? '指引到最近的蜂蜜' : '指引到一二宝身边';
+      run = () => {
+        state.tracking = !state.tracking;
+        state.target = null;
+      };
+    } else {
+      label = state.onIsland ? '前往返航码头' : '前往蜂蜜码头';
+      run = () => travel(state.onIsland ? 'landing' : 'harbor');
+    }
+    $('missionGo').textContent = label;
+    $('missionGo').onclick = () => {
+      close();
+      run();
+      updateHud();
+    };
+  }
+  $('loot').onclick = () => open(mission);
+  $('interact').onclick = act;
   function resize() {
     game.resize(state.quality ? 0.69 : 1);
     dirty = true;
@@ -109,7 +192,7 @@ function boot() {
     };
   if (matchMedia('(pointer:coarse)').matches || innerWidth <= 760)
     $('help').textContent =
-      '拖动左侧摇杆移动，推到底就能奔跑。按右侧按钮跳跃。单指拖动画面转动视角，双指捏合缩放。靠近蜂蜜就能收集，点小地图可以选择目的地。';
+      '拖动左侧摇杆移动，推到底就能奔跑。按右侧按钮跳跃。单指拖动画面转动视角，双指捏合缩放。靠近蜂蜜就能收集，点小地图可以选择目的地，点左上角蜂蜜罐查看主线。';
   $('config').onclick = () => open(settings);
   $('minimap').onclick = () => open(atlas);
   $('resume').onclick = close;
@@ -118,7 +201,7 @@ function boot() {
     close();
   };
   document.querySelectorAll('.close').forEach((button) => (button.onclick = close));
-  for (const dialog of [atlas, settings]) {
+  for (const dialog of [atlas, settings, mission]) {
     dialog.oncancel = (e) => {
       e.preventDefault();
       close();
@@ -161,7 +244,17 @@ function boot() {
     'KeyR',
   ]);
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || state.sailing) return;
+    if (e.code === 'KeyJ') {
+      e.preventDefault();
+      if (!e.repeat) open(mission);
+      return;
+    }
+    if (e.code === 'KeyF' && !paused() && interaction(state)) {
+      e.preventDefault();
+      if (!e.repeat) act();
+      return;
+    }
     if (e.code === 'Escape') {
       e.preventDefault();
       if (!e.repeat) {
@@ -194,7 +287,7 @@ function boot() {
     { passive: false },
   );
   canvas.onpointerdown = (e) => {
-    if (paused()) return;
+    if (paused() || state.sailing) return;
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(e.pointerId);
     points.set(e.pointerId, [e.clientX, e.clientY]);
@@ -261,6 +354,7 @@ function boot() {
       controls.frame(dt, night);
       if (now - lastMap >= 65 || dirty) {
         map.refresh();
+        updateHud();
         lastMap = now;
         $('fill').style.transform = 'scaleX(' + state.energy + ')';
       }

@@ -114,7 +114,15 @@ export function terrain(scene, ambientShadows) {
       patch.receiveShadow = true;
       scene.add(patch);
     }
-  const map = new T.DataTexture(depths, N + 1, N + 1, T.RedFormat);
+  // Extend the depth field eastwards for the shallows and foam around Star Shell Island.
+  const width = N + 1 + 88;
+  const ocean = new Uint8Array(width * (N + 1));
+  for (let v = 0; v <= N; v++) {
+    ocean.set(depths.subarray(v * (N + 1), (v + 1) * (N + 1)), v * width);
+    for (let u = N + 1; u < width; u++)
+      ocean[v * width + u] = sat((ground(u * step - half, v * step - half) + 3) / 4) * 255;
+  }
+  const map = new T.DataTexture(ocean, width, N + 1, T.RedFormat);
   map.needsUpdate = true;
   map.minFilter = map.magFilter = T.LinearFilter;
   const waterMat = new T.ShaderMaterial({
@@ -140,7 +148,7 @@ export function terrain(scene, ambientShadows) {
       return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);
     }
     void main(){
-      float d=3.-texture2D(depths,(pos*2.+212.5)/425.).r*4.;
+      float d=3.-texture2D(depths,(pos*2.+212.5)/vec2(513.,425.)).r*4.;
       vec2 p=pos*vec2(.94,3.2)+vec2(now*.36,now*.58);
       float w=noise(p+sin(p.yx*.78+now)*.25);
       float v=noise(vec2(p.x*.65,p.y*.39)-now*.7);

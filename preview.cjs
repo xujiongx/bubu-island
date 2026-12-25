@@ -19,6 +19,32 @@ async function preview() {
     await page.click('#resume');
     await page.waitForTimeout(550);
     await page.screenshot({ path: 'night.jpg', quality: 94 });
+    // This browser context is temporary and isolated from the player's game.
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'bubu-windbell-v1',
+        JSON.stringify({ got: Array.from({ length: 24 }, (_, i) => i), seen: [0, 1, 2, 3, 4, 5, 6, 7] }),
+      );
+    });
+    await page.reload();
+    await page.waitForSelector('#splash', { state: 'detached', timeout: 60000 });
+    await page.click('#loot');
+    await page.click('#missionGo');
+    await page.click('#interact');
+    await page.waitForSelector('#crossing');
+    await page.waitForTimeout(2800);
+    await page.screenshot({ path: 'voyage.jpg', quality: 94 });
+    await page.waitForSelector('#crossing', { state: 'hidden', timeout: 60000 });
+    await page.keyboard.down('w');
+    await page.waitForSelector('#interact');
+    await page.waitForTimeout(220);
+    await page.keyboard.up('w');
+    await page.waitForTimeout(620);
+    await page.screenshot({ path: 'rescue.jpg', quality: 94 });
+    await page.keyboard.press('f');
+    await page.waitForSelector('#toast.shown');
+    await page.waitForTimeout(240);
+    await page.screenshot({ path: 'reunion.jpg', quality: 94 });
   } finally {
     await browser.close();
   }

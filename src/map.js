@@ -7,14 +7,18 @@ import {
   seed,
   honeySpots,
   places,
+  harbor,
+  landing,
+  friend,
   cos,
   sin,
   TAU,
   region,
 } from './land.js';
+import { near, ready, interaction } from './quest.js';
 const $ = (id) => document.getElementById(id);
-const extent = 108,
-  dim = 216;
+const mainland = { x: 0, z: 0, range: 108, resolution: 7 },
+  island = { x: 127, z: landing.z, range: 24, resolution: 20 };
 function disk(ctx, x, y, r, fill, stroke, w = 0.3) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
@@ -38,10 +42,11 @@ function poly(ctx, points, fill, stroke, width = 0.32) {
     ctx.stroke();
   }
 }
-function landscape(blocks) {
+function landscape(blocks, view) {
+  const { x: cx, z: cz, range, resolution } = view;
   const base = document.createElement('canvas'),
     rand = seed(1024),
-    size = dim * 7;
+    size = range * 2 * resolution;
   base.width = base.height = size;
   const ctx = base.getContext('2d');
   const img = ctx.createImageData(size, size),
@@ -59,8 +64,8 @@ function landscape(blocks) {
   ];
   for (let i = 0, v = 0; v < size; v++)
     for (let u = 0; u < size; u++, i += 4) {
-      const x = u / 7 - extent,
-        z = v / 7 - extent,
+      const x = cx + u / resolution - range,
+        z = cz + v / resolution - range,
         h = ground(x, z);
       const c =
         colors[
@@ -72,7 +77,7 @@ function landscape(blocks) {
                 ? 2
                 : h < 0.06
                   ? 3
-                  : h < 0.53
+                  : h < (view === island ? 0.68 : 0.53)
                     ? 4
                     : h < 2
                       ? 5
@@ -89,8 +94,12 @@ function landscape(blocks) {
       data[i + 3] = 255;
     }
   ctx.putImageData(img, 0, 0);
-  ctx.setTransform(7, 0, 0, 7, size / 2, size / 2);
+  ctx.setTransform(resolution, 0, 0, resolution, size / 2 - cx * resolution, size / 2 - cz * resolution);
   ctx.lineJoin = ctx.lineCap = 'round';
+  if (view === island) {
+    islandDetails(ctx, blocks, rand);
+    return base;
+  }
   for (const { points, r } of trails) {
     ctx.beginPath();
     for (const p of points) ctx.lineTo(p.x, p.z);
@@ -183,38 +192,147 @@ function landscape(blocks) {
   }
   return base;
 }
+function islandDetails(ctx, blocks, rand) {
+  const { x: cx, z: cz, range } = island;
+  for (let i = 0; i < 420; i++) {
+    const x = cx + (rand() * 2 - 1) * range,
+      z = cz + (rand() * 2 - 1) * range;
+    const h = ground(x, z);
+    if (h < -0.3) {
+      ctx.fillStyle = '#d2fff6a1';
+      ctx.fillRect(x, z, rand() * 0.96 + 0.2, 0.12);
+    } else if (h > 0.68) {
+      disk(ctx, x, z, 0.12 + rand() * 0.14, i % 3 ? '#6aaa4088' : '#fff0ada6');
+    }
+  }
+  ctx.beginPath();
+  for (let x = landing.from - 1; x < friend.x; x += 0.16) ctx.lineTo(x, cz - 0.24 * sin((x - cx) * 0.94));
+  ctx.strokeStyle = '#f7e09d';
+  ctx.lineWidth = 3.65;
+  ctx.stroke();
+  disk(ctx, friend.x, friend.z, 3.7, '#f7e09d');
+  for (let j = 0; j < 44; j++) {
+    const a = (j * TAU) / 44;
+    disk(ctx, friend.x + 3.46 * sin(a), friend.z + 3.46 * cos(a), 0.14, j % 4 ? '#fffdf2' : '#ffb50c');
+  }
+  for (const [x, z, r, , crown] of blocks) {
+    if (Math.hypot(x - cx, z - cz) > 17 || Math.abs(z - cz) < 2.6) continue;
+    if (!crown) {
+      disk(ctx, x, z, r, '#b49373', '#977759', 0.11);
+      disk(ctx, x - 0.13, z - 0.18, r * 0.78, '#d6bea0');
+      continue;
+    }
+    disk(ctx, x + 0.4, z + 0.48, 1.78, '#608a415e');
+    ctx.save();
+    ctx.translate(x, z);
+    ctx.rotate(x);
+    for (let j = 0; j < 8; j++) {
+      ctx.rotate(TAU / 8);
+      ctx.fillStyle = ['#28835b', '#56a83d', '#398c43'][j % 3];
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(-1.12, -1.38, 0, -2.24);
+      ctx.quadraticCurveTo(1.02, -1.34, 0, 0);
+      ctx.fill();
+    }
+    disk(ctx, 0, 0, 0.51, '#95cd47');
+    ctx.restore();
+  }
+}
+function voyage(ctx) {
+  const z = harbor.z;
+  ctx.strokeStyle = '#effff9';
+  ctx.setLineDash([1.54, 1.38]);
+  ctx.lineWidth = 0.67;
+  ctx.beginPath();
+  ctx.moveTo(harbor.to, z);
+  ctx.lineTo(landing.to, z);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (const pier of [harbor, landing]) {
+    const x = Math.min(pier.from, pier.to),
+      w = Math.abs(pier.to - pier.from);
+    ctx.fillStyle = '#955837';
+    ctx.fillRect(x, z - 1.74, w, 3.48);
+    const count = Math.round(w / 0.88);
+    ctx.fillStyle = '#efb474';
+    for (let i = 0; i < count; i++)
+      ctx.fillRect(x + (w * i) / count + 0.07, z - 1.57, w / count - 0.14, 3.14);
+    for (const j of [-1, 1]) disk(ctx, pier.to, z + j * 1.56, 0.29, '#ffeb95', '#724626', 0.11);
+  }
+  const x = harbor.to + 20;
+  poly(
+    ctx,
+    [
+      [x - 1.95, z - 2.24],
+      [x + 2.44, z],
+      [x - 1.95, z + 2.24],
+    ],
+    '#fffde8',
+    '#369cab',
+    0.36,
+  );
+}
+
+// Label positions are percentages of the full map. The pin dots stay on the actual landmarks.
+const labels = [
+  [45, 71],
+  [44, 43],
+  [25, 67],
+  [28, 29],
+  [69, 29],
+  [81, 67],
+  [61, 83],
+  [68, 53],
+];
+const mainPins = places.map((p, id) => ({ ...p, id, label: labels[id] }));
+const dock = { ...harbor, id: 'harbor', label: [83, 16] };
+const jetty = {
+  ...landing,
+  id: 'landing',
+  name: '星贝码头',
+  label: [19, 34],
+  text: '回到木栈桥尽头，乘船返回风铃岛。',
+};
+const clearing = { ...friend, id: 'friend', label: [62, 34] };
+mainPins.push(dock);
+const islandPins = [jetty, clearing];
+const jars = honeySpots.map(([x, z]) => ({ x, z, name: '蜂蜜' }));
+
 export function maps(blocks, state, travel, close) {
-  const base = landscape(blocks),
+  const base = landscape(blocks, mainland),
     mini = $('mini').getContext('2d'),
     chart = $('chart').getContext('2d');
-  let selected = 0;
-  // Place labels in open space around the central crossings. Their pins stay at the exact world coordinates.
-  const labels = [
-    [45, 71],
-    [44, 43],
-    [25, 67],
-    [28, 29],
-    [69, 29],
-    [81, 67],
-    [61, 83],
-    [68, 53],
-  ];
-  const pins = places.map((p, i) => {
-    const el = document.createElement('button');
-    el.className = 'pin';
-    const [a, b] = labels[i];
-    el.style.left = a + '%';
-    el.style.top = b + '%';
-    el.innerHTML = '<b>' + p.name + '</b>';
-    el.onclick = () => select(i);
-    $('pins').append(el);
-    return el;
-  });
-  function paint(ctx, small) {
-    const { x, z, yaw, got, target } = state;
+  let inset, selected;
+  const pins = () => (state.onIsland ? islandPins : mainPins);
+  function destination() {
+    if (state.sailing) return null;
+    if (!state.tracking) return pins().find((p) => state.target === p.id);
+    if (state.onIsland) return state.rescued ? jetty : clearing;
+    if (ready(state)) return dock;
+    let closest,
+      distance = Infinity;
+    for (const [i, jar] of jars.entries()) {
+      if (state.got.has(i)) continue;
+      const d = near(state, jar);
+      if (d < distance) {
+        distance = d;
+        closest = jar;
+      }
+    }
+    return closest;
+  }
+  function unlocked(p) {
+    if (p === dock || p === jetty) return ready(state) && (p === jetty) === !!state.onIsland;
+    return p !== clearing && !state.onIsland && state.seen.has(p.id);
+  }
+  function paint(ctx, small, target) {
+    const { x, z, yaw, got } = state;
     const size = ctx.canvas.width,
-      range = small ? 28 : extent,
-      scale = size / (2 * range);
+      view = state.onIsland ? island : mainland,
+      range = small ? (state.onIsland && !state.sailing ? 13 : 28) : view.range,
+      scale = size / (2 * range),
+      k = range / (small ? 28 : 108);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#57bfd8';
     ctx.fillRect(0, 0, size, size);
@@ -223,45 +341,68 @@ export function maps(blocks, state, travel, close) {
       0,
       0,
       scale,
-      size / 2 - (small ? x * scale : 0),
-      size / 2 - (small ? z * scale : 0),
+      size / 2 - (small ? x : view.x) * scale,
+      size / 2 - (small ? z : view.z) * scale,
     );
-    ctx.drawImage(base, -extent, -extent, dim, dim);
-    if (target !== null) {
-      const p = places[target];
+    if (small || !state.onIsland)
+      ctx.drawImage(base, -mainland.range, -mainland.range, mainland.range * 2, mainland.range * 2);
+    if (state.onIsland || (small && x + range > island.x - island.range)) {
+      inset ??= landscape(blocks, island);
+      ctx.drawImage(
+        inset,
+        island.x - island.range,
+        island.z - island.range,
+        island.range * 2,
+        island.range * 2,
+      );
+    }
+    voyage(ctx);
+    if (target) {
       ctx.strokeStyle = '#c75424';
-      ctx.setLineDash([1.3, 1.6]);
-      ctx.lineWidth = 0.74;
+      ctx.setLineDash([1.3 * k, 1.6 * k]);
+      ctx.lineWidth = 0.74 * k;
       ctx.beginPath();
       ctx.moveTo(x, z);
-      ctx.lineTo(p.x, p.z);
+      ctx.lineTo(target.x, target.z);
       ctx.stroke();
       ctx.setLineDash([]);
-      disk(ctx, p.x, p.z, 2.7, '#f57132', '#fff6db', 0.76);
+      disk(ctx, target.x, target.z, 2.7 * k, '#f57132', '#fff6db', 0.76 * k);
     }
-    honeySpots.forEach(([u, v], i) => {
-      if (!got.has(i)) {
-        const r = small ? 1.38 : 1.7;
-        disk(ctx, u, v, r + 0.27, '#fff5bd', '#a66623', 0.36);
-        disk(ctx, u, v, r - 0.16, '#ffb012');
-        disk(ctx, u - 0.35, v - 0.4, r * 0.33, '#fff5bf');
-      }
-    });
+    if (!state.onIsland)
+      jars.forEach(({ x: u, z: v }, i) => {
+        if (!got.has(i)) {
+          const r = small ? 1.38 : 1.7;
+          disk(ctx, u, v, r + 0.27, '#fff5bd', '#a66623', 0.36);
+          disk(ctx, u, v, r - 0.16, '#ffb012');
+          disk(ctx, u - 0.35, v - 0.4, r * 0.33, '#fff5bf');
+        }
+      });
     if (!small) {
-      places.forEach((p, i) => {
-        const [a, b] = labels[i];
+      for (const p of pins()) {
+        const [a, b] = p.label;
         ctx.strokeStyle = '#fff6de';
-        ctx.lineWidth = 1.09;
+        ctx.lineWidth = 1.09 * k;
         ctx.beginPath();
         ctx.moveTo(p.x, p.z);
-        ctx.lineTo(((a - 50) * dim) / 100, ((b - 50) * dim) / 100);
+        ctx.lineTo(view.x + ((a - 50) * range) / 50, view.z + ((b - 50) * range) / 50);
         ctx.stroke();
-        disk(ctx, p.x, p.z, 2.33, state.seen.has(i) ? '#348668' : '#f96835', '#fff6de', 0.82);
-      });
+        disk(
+          ctx,
+          p.x,
+          p.z,
+          2.33 * k,
+          unlocked(p) || (p === clearing && state.rescued) ? '#348668' : '#f96835',
+          '#fff6de',
+          0.82 * k,
+        );
+      }
+    } else if (state.onIsland && !state.rescued && !state.sailing && target !== clearing) {
+      disk(ctx, friend.x, friend.z, 1.74 * k, '#f96835', '#fff6de', 0.58 * k);
     }
     ctx.save();
     ctx.translate(x, z);
     ctx.rotate(-yaw);
+    ctx.scale(k, k);
     ctx.lineJoin = 'round';
     if (small) {
       const fade = ctx.createLinearGradient(0, -1, 0, -17);
@@ -276,9 +417,7 @@ export function maps(blocks, state, travel, close) {
         ],
         fade,
       );
-    }
-    const k = small ? 1 : 1.33;
-    ctx.scale(k, k);
+    } else ctx.scale(1.33, 1.33);
     ctx.shadowColor = '#57341198';
     ctx.shadowBlur = 6;
     ctx.shadowOffsetY = 3;
@@ -296,54 +435,92 @@ export function maps(blocks, state, travel, close) {
     );
     ctx.restore();
   }
-  function select(i) {
-    selected = i;
-    const p = places[i],
-      known = state.seen.has(i);
+  function select(p) {
+    selected = p;
+    const known = unlocked(p);
     $('selected').textContent = p.name;
     $('description').textContent = p.text;
-    $('walk').textContent = state.target === i ? '取消指引' : '指引方向';
-    $('travel').disabled = !known;
-    $('travel').textContent = known ? '传送到这里' : '发现后可传送';
-    for (let j = 0; j < places.length; j++) {
-      pins[j].classList.toggle('visited', state.seen.has(j));
-      pins[j].classList.toggle('chosen', j === i);
-      pins[j].setAttribute('aria-pressed', j === i ? 'true' : 'false');
+    $('walk').textContent = destination() === p ? '取消指引' : '指引方向';
+    $('travel').disabled = !known || !!state.sailing;
+    $('travel').textContent = known
+      ? '传送到这里'
+      : p === dock
+        ? '集齐蜂蜜后传送'
+        : p === clearing
+          ? '步行前往'
+          : '发现后可传送';
+    for (const [i, place] of pins().entries()) {
+      const el = $('pins').children[i];
+      el.classList.toggle('visited', unlocked(place) || (place === clearing && state.rescued));
+      el.classList.toggle('chosen', place === p);
+      el.setAttribute('aria-pressed', String(place === p));
     }
   }
   $('walk').onclick = () => {
-    state.target = state.target === selected ? null : selected;
+    state.target = destination() === selected ? null : selected.id;
+    state.tracking = false;
     close();
   };
   $('travel').onclick = () => {
-    if (state.seen.has(selected)) {
-      travel(selected);
+    if (!state.sailing && unlocked(selected)) {
+      travel(selected.id);
       close();
     }
   };
   function show() {
+    $('maptitle').lastChild.textContent = state.onIsland ? landing.name + '地图' : '风铃岛地图';
     $('discovered').textContent = state.seen.size + ' / ' + places.length;
     $('collection').textContent = state.got.size + ' / ' + honeySpots.length;
-    const near = places.findIndex((p) => p.name === region(state.x, state.z));
-    select(state.target ?? Math.max(0, near));
-    paint(chart, false);
+    dock.text = ready(state) ? '前往栈桥尽头，乘船去星贝岛。' : '集齐全部蜂蜜后，就能乘船去星贝岛救一二宝。';
+    clearing.name = state.rescued ? '贝壳广场' : friend.name;
+    clearing.text = state.rescued
+      ? '一二宝获救了！一起去海边找贝壳吧。'
+      : '沿沙路穿过贝壳拱门，用蜂蜜救出一二宝。';
+    const points = pins();
+    $('pins').replaceChildren(
+      ...points.map((p) => {
+        const el = document.createElement('button');
+        el.className = 'pin';
+        const [a, b] = p.label;
+        el.style.left = a + '%';
+        el.style.top = b + '%';
+        const label = document.createElement('b');
+        label.textContent = p.name;
+        el.append(label);
+        el.onclick = () => select(p);
+        return el;
+      }),
+    );
+    const active = destination(),
+      current = region(state.x, state.z),
+      fallback = state.onIsland
+        ? state.rescued
+          ? jetty
+          : clearing
+        : (points.find((p) => p.name === current) ?? points[0]);
+    select(points.includes(active) ? active : fallback);
+    paint(chart, false, active);
   }
   let last = '';
   function refresh() {
-    const name = region(state.x, state.z);
+    const name = state.sailing ? '薄荷海' : state.onIsland ? landing.name : region(state.x, state.z);
     if (name !== last) {
       $('region').textContent = name;
       last = name;
     }
-    paint(mini, true);
     const el = $('pointer'),
-      p = places[state.target];
-    el.hidden = !p;
-    if (p) {
+      p = destination();
+    paint(mini, true, p);
+    const distance = p && near(state, p);
+    el.hidden =
+      !p ||
+      distance < 1.2 ||
+      (p === clearing && interaction(state) === 'rescue') ||
+      ((p === dock || p === jetty) && !!interaction(state));
+    if (!el.hidden) {
       el.querySelector('svg').style.transform =
         'rotate(' + (Math.atan2(p.x - state.x, state.z - p.z) + state.yaw) + 'rad)';
-      el.querySelector('span').textContent =
-        p.name + ' · ' + Math.ceil(Math.hypot(p.x - state.x, p.z - state.z)) + ' 米';
+      el.querySelector('span').textContent = p.name + ' · ' + Math.ceil(distance) + ' 米';
     }
   }
   return { refresh, show };

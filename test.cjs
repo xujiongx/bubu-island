@@ -53,7 +53,7 @@ async function verifyReachability() {
         queue.push(next);
       }
     }
-  for (let p of land.places) assert.equal(mask[index(p.x, p.z)], 2, p.name);
+  for (let p of [...land.places, land.harbor]) assert.equal(mask[index(p.x, p.z)], 2, p.name);
   for (let [x, z] of land.honeySpots) assert.equal(mask[index(x, z)], 2, 'Honey at ' + x + ', ' + z);
   console.log('All destinations and honey jars reachable from the meadow');
 }
@@ -159,6 +159,28 @@ async function start() {
     await p.keyboard.down('s');
     await p.waitForFunction(() => !window.__game.state.swim && window.__game.state.y > 0.15);
     await p.keyboard.up('s');
+    const gate = await p.evaluate(() => {
+      const { game, state, controls } = window.__game;
+      const render = game.render;
+      game.render = () => {};
+      controls.travel(0);
+      state.x = 74.65;
+      state.z = -48;
+      controls.frame(0.03, 0);
+      const action = controls.interact();
+      controls.travel('landing');
+      const locked = !state.sailing && !state.onIsland && state.x < 77;
+      controls.travel(0);
+      state.x = 96;
+      state.z = -48;
+      controls.keyboard.add('KeyD');
+      for (let i = 0; i < 160; i++) controls.frame(0.1, 0);
+      const confined = !state.onIsland && !state.sailing && state.x < 110;
+      controls.travel(0);
+      game.render = render;
+      return [action, locked, confined];
+    });
+    assert.deepEqual(gate, ['locked', true, true]);
     const stats = await p.evaluate(() => {
       const { game, state, controls } = window.__game;
       const output = [];
@@ -184,6 +206,71 @@ async function start() {
     });
     assert.deepEqual(stats, { locations: 8, collected: 24, hidden: true, finite: true });
     console.log('Swimming, eight landing points and 24 individual pickup checks passed');
+    // A complete save made by the earlier release has no story flags.
+    await p.evaluate(() => {
+      const key = 'bubu-windbell-v1';
+      const { got, seen, night, quality, tipsOpt } = JSON.parse(localStorage.getItem(key));
+      localStorage.setItem(key, JSON.stringify({ got, seen, night, quality, tipsOpt }));
+    });
+    async function reloadGame() {
+      await p.reload();
+      await p.waitForSelector('#splash', { state: 'detached' });
+    }
+    async function sail(home) {
+      await p.waitForFunction(() => window.__game.state.sailing);
+      await p.keyboard.press('m');
+      assert.equal(await p.isVisible('#atlas'), false);
+      await p.evaluate(() => {
+        const { controls, state } = window.__game;
+        controls.travel(0);
+        if (!state.sailing) throw Error('Travel interrupted the voyage');
+        controls.frame(5.21, +state.night);
+      });
+      await p.waitForFunction((home) => {
+        const s = window.__game.state;
+        return !s.sailing && s.onIsland !== home;
+      }, home);
+    }
+    await reloadGame();
+    const full = await get();
+    assert.ok(full.got.length === 24 && full.tracking && !full.rescued && !full.onIsland);
+    await p.keyboard.press('j');
+    await p.click('#missionGo');
+    await p.waitForSelector('#interact');
+    await p.keyboard.press('f');
+    await sail(false);
+    await p.keyboard.press('m');
+    assert.equal(await p.locator('.pin').count(), 2);
+    assert.equal(await p.textContent('#selected'), '一二宝');
+    assert.ok(await p.isDisabled('#travel'));
+    await p.keyboard.press('Escape');
+    await reloadGame();
+    const islandSave = await get();
+    assert.ok(islandSave.onIsland && !islandSave.rescued && islandSave.x > 110);
+    await p.keyboard.down('w');
+    await p.waitForFunction(() => window.__game.state.x > 126);
+    await p.keyboard.up('w');
+    await p.click('#interact');
+    await p.waitForFunction(() => window.__game.state.rescued);
+    await p.click('#loot');
+    assert.equal(await p.locator('#steps .done').count(), 3);
+    await p.click('#missionGo');
+    await p.click('#interact');
+    await sail(true);
+    await reloadGame();
+    const completed = await get();
+    assert.ok(completed.rescued && !completed.onIsland && completed.got.length === 24);
+    const follow = await p.evaluate(() => {
+      const { game, state, controls } = window.__game,
+        pet = game.scene.getObjectByName('一二宝');
+      controls.keyboard.add('KeyW');
+      controls.frame(1, 0);
+      controls.stop();
+      controls.frame(0.4, 0);
+      return Math.hypot(pet.position.x - state.x, pet.position.z - state.z);
+    });
+    assert.ok(follow > 1 && follow < 2.6);
+    console.log('Legacy full save, voyage, island navigation, rescue, return and companion passed');
     await p.close();
     const m = await page({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     async function verifyLayout() {
@@ -202,6 +289,10 @@ async function start() {
       });
       assert.deepEqual(overflow, [false, false]);
     }
+    await m.tap('#loot');
+    await m.tap('#missionGo');
+    await m.waitForSelector('#pointer');
+    assert.ok(await m.evaluate(() => window.__game.state.tracking));
     await m.tap('#minimap');
     await verifyLayout();
     await m.tap('#atlas .close');

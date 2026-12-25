@@ -73,7 +73,7 @@ export function createScene(canvas) {
     const h = Math.max(0, floor(x, z));
     spot.position.set(x, h + 0.019, z);
     spot.material.opacity = Math.max(0.12, 0.87 - (y - h) * 0.56);
-    spot.visible = !bear.swim;
+    spot.visible = !bear.swim && !bear.aboard;
     spot.rotation.set(
       Math.atan((floor(x, z - 0.25) - floor(x, z + 0.25)) * 2),
       0,

@@ -1,5 +1,20 @@
 import * as T from 'three';
-import { ground, floor, cos, sin, PI, lerp, bridges, bridgeDeck, places } from './land.js';
+import {
+  ground,
+  floor,
+  cos,
+  sin,
+  PI,
+  lerp,
+  bridges,
+  bridgeDeck,
+  places,
+  harbor,
+  landing,
+  friend,
+  smooth,
+} from './land.js';
+import { createQuest, ready, near } from './quest.js';
 const clamp = T.MathUtils.clamp;
 const ease = (v, target, rate, dt) => lerp(v, target, 1 - Math.exp(-rate * dt));
 const wrap = (a) => Math.atan2(sin(a), cos(a));
@@ -67,7 +82,8 @@ function effects(scene) {
 export function play(game, state, notify, save) {
   const { camera, scene, bear, jars, blocks } = game,
     fx = effects(scene),
-    s = state;
+    s = state,
+    quest = createQuest(game, s, save, notify, fx);
   const pre = new T.Vector3(),
     look = new T.Vector3(),
     arm = new T.Vector3();
@@ -77,7 +93,8 @@ export function play(game, state, notify, save) {
     distance = 8.42,
     zoom = 8.42,
     actual = 8.42,
-    followY = 0;
+    followY = 0,
+    portrait = 0;
   let vx = 0,
     vz = 0,
     vy = 0,
@@ -110,15 +127,25 @@ export function play(game, state, notify, save) {
     pitchGoal = 0.167;
     zoom = 8.42;
   }
-  function travel(index) {
-    const p = places[index];
-    s.x = p.x;
+  function travel(index, arrival = false) {
+    if (s.sailing) return;
+    const isPier = index === 'harbor' || index === 'landing';
+    if (isPier && (!ready(s) || s.onIsland !== (index === 'landing'))) return;
+    const p = index === 'harbor' ? harbor : index === 'landing' ? landing : places[index];
+    if (!p) return;
+    if (!isPier && s.onIsland) {
+      s.onIsland = false;
+      save();
+    }
+    if (arrival) s.tracking = s.onIsland && !s.rescued;
+    portrait = 0;
+    s.x = arrival ? (s.onIsland ? 115.9 : 70.2) : p.x;
     s.z = p.z;
-    s.y = floor(p.x, p.z);
+    s.y = floor(s.x, s.z);
     s.target = null;
     s.speed = 0;
     followY = s.y;
-    s.yaw = yawGoal = p.angle;
+    s.yaw = yawGoal = arrival ? (s.onIsland ? -PI / 2 : PI / 2) : p.angle;
     const tower = index === 5 || index === 1;
     pitch = pitchGoal = tower ? -0.048 : 0.167;
     zoom = actual = distance = tower ? 17.36 : 8.42;
@@ -129,8 +156,36 @@ export function play(game, state, notify, save) {
     stop();
     bear.root.position.set(s.x, s.y, s.z);
     bear.root.rotation.y = heading;
+    quest.reset();
   }
-  travel(0);
+  function arrive() {
+    s.sailing = false;
+    s.onIsland = !s.onIsland;
+    travel(s.onIsland ? 'landing' : 'harbor', true);
+    save();
+    notify(s.onIsland ? '抵达星贝岛' : '回到风铃岛', 'pin');
+  }
+  function interact() {
+    const action = quest.act(t);
+    if (action) {
+      stop();
+      vx = vz = 0;
+    }
+    if (s.sailing) {
+      inAir = false;
+      vy = 0;
+    }
+    if (action === 'rescue') {
+      // Show both friends in profile until the player moves or turns the camera.
+      const toward = Math.atan2(friend.x - s.x, friend.z - s.z);
+      heading = toward - 0.66;
+      s.yaw = yawGoal = toward - PI / 2;
+      pitch = pitchGoal = 0.17;
+      portrait = 1;
+    }
+    return action;
+  }
+  travel(s.onIsland ? 'landing' : 0, s.onIsland);
   function move(dt) {
     const key = (k) => (keyboard.has(k) ? 1 : 0);
     yawGoal += (key('KeyQ') - key('KeyE')) * dt * 1.91;
@@ -159,6 +214,16 @@ export function play(game, state, notify, save) {
       if (energy >= 0.36) lockRun = false;
     }
     s.energy = energy;
+    if (
+      portrait === 1 &&
+      (active ||
+        inAir ||
+        jumpBuffer > 0 ||
+        Math.abs(yawGoal - s.yaw) > 0.003 ||
+        Math.abs(pitchGoal - pitch) > 0.003 ||
+        Math.abs(zoom - distance) > 0.01)
+    )
+      portrait = 0.99;
     const rate = s.swim ? 3.12 : run ? 7.6 : 4.05;
     const dx = cos(s.yaw) * x + sin(s.yaw) * z,
       dz = -sin(s.yaw) * x + cos(s.yaw) * z;
@@ -175,10 +240,28 @@ export function play(game, state, notify, save) {
     jumpBuffer -= dt;
     let u = s.x + vx * dt,
       v = s.z + vz * dt;
-    const edge = Math.hypot(u, v);
-    if (edge > 111) {
-      u *= 111 / edge;
-      v *= 111 / edge;
+    // Each coast is swimmable. Only the ferry crosses the deep channel.
+    const cx = s.onIsland ? 127 : 0,
+      cz = s.onIsland ? -48 : 0,
+      limit = s.onIsland ? 24 : 111;
+    const edge = Math.hypot(u - cx, v - cz);
+    if (edge > limit) {
+      u = cx + ((u - cx) * limit) / edge;
+      v = cz + ((v - cz) * limit) / edge;
+    }
+    const pier = s.onIsland ? landing : harbor;
+    const prow = pier.to + (s.onIsland ? -3 : 3);
+    if (Math.abs(u - prow) < 3.2 && Math.abs(v - pier.z) < 1.67) {
+      if (Math.abs(s.x - prow) >= 3.2) u = prow + Math.sign(s.x - prow) * 3.2;
+      else v = pier.z + Math.sign(s.z - pier.z) * 1.67;
+    }
+    if (
+      Math.abs(u - pier.from) < Math.abs(pier.to - pier.from) - 3.8 &&
+      (u - pier.from) * (pier.to - pier.from) > 0 &&
+      Math.abs(Math.abs(v - pier.z) - 1.47) < 0.39 &&
+      s.y < 1.34
+    ) {
+      v = pier.z + Math.sign(v - pier.z) * (Math.abs(s.z - pier.z) < 1.47 ? 1.08 : 1.86);
     }
     for (const [cx, cz, r, h] of blocks) {
       const dx = u - cx,
@@ -216,6 +299,7 @@ export function play(game, state, notify, save) {
     } else s.y = hy;
     s.swim = groundY < -0.44 && !inAir;
     s.speed = Math.hypot(vx, vz);
+    if (typeof s.target === 'string' && near(s, { harbor, landing, friend }[s.target]) < 2.5) s.target = null;
     for (const [i, p] of places.entries()) {
       const d = (p.x - u) ** 2 + (p.z - v) ** 2;
       if (d < 49 && !s.seen.has(i)) {
@@ -233,10 +317,15 @@ export function play(game, state, notify, save) {
       if (s.got.has(i) || (j.x - u) ** 2 + (j.z - v) ** 2 > 1.28 ** 2) continue;
       s.got.add(i);
       j.m.visible = false;
+      if (ready(s)) {
+        s.target = null;
+        s.tracking = true;
+      }
       save();
       fx.spark(t, j.x, Math.max(0, s.y) + 1, j.z);
       energy = 1;
-      notify(s.got.size === jars.length ? '集齐了全岛蜂蜜！' : '蜂蜜 +1', 'jar');
+      if (ready(s)) notify('蜂蜜集齐！快去蜂蜜码头乘船', 'jar', 3900);
+      else notify('蜂蜜 +1', 'jar');
     }
   }
   function follow(dt) {
@@ -279,21 +368,48 @@ export function play(game, state, notify, save) {
       0.52,
       camera.position.y,
     );
+    if (s.rescued && camera.aspect < 0.86 && !portrait) {
+      const dx = quest.companion.x - s.x,
+        dz = quest.companion.z - s.z;
+      const shift = clamp((cos(s.yaw) * dx - sin(s.yaw) * dz) * 0.3, -0.45, 0.45);
+      look.x += cos(s.yaw) * shift;
+      look.z -= sin(s.yaw) * shift;
+    }
+    if (s.onIsland && !s.rescued) {
+      // Let the player see past Bubu's shoulder when walking straight toward the bubble.
+      const d = near(s, friend),
+        facing = ((s.x - friend.x) * sin(s.yaw) + (s.z - friend.z) * cos(s.yaw)) / d;
+      const offset = smooth(7, 2, d) * smooth(0.63, 0.98, facing) * Math.min(5.4, actual * 0.68);
+      camera.position.x += cos(s.yaw) * offset;
+      camera.position.z -= sin(s.yaw) * offset;
+      look.x += cos(s.yaw) * offset * 0.06;
+      look.z -= sin(s.yaw) * offset * 0.06;
+    }
+    if (portrait > 0) {
+      const center = pre.set((friend.x + s.x) / 2, followY + 1.13, (friend.z + s.z) / 2);
+      look.lerp(center, portrait);
+      const spacing = near(s, friend),
+        length = Math.max(5.2, (spacing + 2.5) / Math.min(1.1, camera.aspect));
+      camera.position.lerp(center.addScaledVector(arm, length), portrait);
+      if (portrait < 1) portrait = Math.max(0, portrait - dt * 2.9);
+    }
+    quest.sight();
     camera.lookAt(look);
   }
   function frame(dt, night) {
     const steps = Math.ceil(dt / 0.0167) || 1;
     for (let i = 0; i < steps; i++) {
       t += dt / steps;
-      move(dt / steps);
+      if (!s.sailing) move(dt / steps);
     }
+    quest.update(t, dt, night, arrive, portrait === 1);
     bear.root.position.set(s.x, s.y, s.z);
-    bear.root.rotation.y = heading;
+    if (!s.sailing) bear.root.rotation.y = heading;
     bear.swim = s.swim;
     bear.update(t, dt, s.speed, inAir, vy, s.swim);
     fx.tick(t, s);
-    follow(dt);
+    if (!s.sailing) follow(dt);
     game.render(t, night);
   }
-  return { frame, travel, keyboard, axis, jump, drag, scale, resetCamera, stop };
+  return { frame, travel, interact, keyboard, axis, jump, drag, scale, resetCamera, stop };
 }

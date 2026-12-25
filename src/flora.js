@@ -184,6 +184,7 @@ export function flora(scene, blocks, shade) {
     bush = shrub(),
     rock = new Sculpture().part('ball', 0xffffff, 0, -0.03, 0, 0.97, 0.82, 0.82, 0.21, 0.04, 0.27).geo();
   const blocked = (x, z, r) =>
+    (x > 57 && Math.abs(z + 48) < 2.1 + r) ||
     buildings.some(([, cx, cz, , cr]) => Math.hypot(x - cx, z - cz) < cr + r + 1.4) ||
     honeySpots.some(([cx, cz]) => Math.abs(x - cx) < r + 0.9 && Math.abs(z - cz) < r + 0.9) ||
     places.some((p) => Math.hypot(x - p.x, z - p.z) < r + 2);

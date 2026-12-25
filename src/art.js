@@ -193,7 +193,7 @@ export function sky(scene) {
   const peaks = new Sculpture();
   for (let i = 0; i < 58; i++) {
     const a = ((i + 0.5) * TAU) / 58,
-      d = 157 + rand() * 59,
+      d = 157 + rand() * 59 + (sin(a) > 0.68 ? 83 : 0),
       x = sin(a) * d,
       z = cos(a) * d;
     const h = 17 + rand() * 15 + (z < -90 ? 8 : 0),

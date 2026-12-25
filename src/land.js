@@ -1,4 +1,8 @@
 import * as T from 'three';
+import { isletGround } from './isletGround.js';
+export const harbor = { name: '蜂蜜码头', x: 74.65, z: -48, angle: -Math.PI / 2, from: 65, to: 76 };
+export const landing = { name: '星贝岛', x: 111.25, z: -48, angle: Math.PI / 2, from: 116.5, to: 110 };
+export const friend = { name: '一二宝', x: 130, z: -48 };
 
 export const sin = Math.sin,
   cos = Math.cos,
@@ -92,6 +96,8 @@ export const places = [
   { name: '涟漪湖', x: 18, z: 28.8, angle: 0, icon: 'water', text: '跳进湖里游一游，和小鸭子们打声招呼。' },
 ];
 export function region(x, z) {
+  if (Math.hypot(x - 127, z + 48) < 25) return landing.name;
+  if (x > 61 && x < 81 && Math.abs(z + 48) < 5) return harbor.name;
   if (coast(x, z) < 0) return '薄荷海';
   if (lake(x, z) < 3.1) return '涟漪湖';
   let near = Infinity,
@@ -301,6 +307,7 @@ const heights = new Float32Array((N + 1) ** 2);
 for (let v = 0; v <= N; v++)
   for (let u = 0; u <= N; u++) heights[v * (N + 1) + u] = height(u * step - half, v * step - half);
 export function ground(x, z) {
+  if (x > 106) return isletGround(x, z);
   const u = (x + half) / step,
     v = (z + half) / step;
   if (u < 0 || v < 0 || u >= N || v >= N) return -3;
@@ -320,6 +327,11 @@ export function bridgeDeck(b, z) {
   );
 }
 export function floor(x, z) {
+  if (
+    Math.abs(z - harbor.z) <= 1.65 &&
+    ((x >= harbor.from && x <= harbor.to) || (x >= landing.to && x <= landing.from))
+  )
+    return Math.max(0.64, ground(x, z));
   for (const b of bridges)
     if (Math.abs(x - b.x) <= b.w + 0.05 && Math.abs(z - b.z) <= b.half)
       return Math.max(ground(x, z), bridgeDeck(b, z));
