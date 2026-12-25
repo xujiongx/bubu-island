@@ -1,12 +1,14 @@
 # 布布的风铃岛
 
+[在线游玩](https://bubu-island.xujiong520.workers.dev/) · [发布到 Cloudflare](#发布到-cloudflare)
+
 操控小熊布布探索风铃岛，收集蜂蜜，跟着矿场主岩叔下井，乘船去星贝岛救出一二宝，还能在海边的贝壳换装屋一起试衣、合照。游戏使用 HTML、JavaScript 和 Three.js，所有模型、地形、贴图、天空和小地图均由代码生成。浏览器需要支持 WebGL 2。
 
 [项目架构说明](docs/architecture.md) · [需求开发进度与验收记录](docs/development-progress.md) · [游戏扩展开发约定](docs/development-guidelines.md)
 
 ## 启动游戏
 
-在项目目录中使用 Node.js 22.13.0 或更高版本和 pnpm 12.29.0。首次运行时安装锁文件中记录的依赖。
+在项目目录中使用 Node.js 22.19.0 或更高版本和 pnpm 12.29.0。首次运行时安装锁文件中记录的依赖。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -15,7 +17,7 @@ pnpm dev
 
 打开终端显示的本地地址，默认是 [http://localhost:5173](http://localhost:5173)。根目录的 `index.html` 是 Vite 源码入口。需要离线游玩时，运行 `pnpm build`，然后双击 `dist/index.html`。这个文件内置了 Three.js、样式和图标，可单独复制，运行时无需联网。
 
-**存档提示**　游戏沿用旧版存档格式。开发地址、预览地址和本地文件的浏览器存储可能彼此独立。换端口或移动离线文件后，如果看不到原来的进度，请先用原来的浏览器和地址打开。
+**存档提示**　游戏沿用旧版存档格式。线上版、开发地址、预览地址和离线文件各自保存进度，存档不会上传到 Cloudflare 或跨设备同步。换端口或移动离线文件后，如果看不到原来的进度，请先用原来的浏览器和地址打开。
 
 ## 和布布一起出发
 
@@ -94,12 +96,25 @@ pnpm dev
 | `pnpm dev` | 启动 Vite，保存源码后自动更新页面 |
 | `pnpm build` | 生成离线版 `dist/index.html` |
 | `pnpm preview` | 预览上次构建的内容，默认地址为 [http://localhost:4173](http://localhost:4173) |
+| `pnpm run deploy:check` | 从当前源码构建，检查 Wrangler 将要发布的文件，不上传 |
+| `pnpm run deploy:cf` | 重新构建并发布到 Cloudflare 的正式网址 |
 | `pnpm test:unit` | 检查地图可达性、抓钩和矿层、主线进度、存档兼容性 |
 | `pnpm test:e2e` | 在临时目录构建测试版，用 Chrome 离线验证探索、救援、挖矿、双人换装和触屏操作 |
 | `pnpm test` | 依次运行单元测试和浏览器测试 |
 | `pnpm screenshots` | 重新构建并更新 [九张游戏截图](docs/screenshots/) |
 
 浏览器测试和截图使用 `playwright-core` 驱动本机 Google Chrome，需要提前安装 Chrome。测试使用独立的浏览器环境和临时文件，不覆盖玩家存档和 `dist/`。只有测试模式会开放 `window.__game` 供测试读取。
+
+## 发布到 Cloudflare
+
+[正式版](https://bubu-island.xujiong520.workers.dev/) 使用 Cloudflare Workers 静态资源托管。首次在新电脑上发布时，先按上面的步骤安装依赖，再运行 `pnpm exec wrangler login`，登录管理 `bubu-island` 的 Cloudflare 账号。可用 `pnpm exec wrangler whoami` 核对账号。
+
+```sh
+pnpm run deploy:check
+pnpm run deploy:cf
+```
+
+预检和发布都会先用 Vite 更新 `dist/`。[部署配置](wrangler.jsonc) 指定这个目录作为公开内容，当前只有 `index.html`。发布成功后打开命令输出的 `workers.dev` 网址，检查场景加载、主线面板和触屏操作。Git 提交不会自动触发发布。
 
 ## 从哪里改起
 

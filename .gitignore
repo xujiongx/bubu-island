@@ -5,6 +5,14 @@ node_modules/
 dist/
 *.local
 
+# Cloudflare local state and environment variables
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+
 # Logs
 *.log
 pnpm-debug.log*

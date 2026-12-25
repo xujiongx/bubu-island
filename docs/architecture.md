@@ -82,6 +82,12 @@ flowchart TD
 
 **扩建地图时注意旧存档。** `places` 和 `honeySpots` 的下标已经写入存档。新增条目优先追加，重排或删除前先设计下标迁移。即使只追加一个蜂蜜点，门槛也会从 24 变成 25，原有 24 罐的玩家可能在读档时失去获救标记。改动前先确定旧玩家的解锁规则，并用已通关的旧记录做回归测试。
 
+## 从源码到线上游戏
+
+[部署配置](../wrangler.jsonc) 将 Cloudflare Workers 的静态资源目录设为 `./dist`。`pnpm run deploy:check` 和 `pnpm run deploy:cf` 都先执行 `pnpm run build`，构建成功后才调用 Wrangler。前者只做本地预检，后者将游戏发布到 `bubu-island` 的公开 `workers.dev` 地址，关闭了每个版本单独的预览网址。
+
+[Vite 配置](../vite.config.js) 将 Three.js、游戏逻辑、样式、图标和许可声明放入同一份 `dist/index.html`，线上与离线使用同一份文件。Cloudflare 只分发静态内容。读写存档仍由浏览器完成，使用同一浏览器和同一线上地址更新版本时，游戏沿用原存档键。
+
 ## 常见迭代与验证
 
 | 迭代 | 实现与验证要点 |
