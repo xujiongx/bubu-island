@@ -1,13 +1,21 @@
 import * as T from 'three';
-import { harbor, landing, friend, honeySpots, floor, sin, cos, PI, lerp, smooth } from './land.js';
+import { mine, harbor, landing, friend, honeySpots, floor, sin, cos, PI, lerp, smooth } from './land.js';
 import { createShip, createDock } from './ship.js';
 import { createIslet } from './islet.js';
 import { createOtter } from './otter.js';
 
-export const ready = (s) => s.got.size === honeySpots.length;
+export const honeyTotal = (s) => s.got.size + (s.mineHoney ?? 0);
+export const ready = (s) => honeyTotal(s) >= honeySpots.length;
 export const near = (s, p) => Math.hypot(s.x - p.x, s.z - p.z);
 export function interaction(s) {
   if (s.sailing) return null;
+  if (
+    !s.onIsland &&
+    !s.swim &&
+    (near(s, mine.owner) < 3.7 ||
+      (near(s, mine.mouth) < 4.8 && s.z > mine.mouth.z && Math.abs(s.x - mine.x) < 2.4))
+  )
+    return 'mine';
   if (s.onIsland && !s.rescued && ready(s) && near(s, friend) < 4.6) return 'rescue';
   const pier = s.onIsland ? landing : harbor;
   if (Math.abs(s.z - pier.z) > 1.65 || near(s, pier) > 2.65 || s.swim) return null;

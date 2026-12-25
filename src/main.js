@@ -1,17 +1,21 @@
 import { createScene } from './scene.js';
 import { maps } from './map.js';
 import { play } from './play.js';
+import { mining } from './mine.js';
 import { places, honeySpots, harbor, landing } from './land.js';
-import { ready, interaction } from './quest.js';
+import { ready, interaction, honeyTotal } from './quest.js';
 const $ = (id) => document.getElementById(id),
   storageKey = 'bubu-windbell-v1';
 const canvas = $('world'),
   atlas = $('atlas'),
   settings = $('settings'),
-  mission = $('mission');
-const paused = () => atlas.open || settings.open || mission.open || document.hidden;
+  mission = $('mission'),
+  mineRoom = $('mineRoom');
+const paused = () => atlas.open || settings.open || mission.open || mineRoom.open || document.hidden;
 const state = {
   got: new Set(),
+  mineHoney: 0,
+  mineBest: 0,
   onIsland: false,
   rescued: false,
   sailing: false,
@@ -25,13 +29,16 @@ const state = {
 try {
   const save = JSON.parse(localStorage.getItem(storageKey));
   if (save) {
-    for (const i of save.got) if (Number.isInteger(i) && honeySpots[i]) state.got.add(i);
+    for (const i of save.got ?? []) if (Number.isInteger(i) && honeySpots[i]) state.got.add(i);
+    if (Number.isSafeInteger(save.mineHoney) && save.mineHoney > 0) state.mineHoney = save.mineHoney;
+    if (Number.isInteger(save.mineBest) && save.mineBest >= 1 && save.mineBest <= 5)
+      state.mineBest = save.mineBest;
     if (ready(state)) {
       state.onIsland = save.onIsland === true;
       state.rescued = save.rescued === true;
       state.tracking = !state.rescued;
     }
-    for (const i of save.seen) if (Number.isInteger(i) && places[i]) state.seen.add(i);
+    for (const i of save.seen ?? []) if (Number.isInteger(i) && places[i]) state.seen.add(i);
     for (const k of ['night', 'quality', 'tipsOpt']) if (typeof save[k] === 'boolean') state[k] = save[k];
   }
 } catch {}
@@ -44,13 +51,30 @@ function notify(message, icon = 'jar', duration = 1750) {
   clearTimeout(timer);
   timer = setTimeout(() => el.classList.remove('shown'), duration);
 }
+function counter() {
+  const total = honeyTotal(state);
+  $('count').textContent = total;
+  $('total').textContent = total > honeySpots.length ? '罐' : honeySpots.length;
+  $('loot').classList.toggle('overflow', total > honeySpots.length);
+  $('loot').title = '主线任务 (J) · 岛上拾取 ' + state.got.size + ' 罐 · 挖矿奖励 ' + state.mineHoney + ' 罐';
+}
 function save() {
-  $('count').textContent = state.got.size;
-  const { got, seen, night, quality, tipsOpt, onIsland, rescued } = state;
+  counter();
+  const { got, seen, night, quality, tipsOpt, onIsland, rescued, mineHoney, mineBest } = state;
   try {
     localStorage.setItem(
       storageKey,
-      JSON.stringify({ got: [...got], seen: [...seen], night, quality, tipsOpt, onIsland, rescued }),
+      JSON.stringify({
+        got: [...got],
+        seen: [...seen],
+        night,
+        quality,
+        tipsOpt,
+        onIsland,
+        rescued,
+        mineHoney,
+        mineBest,
+      }),
     );
   } catch {}
 }
@@ -58,8 +82,8 @@ function boot() {
   const game = createScene(canvas);
   const controls = play(game, state, notify, save);
   const map = maps(game.blocks, state, travel, close);
-  $('count').textContent = state.got.size;
-  $('total').textContent = honeySpots.length;
+  const mineGame = mining(state, save, notify, close);
+  counter();
   for (const i of state.got) game.jars[i].m.visible = false;
   let last = 0,
     lastMap = -1000,
@@ -84,7 +108,7 @@ function boot() {
   }
   function travel(i) {
     controls.travel(i);
-    notify((i === 'harbor' ? harbor : i === 'landing' ? landing : places[i]).name, 'pin');
+    if (i !== 'mine') notify((i === 'harbor' ? harbor : i === 'landing' ? landing : places[i]).name, 'pin');
     lastMap = -1000;
     dirty = true;
   }
@@ -101,6 +125,7 @@ function boot() {
     $('toast').classList.remove('shown');
   }
   const actionLabels = {
+    mine: '与矿场主岩叔交谈',
     locked: '查看出航条件',
     depart: '登船去星贝岛',
     return: '乘船回风铃岛',
@@ -125,7 +150,10 @@ function boot() {
     if (paused() || state.sailing) return;
     release();
     const action = controls.interact();
-    if (action === 'locked') open(mission);
+    if (action === 'mine') {
+      mineGame.talk();
+      dirty = true;
+    } else if (action === 'locked') open(mission);
     else {
       if (state.sailing) $('toast').classList.remove('shown');
       canvas.focus({ preventScroll: true });
@@ -135,7 +163,11 @@ function boot() {
   function showMission() {
     const stage = state.rescued ? 3 : state.onIsland ? 2 : ready(state) ? 1 : 0;
     $('chapter').textContent = stage === 3 ? '已完成' : '主线';
-    $('progress').textContent = state.got.size + ' / ' + honeySpots.length;
+    $('progress').textContent = Math.min(honeySpots.length, honeyTotal(state)) + ' / ' + honeySpots.length;
+    $('mineLink').hidden = state.onIsland;
+    $('honeySources').textContent =
+      '岛上拾取 ' + state.got.size + ' 罐  ·  挖矿奖励 ' + state.mineHoney + ' 罐';
+    $('honeySources').hidden = !state.mineHoney;
     $('story').textContent = [
       '漂流瓶里有一张字条：“布布，我被泡泡困在星贝岛了！请带上 24 罐蜂蜜来救我。——一二宝”',
       '蜂蜜号已经准备好啦！去风铃岛东北岸的蜂蜜码头，在木栈桥尽头登船，出发去救一二宝。',
@@ -147,7 +179,7 @@ function boot() {
       .forEach((li, i) => (li.className = i < stage ? 'done' : i === stage ? 'active' : ''));
     const action = interaction(state);
     let label, run;
-    if (action && action !== 'locked') {
+    if (action && action !== 'locked' && action !== 'mine') {
       label = actionLabels[action];
       run = act;
     } else if (stage === 0 || stage === 2) {
@@ -167,10 +199,15 @@ function boot() {
       updateHud();
     };
   }
+  $('mineLink').onclick = () => {
+    close();
+    travel('mine');
+  };
   $('loot').onclick = () => open(mission);
   $('interact').onclick = act;
   function resize() {
     game.resize(state.quality ? 0.69 : 1);
+    mineGame.resize();
     dirty = true;
   }
   function settingsUpdate() {
@@ -192,7 +229,7 @@ function boot() {
     };
   if (matchMedia('(pointer:coarse)').matches || innerWidth <= 760)
     $('help').textContent =
-      '拖动左侧摇杆移动，推到底就能奔跑。按右侧按钮跳跃。单指拖动画面转动视角，双指捏合缩放。靠近蜂蜜就能收集，点小地图可以选择目的地，点左上角蜂蜜罐查看主线。';
+      '拖动左侧摇杆移动，推到底就能奔跑。按右侧按钮跳跃。单指拖动画面转动视角，双指捏合缩放。靠近蜂蜜就能收集，点小地图可以选择目的地，点左上角蜂蜜罐查看主线或去风车村挖矿。';
   $('config').onclick = () => open(settings);
   $('minimap').onclick = () => open(atlas);
   $('resume').onclick = close;
@@ -245,6 +282,10 @@ function boot() {
   ]);
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || state.sailing) return;
+    if (mineRoom.open) {
+      mineGame.key(e);
+      return;
+    }
     if (e.code === 'KeyJ') {
       e.preventDefault();
       if (!e.repeat) open(mission);
@@ -345,13 +386,14 @@ function boot() {
     canvas.focus();
   };
   function frame(now) {
+    if (mineRoom.open && !document.hidden) mineGame.frame(now);
     if (!paused() || dirty) {
       if (!dirty && state.quality && last && now - last < 31) {
         requestAnimationFrame(frame);
         return;
       }
       const dt = paused() || !last ? 0 : Math.min(0.085, Math.max(0, now - last) / 1000);
-      controls.frame(dt, night);
+      controls.frame(dt, night, mineRoom.open && !$('mineChat').hidden);
       if (now - lastMap >= 65 || dirty) {
         map.refresh();
         updateHud();
@@ -363,7 +405,7 @@ function boot() {
     } else last = 0;
     requestAnimationFrame(frame);
   }
-  if (typeof __TEST__ !== 'undefined' && __TEST__) window.__game = { state, controls, game, map };
+  if (typeof __TEST__ !== 'undefined' && __TEST__) window.__game = { state, controls, game, map, mineGame };
   frame(performance.now());
   requestAnimationFrame(() => {
     $('splash').style.opacity = '0';

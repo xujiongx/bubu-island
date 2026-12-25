@@ -10,6 +10,7 @@ import {
   bridgeDeck,
   places,
   harbor,
+  mine,
   landing,
   friend,
   smooth,
@@ -131,8 +132,10 @@ export function play(game, state, notify, save) {
     if (s.sailing) return;
     const isPier = index === 'harbor' || index === 'landing';
     if (isPier && (!ready(s) || s.onIsland !== (index === 'landing'))) return;
-    const p = index === 'harbor' ? harbor : index === 'landing' ? landing : places[index];
-    if (!p) return;
+    const p =
+      index === 'mine' ? mine : index === 'harbor' ? harbor : index === 'landing' ? landing : places[index];
+    if (!p || (index === 'mine' && s.onIsland)) return;
+    if (index === 'mine') s.tracking = false;
     if (!isPier && s.onIsland) {
       s.onIsland = false;
       save();
@@ -147,7 +150,7 @@ export function play(game, state, notify, save) {
     followY = s.y;
     s.yaw = yawGoal = arrival ? (s.onIsland ? -PI / 2 : PI / 2) : p.angle;
     const tower = index === 5 || index === 1;
-    pitch = pitchGoal = tower ? -0.048 : 0.167;
+    pitch = pitchGoal = tower ? -0.048 : index === 'mine' ? 0.12 : 0.167;
     zoom = actual = distance = tower ? 17.36 : 8.42;
     heading = s.yaw + (index === 0 ? 0.145 : PI);
     vx = vz = vy = 0;
@@ -299,7 +302,8 @@ export function play(game, state, notify, save) {
     } else s.y = hy;
     s.swim = groundY < -0.44 && !inAir;
     s.speed = Math.hypot(vx, vz);
-    if (typeof s.target === 'string' && near(s, { harbor, landing, friend }[s.target]) < 2.5) s.target = null;
+    if (typeof s.target === 'string' && near(s, { harbor, landing, friend, mine }[s.target]) < 2.5)
+      s.target = null;
     for (const [i, p] of places.entries()) {
       const d = (p.x - u) ** 2 + (p.z - v) ** 2;
       if (d < 49 && !s.seen.has(i)) {
@@ -315,16 +319,17 @@ export function play(game, state, notify, save) {
     for (let i = 0; i < jars.length; i++) {
       const j = jars[i];
       if (s.got.has(i) || (j.x - u) ** 2 + (j.z - v) ** 2 > 1.28 ** 2) continue;
+      const alreadyReady = ready(s);
       s.got.add(i);
       j.m.visible = false;
-      if (ready(s)) {
+      if (!alreadyReady && ready(s)) {
         s.target = null;
         s.tracking = true;
       }
       save();
       fx.spark(t, j.x, Math.max(0, s.y) + 1, j.z);
       energy = 1;
-      if (ready(s)) notify('蜂蜜集齐！快去蜂蜜码头乘船', 'jar', 3900);
+      if (!alreadyReady && ready(s)) notify('蜂蜜集齐！快去蜂蜜码头乘船', 'jar', 3900);
       else notify('蜂蜜 +1', 'jar');
     }
   }
@@ -396,7 +401,19 @@ export function play(game, state, notify, save) {
     quest.sight();
     camera.lookAt(look);
   }
-  function frame(dt, night) {
+  // Cut to a two-shot above the dialogue, without changing the player's orbit settings.
+  function talkCamera() {
+    const { x, z } = mine.owner,
+      y = floor(x, z);
+    const narrow = camera.aspect < 0.85;
+    const front = Math.abs(s.x - x) < 1.1 && s.z > z;
+    const side = front ? 2.8 : s.x > x ? -0.17 : 1.05;
+    const focus = front ? 0 : s.x > x ? 0.98 : -0.46;
+    camera.position.set(x + side, y + 2.1, z + (narrow ? 7.8 : 5.6));
+    camera.lookAt(x + focus, y + (innerHeight < 660 ? -0.52 : 0.06), z + 0.34);
+    bear.root.rotation.y = Math.atan2(x - s.x, z - s.z);
+  }
+  function frame(dt, night, talking = false) {
     const steps = Math.ceil(dt / 0.0167) || 1;
     for (let i = 0; i < steps; i++) {
       t += dt / steps;
@@ -408,7 +425,8 @@ export function play(game, state, notify, save) {
     bear.swim = s.swim;
     bear.update(t, dt, s.speed, inAir, vy, s.swim);
     fx.tick(t, s);
-    if (!s.sailing) follow(dt);
+    if (talking) talkCamera();
+    else if (!s.sailing) follow(dt);
     game.render(t, night);
   }
   return { frame, travel, interact, keyboard, axis, jump, drag, scale, resetCamera, stop };

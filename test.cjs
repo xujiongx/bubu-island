@@ -7,17 +7,19 @@ const assert = require('node:assert/strict');
 process.chdir(__dirname);
 // Flood-fill a half-metre grid from the meadow. Include swimming and bridge railings.
 async function verifyReachability() {
-  const [T, land, { decor }, { flora }] = await Promise.all([
+  const [T, land, { decor }, { flora }, { createMineExterior }] = await Promise.all([
     import('three'),
     import('./src/land.js'),
     import('./src/decor.js'),
     import('./src/flora.js'),
+    import('./src/mineArt.js'),
   ]);
   const blocks = [],
     shadows = [],
     scene = new T.Scene();
   decor(scene, blocks, shadows);
   flora(scene, blocks, shadows);
+  createMineExterior(scene, blocks, shadows);
   const n = 433,
     edge = 216,
     mask = new Uint8Array(n * n);
@@ -53,11 +55,12 @@ async function verifyReachability() {
         queue.push(next);
       }
     }
-  for (let p of [...land.places, land.harbor]) assert.equal(mask[index(p.x, p.z)], 2, p.name);
+  for (let p of [...land.places, land.harbor, land.mine]) assert.equal(mask[index(p.x, p.z)], 2, p.name);
   for (let [x, z] of land.honeySpots) assert.equal(mask[index(x, z)], 2, 'Honey at ' + x + ', ' + z);
   console.log('All destinations and honey jars reachable from the meadow');
 }
 async function start() {
+  execFileSync(process.execPath, ['mining-test.cjs'], { stdio: 'inherit' });
   await verifyReachability();
   execFileSync(process.execPath, ['build.cjs', '--test']);
   const url = pathToFileURL(__dirname + '/.test.html').href;
@@ -271,6 +274,85 @@ async function start() {
     });
     assert.ok(follow > 1 && follow < 2.6);
     console.log('Legacy full save, voyage, island navigation, rescue, return and companion passed');
+
+    // Start from a pre-mining save, where a full five-floor payout unlocks the voyage.
+    await p.evaluate(() => {
+      const got = Array.from({ length: 9 }, (_, i) => i);
+      localStorage.setItem('bubu-windbell-v1', JSON.stringify({ got, seen: [0] }));
+    });
+    await reloadGame();
+    await p.keyboard.press('j');
+    await p.click('#mineLink');
+    await p.waitForSelector('#interact');
+    await p.keyboard.press('f');
+    await p.waitForSelector('#mineChat');
+    assert.match(await p.textContent('#minerTitle'), /岩叔/);
+    await p.click('#askRules');
+    assert.equal(await p.locator('#mineGuide canvas').count(), 4);
+    await p.click('#askPay');
+    assert.equal(await p.locator('#mineGuide span').count(), 5);
+    await p.click('#enterMine');
+    await p.waitForFunction(() => window.__game.mineGame.dig.t > 0.1);
+    assert.ok(
+      await p.evaluate(() => {
+        const d = window.__game.mineGame.dig;
+        return !d.started && d.seconds === d.level.seconds;
+      }),
+    );
+    for (const [index, total] of [1, 3, 6, 10, 15].entries()) {
+      if (index === 1) {
+        await p.keyboard.press('Space');
+        await p.keyboard.press('Escape');
+        await p.waitForSelector('#mineOverlay');
+        assert.ok(await p.evaluate(() => window.__game.mineGame.dig.started));
+        await p.keyboard.press('Escape');
+        await p.waitForSelector('#mineOverlay', { state: 'hidden' });
+        await p.evaluate(() => {
+          window.__game.mineGame.dig.seconds = 0.01;
+        });
+        await p.waitForSelector('#mineOverlay');
+        assert.equal(await p.textContent('#digNext'), '重试本层');
+        assert.equal((await get()).mineHoney, 1);
+        await p.click('#digNext');
+      }
+      // Advance the game clock between casts. Let normal hook catches and scoring clear each floor.
+      const outcome = await p.evaluate(() => {
+        const { mineGame } = window.__game,
+          d = mineGame.dig;
+        const drop = document.getElementById('dropClaw');
+        let now = performance.now();
+        for (let i = 0; i < 1600 && !d.result; i++) {
+          const aligned = (o) => o.type !== 'stone' && Math.abs(Math.atan2(o.x, o.y) - d.angle) < 0.04;
+          if ((d.phase === 'swing' && d.items.some(aligned)) || d.load?.type === 'stone') drop.click();
+          now += d.phase === 'swing' ? 1000 / 30 : 100;
+          mineGame.frame(now);
+        }
+        return [d.index, d.result];
+      });
+      assert.deepEqual(outcome, [index, 'won']);
+      await p.waitForSelector('#mineOverlay');
+      assert.match(await p.textContent('#digWinnings'), new RegExp('\\+' + (index + 1) + ' 罐'));
+      const progress = await get();
+      assert.equal(progress.mineHoney, total);
+      assert.equal(progress.mineBest, index + 1);
+      assert.equal(progress.got.length, 9);
+      assert.equal(progress.tracking, total === 15);
+      if (index < 4) await p.click('#digNext');
+    }
+    await p.click('#leaveMine');
+    assert.equal((await get()).mineHoney, 15);
+    await reloadGame();
+    const savedMine = await get();
+    assert.equal(savedMine.mineHoney, 15);
+    assert.equal(savedMine.mineBest, 5);
+    assert.equal(savedMine.got.length, 9);
+    assert.equal(await p.evaluate(() => window.__game.game.jars.filter((j) => j.m.visible).length), 15);
+    await p.click('#loot');
+    assert.equal(await p.textContent('#progress'), '24 / 24');
+    await p.click('#missionGo');
+    await p.click('#interact');
+    await sail(false);
+    console.log('Mine dialogue, pause, retry, five payouts, old saves and mixed-source voyage passed');
     await p.close();
     const m = await page({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     async function verifyLayout() {
@@ -307,6 +389,16 @@ async function start() {
     await m.setViewportSize({ width: 844, height: 390 });
     await m.tap('#minimap');
     await verifyLayout();
+    await m.locator('.pin').filter({ hasText: '蜜晶矿场' }).tap();
+    await m.tap('#travel');
+    await m.tap('#interact');
+    await m.tap('#enterMine');
+    await m.tap('#dropClaw');
+    await m.waitForFunction(() => window.__game.mineGame.dig.started);
+    await m.setViewportSize({ width: 390, height: 844 });
+    await m.tap('#pauseDig');
+    await m.tap('#leaveMine');
+    assert.equal(await m.isVisible('#mineRoom'), false);
     console.log('Touch movement, jump, portrait and landscape layouts passed');
     assert.deepEqual(errors, []);
   } finally {

@@ -8,6 +8,7 @@ import {
   honeySpots,
   places,
   harbor,
+  mine,
   landing,
   friend,
   cos,
@@ -15,7 +16,7 @@ import {
   TAU,
   region,
 } from './land.js';
-import { near, ready, interaction } from './quest.js';
+import { near, ready, interaction, honeyTotal } from './quest.js';
 const $ = (id) => document.getElementById(id);
 const mainland = { x: 0, z: 0, range: 108, resolution: 7 },
   island = { x: 127, z: landing.z, range: 24, resolution: 20 };
@@ -295,7 +296,13 @@ const jetty = {
   text: '回到木栈桥尽头，乘船返回风铃岛。',
 };
 const clearing = { ...friend, id: 'friend', label: [62, 34] };
-mainPins.push(dock);
+const minePin = {
+  ...mine,
+  id: 'mine',
+  label: [47, 25],
+  text: '风车村北边的地下矿场。找矿场主岩叔聊聊，下井挖矿赚蜂蜜。',
+};
+mainPins.push(dock, minePin);
 const islandPins = [jetty, clearing];
 const jars = honeySpots.map(([x, z]) => ({ x, z, name: '蜂蜜' }));
 
@@ -323,6 +330,7 @@ export function maps(blocks, state, travel, close) {
     return closest;
   }
   function unlocked(p) {
+    if (p === minePin) return !state.onIsland;
     if (p === dock || p === jetty) return ready(state) && (p === jetty) === !!state.onIsland;
     return p !== clearing && !state.onIsland && state.seen.has(p.id);
   }
@@ -357,6 +365,27 @@ export function maps(blocks, state, travel, close) {
       );
     }
     voyage(ctx);
+    if (!state.onIsland) {
+      ctx.save();
+      ctx.translate(mine.mouth.x, mine.mouth.z);
+      const r = small ? 2.45 : 3.6;
+      disk(ctx, 0, 0, r, '#75422b', '#fff3bc', 0.45);
+      ctx.scale(r, r);
+      ctx.rotate(0.67);
+      ctx.lineWidth = 0.24;
+      ctx.strokeStyle = '#ffb531';
+      ctx.beginPath();
+      ctx.moveTo(0, -0.38);
+      ctx.lineTo(0, 0.68);
+      ctx.stroke();
+      ctx.lineWidth = 0.29;
+      ctx.strokeStyle = '#fff9d0';
+      ctx.beginPath();
+      ctx.moveTo(-0.64, -0.24);
+      ctx.quadraticCurveTo(0, -0.83, 0.64, -0.24);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (target) {
       ctx.strokeStyle = '#c75424';
       ctx.setLineDash([1.3 * k, 1.6 * k]);
@@ -470,8 +499,14 @@ export function maps(blocks, state, travel, close) {
   function show() {
     $('maptitle').lastChild.textContent = state.onIsland ? landing.name + '地图' : '风铃岛地图';
     $('discovered').textContent = state.seen.size + ' / ' + places.length;
-    $('collection').textContent = state.got.size + ' / ' + honeySpots.length;
-    dock.text = ready(state) ? '前往栈桥尽头，乘船去星贝岛。' : '集齐全部蜂蜜后，就能乘船去星贝岛救一二宝。';
+    $('collection').title = '岛上拾取 ' + state.got.size + ' 罐 · 挖矿奖励 ' + state.mineHoney + ' 罐';
+    $('collection').textContent =
+      honeyTotal(state) > honeySpots.length
+        ? honeyTotal(state) + ' 罐'
+        : honeyTotal(state) + ' / ' + honeySpots.length;
+    dock.text = ready(state)
+      ? '前往栈桥尽头，乘船去星贝岛。'
+      : '在岛上拾取或挖矿攒够 24 罐蜂蜜，就能乘船去救一二宝。';
     clearing.name = state.rescued ? '贝壳广场' : friend.name;
     clearing.text = state.rescued
       ? '一二宝获救了！一起去海边找贝壳吧。'
@@ -515,6 +550,7 @@ export function maps(blocks, state, travel, close) {
     el.hidden =
       !p ||
       distance < 1.2 ||
+      (p === minePin && interaction(state) === 'mine') ||
       (p === clearing && interaction(state) === 'rescue') ||
       ((p === dock || p === jetty) && !!interaction(state));
     if (!el.hidden) {

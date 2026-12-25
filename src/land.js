@@ -1,5 +1,13 @@
 import * as T from 'three';
 import { isletGround } from './isletGround.js';
+export const mine = {
+  name: '蜜晶矿场',
+  x: -2,
+  z: -20.7,
+  angle: 0,
+  owner: { x: -3.95, z: -22 },
+  mouth: { x: -2, z: -25 },
+};
 export const harbor = { name: '蜂蜜码头', x: 74.65, z: -48, angle: -Math.PI / 2, from: 65, to: 76 };
 export const landing = { name: '星贝岛', x: 111.25, z: -48, angle: Math.PI / 2, from: 116.5, to: 110 };
 export const friend = { name: '一二宝', x: 130, z: -48 };
@@ -70,13 +78,15 @@ function relief(x, z) {
   return 0.57 * smooth(-1.3, 2.7, d) - 0.13 + Math.max(0.38, h - 0.44) * smooth(0, 8 + beach * 8, d);
 }
 buildings.forEach((b) => b.push(relief(b[1], b[2])));
+const mineBase = relief(mine.mouth.x, mine.mouth.z);
 function height(x, z) {
   let h = relief(x, z);
   for (const [, cx, cz, , r, , y] of buildings) {
     if (Math.abs(x - cx) > r + 4 || Math.abs(z - cz) > r + 4) continue;
     h = lerp(y, h, smooth(r, r + 3.8, Math.hypot(x - cx, z - cz)));
   }
-  return h;
+  const d = Math.hypot(x - mine.mouth.x, z - mine.mouth.z);
+  return lerp(mineBase, h, smooth(6.1, 8.35, d));
 }
 export const places = [
   { name: '风铃草甸', x: 0, z: 32, angle: 0, icon: 'meadow', text: '顺着小路走，沿河的风车一直在转。' },
@@ -86,7 +96,7 @@ export const places = [
     z: -0.34,
     angle: 1.28,
     icon: 'mill',
-    text: '红瓦屋顶下，风车把麦香送过小桥。',
+    text: '顺着村中小路往北，就能找到岩叔的蜜晶矿场。',
   },
   { name: '松果营地', x: -41, z: 33, angle: 1.05, icon: 'tent', text: '沿着松林找一找，帐篷边也藏着蜂蜜。' },
   { name: '蘑菇森林', x: -46, z: -34, angle: 0, icon: 'mush', text: '巨大的红蘑菇，在林间撑起了一把把伞。' },
@@ -96,6 +106,7 @@ export const places = [
   { name: '涟漪湖', x: 18, z: 28.8, angle: 0, icon: 'water', text: '跳进湖里游一游，和小鸭子们打声招呼。' },
 ];
 export function region(x, z) {
+  if (Math.hypot(x - mine.mouth.x, z - mine.mouth.z) < 7.8) return mine.name;
   if (Math.hypot(x - 127, z + 48) < 25) return landing.name;
   if (x > 61 && x < 81 && Math.abs(z + 48) < 5) return harbor.name;
   if (coast(x, z) < 0) return '薄荷海';
@@ -254,6 +265,15 @@ export const trails = [
       [-42, 33],
       [-51, 31],
       [-53, 25],
+    ],
+  ],
+  [
+    1.62,
+    [
+      [-2.4, -13],
+      [-1.9, -17],
+      [-2, -20.6],
+      [-2, -25],
     ],
   ],
 ].map(([r, ctrl]) => ({

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { Sculpture, batches } from './art.js';
-import { ground, road, buildings, honeySpots, places, seed, sin, cos, TAU } from './land.js';
+import { mine, ground, road, buildings, honeySpots, places, seed, sin, cos, TAU } from './land.js';
 const rand = seed(201097),
   pick = (a) => a[Math.floor(a.length * rand())];
 function tree(style) {
@@ -184,6 +184,7 @@ export function flora(scene, blocks, shade) {
     bush = shrub(),
     rock = new Sculpture().part('ball', 0xffffff, 0, -0.03, 0, 0.97, 0.82, 0.82, 0.21, 0.04, 0.27).geo();
   const blocked = (x, z, r) =>
+    Math.hypot(x - mine.mouth.x, z - mine.mouth.z) < 6.8 + r ||
     (x > 57 && Math.abs(z + 48) < 2.1 + r) ||
     buildings.some(([, cx, cz, , cr]) => Math.hypot(x - cx, z - cz) < cr + r + 1.4) ||
     honeySpots.some(([cx, cz]) => Math.abs(x - cx) < r + 0.9 && Math.abs(z - cz) < r + 0.9) ||
@@ -329,7 +330,14 @@ export function flora(scene, blocks, shade) {
         v = z + b * cos(a),
         h = ground(u, v);
       if (h < 0.58 || road(u, v) < -0.11) continue;
-      put(flowers[k], u, h - 0.024, v, 0.55 + rand() * 0.67, rand() * TAU, 31, false);
+      const size = 0.55 + rand() * 0.67,
+        angle = rand() * TAU;
+      if (
+        Math.hypot(u - mine.owner.x, v - mine.owner.z) < 1 ||
+        Math.hypot(u - mine.mouth.x, v - mine.mouth.z) < 3
+      )
+        continue;
+      put(flowers[k], u, h - 0.024, v, size, angle, 31, false);
     }
   }
   for (let i = 0; i < 1310; i++) {

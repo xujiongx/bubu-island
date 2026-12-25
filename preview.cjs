@@ -19,6 +19,33 @@ async function preview() {
     await page.click('#resume');
     await page.waitForTimeout(550);
     await page.screenshot({ path: 'night.jpg', quality: 94 });
+    await page.click('#config');
+    await page.click('#night');
+    await page.click('#resume');
+    await page.click('#loot');
+    await page.click('#mineLink');
+    await page.waitForSelector('#interact');
+    await page.waitForTimeout(550);
+    await page.screenshot({ path: 'mine.jpg', quality: 94 });
+    await page.click('#interact');
+    // Aim for the sapphire on the first swing and photograph the returning claw.
+    await page.waitForTimeout(350);
+    await page.keyboard.press('f');
+    await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      const start = await frame();
+      while ((await frame()) - start < 995) {}
+      document.getElementById('dropClaw').click();
+    });
+    await page.waitForFunction(
+      () => document.getElementById('digInfo').textContent.includes('蓝宝石'),
+      null,
+      { timeout: 3000 },
+    );
+    await page.waitForTimeout(240);
+    await page.screenshot({ path: 'mining.jpg', quality: 94 });
+    await page.click('#pauseDig');
+    await page.click('#leaveMine');
     // This browser context is temporary and isolated from the player's game.
     await page.evaluate(() => {
       localStorage.setItem(

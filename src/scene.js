@@ -5,6 +5,7 @@ import { sky } from './art.js';
 import { terrain } from './terrain.js';
 import { flora } from './flora.js';
 import { decor, honey, wildlife } from './decor.js';
+import { createMineExterior } from './mineArt.js';
 import { createBear } from './bear.js';
 import { floor, ground, cos, sin } from './land.js';
 
@@ -36,6 +37,7 @@ export function createScene(canvas) {
     jars = honey(scene, shade),
     cull = flora(scene, blocks, shade),
     critters = wildlife(scene),
+    mineTick = createMineExterior(scene, blocks, shade),
     sea = terrain(scene, shade);
   const bear = createBear();
   scene.add(bear.root);
@@ -96,6 +98,7 @@ export function createScene(canvas) {
     sun.target.position.set(x, y, z);
     skyTick(camera, t, night);
     millTick(t);
+    mineTick(t, night, bear.root.position);
     cull(camera.position);
     critters(t, bear.root.position);
     sea(t, 1 - night * 0.84);
