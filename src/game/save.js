@@ -21,6 +21,7 @@ export function loadState(storage) {
     night: false,
     quality: false,
     tipsOpt: true,
+    voices: true,
   };
   let save;
   try {
@@ -44,12 +45,13 @@ export function loadState(storage) {
     state.rescued = save.rescued === true;
     state.tracking = !state.rescued;
   }
-  for (const k of ['night', 'quality', 'tipsOpt']) if (typeof save[k] === 'boolean') state[k] = save[k];
+  for (const k of ['night', 'quality', 'tipsOpt', 'voices'])
+    if (typeof save[k] === 'boolean') state[k] = save[k];
   return state;
 }
 
 export function saveState(state, storage) {
-  const { got, seen, night, quality, tipsOpt, onIsland, rescued, mineHoney, mineBest } = state;
+  const { got, seen, night, quality, tipsOpt, voices, onIsland, rescued, mineHoney, mineBest } = state;
   try {
     (storage ?? localStorage).setItem(
       storageKey,
@@ -60,6 +62,7 @@ export function saveState(state, storage) {
         night,
         quality,
         tipsOpt,
+        voices,
         onIsland,
         rescued,
         mineHoney,

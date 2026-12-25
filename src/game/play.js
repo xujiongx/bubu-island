@@ -7,7 +7,7 @@ import { collectHoney, interaction, ready, near } from './progress.js';
 import { createCameraController } from './camera.js';
 import { moveWithinWorld } from './collision.js';
 
-export function play(game, state, notify, save) {
+export function play(game, state, notify, save, voice) {
   const { scene, bear, jars, blocks } = game;
   const s = state;
   const fx = createEffects(scene);
@@ -42,6 +42,7 @@ export function play(game, state, notify, save) {
     heading = s.yaw;
     bear.emote(id, 3);
     if (s.rescued) quest.perform(partnerId, t, 3);
+    voice.gesture(id, 'bubu', s.rescued ? partnerId : 0);
   }
   function travel(index, arrival = false) {
     if (s.sailing) return;
@@ -86,10 +87,12 @@ export function play(game, state, notify, save) {
       vx = vz = s.speed = 0;
     }
     if (s.sailing) {
+      voice.sail(s.rescued);
       inAir = false;
       vy = 0;
     }
     if (action === 'rescue') {
+      voice.reunion();
       // Show both friends in profile until the player moves or turns the camera.
       const toward = Math.atan2(friend.x - s.x, friend.z - s.z);
       heading = toward - 0.66;
@@ -134,6 +137,7 @@ export function play(game, state, notify, save) {
     if (jumpBuffer > 0 && !inAir) {
       vy = s.swim ? 6.65 : 7.28;
       inAir = true;
+      voice.jump();
       jumpBuffer = 0;
     }
     jumpBuffer -= dt;
@@ -176,6 +180,7 @@ export function play(game, state, notify, save) {
       const j = jars[i];
       if (s.got.has(i) || (j.x - u) ** 2 + (j.z - v) ** 2 > 1.28 ** 2) continue;
       const unlocked = collectHoney(s, i);
+      voice.honey(unlocked);
       j.m.visible = false;
       save();
       fx.spark(t, j.x, Math.max(0, s.y) + 1, j.z);

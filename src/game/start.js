@@ -1,3 +1,4 @@
+import { createVoice } from '../audio/voice.js';
 import { createScene } from './scene.js';
 import { play } from './play.js';
 import { bindInput } from './input.js';
@@ -37,10 +38,11 @@ export function startGame() {
     return saveState(state);
   }
   const game = createScene(canvas, state.looks);
-  const controls = play(game, state, notify, save);
+  const voice = createVoice(state.voices);
+  const controls = play(game, state, notify, save, voice);
   const map = maps(game.blocks, state, travel, close);
-  const mineGame = mining(state, save, notify, close);
-  const shop = createShop(state, controls, save, notify, close);
+  const mineGame = mining(state, save, notify, close, voice);
+  const shop = createShop(state, controls, save, notify, close, voice);
   updateHoney(state);
   for (const i of state.got) game.jars[i].m.visible = false;
   let last = 0,
@@ -126,6 +128,7 @@ export function startGame() {
     dirty = true;
   }
   bindSettings(state, {
+    voice,
     save,
     resize,
     redraw: () => {

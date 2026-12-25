@@ -9,7 +9,7 @@ const label = (el, value) => {
   if (el.textContent !== value) el.textContent = value;
 };
 const cumulative = (n) => floors.slice(0, n).reduce((sum, floor) => sum + floor.reward, 0);
-export function mining(state, save, notify, close) {
+export function mining(state, save, notify, close, voice) {
   const room = $('mineRoom'),
     canvas = $('dig'),
     board = $('mineBoard'),
@@ -118,6 +118,7 @@ export function mining(state, save, notify, close) {
       if (rewardMining(state, won)) newlyReady = true;
       save();
     } else showPanel();
+    voice.mine(pass);
   }
   function showPanel() {
     const pause = mode === 'pause',

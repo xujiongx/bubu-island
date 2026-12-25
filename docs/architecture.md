@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [需求开发进度](development-progress.md) · [游戏扩展开发约定](development-guidelines.md)
 
-游戏在浏览器里运行，使用原生 JavaScript 模块。Three.js 负责可探索的三维世界，Canvas 2D 绘制地图和井下抓钩小游戏，HTML 与 CSS 负责对话、任务和操作界面。进度保存在当前浏览器的 `localStorage` 中。运行游戏无需后端服务。
+游戏在浏览器里运行，使用原生 JavaScript 模块。Three.js 负责可探索的三维世界，Canvas 2D 绘制地图和井下抓钩小游戏，Web Audio 播放角色声音，HTML 与 CSS 负责对话、任务和操作界面。进度保存在当前浏览器的 `localStorage` 中。运行游戏无需后端服务。
 
 ## 入口与运行流程
 
@@ -23,6 +23,9 @@ flowchart TD
   Mine -->|通关奖励| Rules
   Quest -->|判断互动| Rules
   UI -->|读取进度| Rules
+  Play & Mine & Shop --> Voice["角色发声与播放 · voice.js"]
+  UI -->|试听与静音| Voice
+  Voice -->|按需生成| Synth["音节与音色 · synthesis.js"]
   Start -->|读档与保存回调| Save["save.js ↔ localStorage"]
 ```
 
@@ -40,6 +43,7 @@ flowchart TD
 | 主线和交互 | [进度判断](../src/game/progress.js)、[救援流程](../src/features/rescue/quest.js) | [任务面板](../src/features/rescue/mission.js)、[状态栏与按钮](../src/ui/hud.js)、[帆船和码头](../src/features/rescue/ship.js) |
 | 井下玩法与奖励 | [矿层配置](../src/features/mining/levels.js)、[抓钩计算](../src/features/mining/dig.js)、[对话与结算](../src/features/mining/mine.js) | [矿口外景](../src/features/mining/mineArt.js)、[井下绘制](../src/features/mining/digArt.js)、[存档](../src/game/save.js) |
 | 星贝岛换装屋 | [店面与碰撞](../src/features/wardrobe/house.js)、[绒绒](../src/features/wardrobe/tailor.js)、[交谈与穿搭](../src/features/wardrobe/shop.js) | [试衣镜](../src/features/wardrobe/preview.js)、[地图目标](../src/world/locations.js)、[图标与头像](../src/features/wardrobe/art.js)、[样式](../src/styles/wardrobe.css) |
+| 角色声音 | [音色和音节](../src/audio/synthesis.js)、[事件和播放](../src/audio/voice.js) | [设置与试听](../src/ui/settings.js)、[动作顺序](../src/characters/motion.js)、[合成测试](../tests/unit/voice.test.js) |
 | 界面、图标和设置 | [页面结构](../index.html)、[界面逻辑](../src/ui/)、[样式入口](../src/styles/index.css) | 按钮与对话框通过元素 ID 绑定，改名时检查事件监听、样式和浏览器测试 |
 
 ## 两只小熊如何共用模型与穿搭
@@ -53,6 +57,14 @@ flowchart TD
 1. [位置配置](../src/world/locations.js)中的 `boutique` 分别定义传送落点、店面中心和房主位置。地图和任务面板仅在星贝岛提供入口。救援交互优先，和房主交谈不会消耗蜂蜜或修改救援状态。
 2. 进屋时，[穿搭校验](../src/features/wardrobe/outfits.js)逐项复制 `state.looks`。预览用独立的三维角色，首次进入时创建并复用渲染器。双人动作共享起始时间，贴贴使用固定的左右站位。合照将室内 SVG 与当前渲染帧绘入同一张 PNG。
 3. [服饰模块](../src/characters/wardrobe.js)按变化部位重建几何体，每帧更新关节后和单独换装时都调用 `fitWardrobe()`，按坐姿调整衣袖和双脚的位置。坐下或比心时挎包移到身侧。确认时 `controls.dress()` 同步两只世界角色，再刷新头像并保存。返回岛上或重新下井时，井下布布也读取已确认的搭配。取消试衣直接丢弃副本。
+
+## 两只小熊如何发声
+
+[合成器](../src/audio/synthesis.js)用 JavaScript 生成 24 kHz 单声道波形。每个音节按时间改变音高、口型和响度，将声门脉冲和气流噪声送入四组共振峰滤波器。布布和一二有各自的基频、声道长度参数、发声速度和气声比例。
+
+音高参考了第三方项目 [BoxAudio-0](https://github.com/Boxjod/box2audio-0) 中的 `assets/audio/bubu_self_introduction.wav` 和 `assets/audio/yier_self_introduction.wav`。两段样本的有声帧基频中位数约为 285 Hz 和 365 Hz。样本仅用于分析，无法确认是否为官方配音。游戏内所有音节由代码合成，无需录音文件、语音模型或在线服务。
+
+[startGame()](../src/game/start.js) 把同一个[播放控制器](../src/audio/voice.js)传给探索、矿场、换装屋和设置。首次按键或触摸时激活音频，按角色和短音缓存生成的缓冲区。双人动作和重逢用同一条音频时间轴先后播放。连续起跳至少间隔 1.1 秒才会再次发声。切换动作、静音或隐藏页面会让当前声音淡出并取消排队的回应。浏览器不支持 Web Audio 时仍可游玩。
 
 ## 矿场如何结算
 
@@ -82,6 +94,7 @@ flowchart TD
 | `onIsland`、`rescued` | 分别表示身处星贝岛和已救出一二宝。只有蜂蜜达标才恢复这两个标记。航行途中刷新会回到出发岛。 |
 | `looks.bubu`、`looks.yier` | 每只按服装、头饰、配饰保存三组 `[款式下标, 颜色下标]`。旧存档采用[默认造型](../src/characters/looks.js)，损坏的款式或颜色单独回退。试穿、动作和旋转角度不保存。 |
 | `night`、`quality`、`tipsOpt` | 分别控制夜景、省电模式和操作提示。 |
+| `voices` | 控制角色声音和试听按钮。仅接受布尔值，旧档缺少字段或值无效时默认开启。 |
 | 位置、体力、`sailing`、`target`、`tracking`、本次抓钩状态 | 不写入存档。加载时依所在岛屿确定出生位置，并根据主线进度重新计算指引。 |
 
 **扩建地图时注意旧存档。** `places` 和 `honeySpots` 的下标已经写入存档。新增条目优先追加，重排或删除前先设计下标迁移。即使只追加一个蜂蜜点，门槛也会从 24 变成 25，原有 24 罐的玩家可能在读档时失去获救标记。改动前先确定旧玩家的解锁规则，并用已通关的旧记录做回归测试。

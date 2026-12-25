@@ -1,15 +1,24 @@
+import { portrait } from '../features/wardrobe/art.js';
+
 const $ = (id) => document.getElementById(id);
 
-export function bindSettings(state, { save, resize, redraw }) {
+export function bindSettings(state, { save, resize, redraw, voice }) {
+  const options = ['night', 'quality', 'tipsOpt', 'voices'];
   function settingsUpdate() {
-    for (const k of ['night', 'quality', 'tipsOpt']) $(k).setAttribute('aria-pressed', String(state[k]));
+    for (const k of options) $(k).setAttribute('aria-pressed', String(state[k]));
     $('tips').hidden = !state.tipsOpt;
+    $('hearBubu').disabled = $('hearYier').disabled = !state.voices;
   }
+  $('hearBubu').insertAdjacentHTML('afterbegin', portrait(true));
+  $('hearYier').insertAdjacentHTML('afterbegin', portrait(false));
+  $('hearBubu').onclick = () => voice.preview('bubu');
+  $('hearYier').onclick = () => voice.preview('yier');
   settingsUpdate();
   if (state.quality) resize();
-  for (const id of ['night', 'quality', 'tipsOpt'])
+  for (const id of options)
     $(id).onclick = () => {
       state[id] = !state[id];
+      if (id === 'voices') voice.setEnabled(state.voices);
       settingsUpdate();
       save();
       if (id === 'quality') resize();

@@ -63,6 +63,7 @@ async function runInChrome(t, url) {
     await scenario('exploration, settings, pickups, legacy saves and rescue', desktop, explore);
     await scenario('mine dialogue, pause, retry, payouts and mixed-source voyage', desktop, mine);
     await scenario('touch input and responsive layouts', mobile, touchControls);
+    await scenario('jump voice, both previews and mute across reloads', mobile, voices);
     await scenario('island tailor, preview, two outfits and rescue after reloading', desktop, wardrobe);
     await scenario('touch fitting in portrait and landscape after rescue', mobile, touchWardrobe);
   } finally {
@@ -85,6 +86,55 @@ const getState = (p) =>
 async function reloadGame(p) {
   await p.reload();
   await p.waitForSelector('#splash', { state: 'detached' });
+}
+
+// Observe real, non-silent buffers and their scheduled times in Chrome.
+function listen() {
+  const start = AudioBufferSourceNode.prototype.start;
+  window.played = [];
+  AudioBufferSourceNode.prototype.start = function (...args) {
+    start.apply(this, args);
+    const samples = this.buffer?.getChannelData(0);
+    if (!samples?.some((x) => Math.abs(x) > 0.001)) return;
+    const when = args[0] ?? this.context.currentTime;
+    const end = when + this.buffer.duration / this.playbackRate.value;
+    window.played.push({ context: this.context, samples, when, end });
+  };
+}
+
+async function voices(p) {
+  const heard = (count) =>
+    p.waitForFunction((n) => window.played[n - 1]?.context.state === 'running', count);
+  await p.evaluate(listen);
+  await p.addInitScript(listen);
+  await p.tap('#jump');
+  await heard(1);
+  await p.tap('#config');
+  await p.tap('#hearBubu');
+  await heard(2);
+  await p.setViewportSize({ width: 844, height: 390 });
+  await p.tap('#hearYier');
+  await heard(3);
+  assert.equal(await p.evaluate(() => window.played.length), 3);
+  assert.ok(
+    await p.evaluate(() => {
+      const [, bubu, yier] = window.played.map((source) => source.samples);
+      return bubu.length !== yier.length || bubu.some((sample, i) => sample !== yier[i]);
+    }),
+  );
+  await p.tap('#voices');
+  assert.ok(await p.isDisabled('#hearBubu'));
+  await reloadGame(p);
+  const { y } = await getState(p);
+  await p.keyboard.press('Space');
+  await p.waitForFunction((y) => window.__game.state.y > y + 0.65, y);
+  await p.tap('#config');
+  assert.equal(await p.getAttribute('#voices', 'aria-pressed'), 'false');
+  assert.ok(await p.isDisabled('#hearYier'));
+  assert.equal(await p.evaluate(() => window.played.length), 0);
+  await p.tap('#voices');
+  await p.tap('#hearYier');
+  await heard(1);
 }
 
 async function sail(p, home) {
@@ -237,8 +287,12 @@ async function explore(p) {
   await p.keyboard.down('w');
   await p.waitForFunction(() => window.__game.state.x > 126);
   await p.keyboard.up('w');
+  await p.evaluate(listen);
   await p.click('#interact');
   await p.waitForFunction(() => window.__game.state.rescued);
+  const exchange = await p.evaluate(() => window.played.map(({ when, end }) => ({ when, end })));
+  assert.equal(exchange.length, 2);
+  assert.ok(exchange[1].when > exchange[0].end, 'Yier waits for Bubu to finish calling');
   await p.click('#loot');
   assert.equal(await p.locator('#steps .done').count(), 3);
   await p.click('#missionGo');

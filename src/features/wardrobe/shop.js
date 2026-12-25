@@ -64,7 +64,7 @@ function mark(buttons, index) {
   buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
 }
 
-export function createShop(state, controls, save, notify, close) {
+export function createShop(state, controls, save, notify, close, voice) {
   const room = $('shopRoom');
   room.innerHTML = template;
   updatePortraits(state.looks);
@@ -98,6 +98,7 @@ export function createShop(state, controls, save, notify, close) {
     names,
     (id) => {
       preview.act(who, id, sync);
+      voice.gesture(id, actors[who], sync || id === 7 ? id : 0);
       mark(motions, id);
     },
     (name, i) => actionArt(i) + name,

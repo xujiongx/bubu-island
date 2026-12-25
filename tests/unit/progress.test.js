@@ -27,6 +27,18 @@ test('legacy saves without mining or rescue fields retain exploration and unlock
   assert.equal(interaction({ ...state, ...harbor }), 'depart');
 });
 
+test('character voices default to on for old or invalid saves and remember the mute setting', () => {
+  const store = storage({ got: jars(9) });
+  const state = loadState(store);
+  assert.equal(state.voices, true);
+  assert.equal(loadState(storage({ voices: 'false' })).voices, true);
+  state.voices = false;
+  assert.equal(saveState(state, store), true);
+  const restored = loadState(store);
+  assert.equal(restored.voices, false);
+  assert.equal(honeyTotal(restored), 9);
+});
+
 test('invalid or duplicated save entries cannot grant honey, travel or a rescue', () => {
   const state = loadState(
     storage({

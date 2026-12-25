@@ -62,6 +62,17 @@ h1 svg {
 
 #settings {
   width: min(430px, 92vw);
+  max-height: 94dvh;
+  overflow: auto;
+}
+#settings,
+#settings * {
+  touch-action: pan-y;
+}
+#settingsOptions {
+  display: grid;
+  gap: 13px 28px;
+  margin-bottom: 13px;
 }
 .option {
   width: 100%;
@@ -69,7 +80,6 @@ h1 svg {
   justify-content: space-between;
   align-items: center;
   line-height: 1.7;
-  margin: 13px 0;
 }
 .option i {
   width: 46px;
@@ -93,6 +103,24 @@ h1 svg {
 }
 .option[aria-pressed='true'] i:after {
   transform: translateX(19px);
+}
+#voicePreviews {
+  display: flex;
+  gap: 12px;
+}
+#voicePreviews button {
+  flex: 1;
+  gap: 5px;
+  min-height: 42px;
+  border: 2px solid #efcd91;
+  border-radius: 24px;
+  background: #fffdf3;
+  box-shadow: 0 2px 0 #efcd91;
+  font-size: 14px;
+}
+#voicePreviews svg {
+  width: 32px;
+  height: 30px;
 }
 #help {
   font-size: 14px;
@@ -127,9 +155,16 @@ h1 svg {
     margin: 4px 0;
     font-size: 12px;
   }
+  #settingsOptions {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 6px;
+    margin-bottom: 6px;
+  }
   .option {
-    margin: 6px 0;
     font-size: 14px;
+  }
+  #voicePreviews button {
+    min-height: 36px;
   }
   #actions {
     margin-top: 10px;
