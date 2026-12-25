@@ -1,6 +1,19 @@
 # 布布的风铃岛
 
-双击 `index.html` 就能离线游玩。浏览器需要支持 WebGL 2。游戏内置 Three.js，所有模型、地形、贴图、天空和小地图都由代码生成，无需服务器或外部资源。
+操控小熊布布探索风铃岛，收集蜂蜜，跟着矿场主岩叔下井，乘船去星贝岛救出一二宝。游戏使用 HTML、JavaScript 和 Three.js，所有模型、地形、贴图、天空和小地图均由代码生成。浏览器需要支持 WebGL 2。
+
+## 启动游戏
+
+在项目目录中使用 Node.js 22.13.0 或更高版本和 pnpm 12.29.0。首次运行时安装锁文件中记录的依赖。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+打开终端显示的本地地址，默认是 [http://localhost:5173](http://localhost:5173)。根目录的 `index.html` 是 Vite 源码入口。需要离线游玩时，运行 `pnpm build`，然后双击 `dist/index.html`。这个文件内置了 Three.js、样式和图标，可单独复制，运行时无需联网。
+
+**存档提示**　游戏沿用旧版存档格式。开发地址、预览地址和本地文件的浏览器存储可能彼此独立。换端口或移动离线文件后，如果看不到原来的进度，请先用原来的浏览器和地址打开。
 
 ## 和布布一起出发
 
@@ -55,14 +68,40 @@
 - 在设置中可以切换星月夜景、开启省电模式或返回草甸。拍照会保存不含界面的 PNG 图片。
 - 游戏在当前浏览器本地保存岛上拾取记录、挖矿奖励、最高通关层数、已发现地点、所在岛屿、救援进度和显示设置。沿用旧版的蜂蜜记录。重新打开游戏时从风铃草甸或星贝岛栈桥出发，航行途中关闭则回到出发岛。隐私模式、移动文件或清理浏览器数据可能影响存档。
 
-## 修改源码
+## 开发与测试
 
-已生成的 `index.html` 可以单独复制。修改源码需要 Node.js，进入项目目录运行 `npm ci` 和 `npm run build` 重新打包。安装 Chrome 后可用 `npm test` 测试，用 `npm run preview` 生成日景、夜景、矿场外景、井下挖矿和主线任务截图。
+依赖统一用 pnpm 管理。用 `pnpm add 包名` 添加运行依赖，用 `pnpm add -D 包名` 添加开发工具。提交依赖变更时一并提交 `package.json` 和 `pnpm-lock.yaml`。`node_modules/` 和 `dist/` 均由本地生成。
 
-- `template.html`、`src/main.js` 和 `src/map.js` 负责界面、输入、进度保存和地图。
-- `src/land.js` 描述地形、道路、地标、桥梁和蜂蜜坐标，`src/terrain.js` 绘制地表与水面。
-- `src/play.js` 和 `src/sight.js` 负责动作、碰撞、镜头和遮挡处理。
-- `src/mineArt.js` 生成矿场外景和岩叔。`src/mine.js` 管理对话与结算，`src/dig.js` 定义矿层、矿石和抓钩动作，`src/cave.js`、`src/miner.js`、`src/digArt.js` 绘制矿洞、角色、抓钩和矿石。
-- `src/bear.js`、`src/wildlife.js`、`src/hamlet.js`、`src/flora.js`、`src/decor.js` 生成角色、动物、建筑、植物和其他物件。
-- `src/quest.js` 负责出航、救援与伙伴跟随。`src/ship.js`、`src/islet.js` 和 `src/isletGround.js`、`src/otter.js` 分别生成帆船与码头、星贝岛和一二宝。
-- `src/art.js` 与 `src/scene.js` 负责几何体、灯光、天空、阴影及场景渲染。
+| 命令 | 用途 |
+| --- | --- |
+| `pnpm dev` | 启动 Vite，保存源码后自动更新页面 |
+| `pnpm build` | 生成离线版 `dist/index.html` |
+| `pnpm preview` | 预览上次构建的内容，默认地址为 [http://localhost:4173](http://localhost:4173) |
+| `pnpm test:unit` | 检查地图可达性、抓钩和矿层、主线进度、存档兼容性 |
+| `pnpm test:e2e` | 在临时目录构建测试版，用 Chrome 离线验证探索、救援、挖矿和触屏操作 |
+| `pnpm test` | 依次运行单元测试和浏览器测试 |
+| `pnpm screenshots` | 重新构建并更新 [七张游戏截图](docs/screenshots/) |
+
+浏览器测试和截图使用 `playwright-core` 驱动本机 Google Chrome，需要提前安装 Chrome。测试使用独立的浏览器环境和临时文件，不覆盖玩家存档和 `dist/`。只有测试模式会开放 `window.__game` 供测试读取。
+
+## 从哪里改起
+
+`index.html` 定义画布、对话框和样式入口。`src/main.js` 加载图标并启动游戏。`src/game/start.js` 组装场景、输入、任务与界面，统一推进每一帧。
+
+| 目录 | 负责内容 |
+| --- | --- |
+| [src/game](src/game/) | 场景初始化、角色移动、碰撞、镜头、输入、任务条件和存档 |
+| [src/world](src/world/) | 地形、道路、地点、建筑、植物、动物分布和蜂蜜位置 |
+| [src/characters](src/characters/) | 布布、一二宝及野生动物的模型和动作 |
+| [src/render](src/render/) | 几何体绘制、天空、遮挡处理和特效 |
+| [src/features/map](src/features/map/) | 小地图、全岛地图、目的地指引和传送 |
+| [src/features/rescue](src/features/rescue/) | 任务面板、乘船、救援和同伴跟随 |
+| [src/features/mining](src/features/mining/) | 矿场外景、岩叔对话、关卡配置、抓钩、矿洞绘制和结算 |
+| [src/ui](src/ui/) 与 [src/styles](src/styles/) | 头像、图标、界面提示、设置及各面板样式 |
+| [src/shared](src/shared/) | 插值、角度和可复现的随机数等数学工具 |
+| [tests](tests/) 与 [scripts](scripts/) | 单元测试、浏览器测试和截图脚本 |
+
+- **新增地点或蜂蜜**　在 [locations.js](src/world/locations.js) 的 `places` 或 `honeySpots` 末尾追加。地点的 `x`、`z` 表示世界坐标，`label` 为地图上的横纵百分比。旧存档按数组下标识别地点和蜂蜜，重排前需要迁移存档。蜂蜜点数量也决定出航门槛，增加时要检查已完成主线的旧存档。
+- **调整矿层**　在 [levels.js](src/features/mining/levels.js) 设置目标分、限时、蜂蜜奖励和 4 行 5 列的矿石布局。`N`、`H`、`G`、`O` 分别表示金块、蜜晶、蓝宝石和岩石，`.` 留空。抓钩运动在 `dig.js`，对话与结算在 `mine.js`。修改后同步更新矿层表和通关测试。
+- **扩展主线**　在 [progress.js](src/game/progress.js) 维护解锁条件和交互判断，在 [quest.js](src/features/rescue/quest.js) 处理角色与场景变化，在 [mission.js](src/features/rescue/mission.js) 展示任务目标。
+- **增加存档字段**　在 [save.js](src/game/save.js) 定义初始值、读档校验和写入字段，并给 [存档测试](tests/unit/progress.test.js) 补上旧记录缺少该字段时的用例。航行过程和临时导航目标只在本次游玩期间有效。

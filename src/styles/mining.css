@@ -1,0 +1,452 @@
+#mineRoom {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  border: 0;
+  inset: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  color: var(--ink);
+}
+#mineRoom::backdrop {
+  background: linear-gradient(180deg, #30183008 30%, #25112066 100%);
+  backdrop-filter: none;
+}
+body:has(#mineRoom[open]) #hud {
+  display: none;
+}
+.mineCard {
+  background: linear-gradient(165deg, #fffbe9, #fff1ca);
+  border: 4px solid #fffef1;
+  border-radius: 32px;
+  box-shadow:
+    0 6px #b67a4c,
+    0 15px 44px #28152056;
+  position: relative;
+  padding: 24px 26px;
+  max-height: 94dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.mineCard * {
+  touch-action: pan-y;
+}
+#mineChat {
+  position: absolute;
+  bottom: clamp(16px, 6dvh, 66px);
+  left: 50%;
+  width: min(640px, 94vw);
+  transform: translateX(-50%);
+}
+.mineDismiss {
+  background: #ffe5b5;
+  border: 2px solid #eacc91;
+  border-radius: 50%;
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  width: 34px;
+  height: 34px;
+}
+.mineDismiss svg {
+  width: 17px;
+  height: 17px;
+}
+
+.speech {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+#bossFace {
+  width: 94px;
+  height: 94px;
+  flex: none;
+  border: 4px solid #fffdf1;
+  box-shadow: 0 0 0 3px #f6d796;
+  border-radius: 50%;
+  background: linear-gradient(#ffc451, #ffdd97);
+}
+#minerTitle {
+  margin: 0 0 7px;
+  font-size: 22px;
+}
+#minerTitle small {
+  font-size: 13px;
+  padding: 4px 10px;
+  background: #ffdc8c;
+  border-radius: 18px;
+  color: #955020;
+}
+#bossWords {
+  margin: 0;
+  line-height: 1.68;
+  font-weight: 600;
+  min-height: 3.36em;
+}
+#mineChoices,
+.digOptions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+  align-items: stretch;
+}
+#mineChoices button,
+.digOptions button {
+  flex: 1;
+  white-space: nowrap;
+  letter-spacing: 0;
+  padding: 11px 12px;
+}
+#enterMine {
+  gap: 9px;
+}
+#mineGuide {
+  background: #f7e7ba;
+  padding: 8px;
+  display: flex;
+  border-radius: 17px;
+  justify-content: space-around;
+  gap: 5px;
+  margin-top: 14px;
+}
+#mineGuide span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+#mineGuide canvas,
+#mineGuide svg {
+  width: 37px;
+  height: 37px;
+}
+
+#mineBoard,
+#dig,
+#mineOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#mineBoard {
+  background: #342540;
+}
+#dig {
+  outline: none;
+  cursor: crosshair;
+}
+#mineStats {
+  position: absolute;
+  top: calc(2.8dvh + env(safe-area-inset-top));
+  left: calc(2.4vw + env(safe-area-inset-left));
+  right: calc(2.4vw + env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+  --unit: clamp(14px, min(1.65vw, 2.35dvh), 24px);
+  font-size: var(--unit);
+  font-variant-numeric: tabular-nums;
+}
+.digBadge {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.48em 1em 0.54em 0.65em;
+  border-radius: 1.4em;
+  background: linear-gradient(#fffbed, #ffebbe);
+  border: 3px solid #fffbed;
+  box-shadow:
+    0 0.2em 0 #ae663c,
+    0 0.4em 0.85em #16102044;
+}
+#goalBadge {
+  margin-right: auto;
+  font-size: 1em;
+}
+#goalBadge svg {
+  width: 2.6em;
+  height: 2.6em;
+  filter: drop-shadow(0 2px #bd773446);
+}
+#floorName {
+  font-size: 0.82em;
+  display: block;
+}
+#points {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  margin: 0 0 0.2em;
+  font-size: 1.14em;
+  font-weight: 900;
+}
+#oreGoal {
+  font-size: 0.73em;
+  color: #985628;
+}
+#oreMeter {
+  border-radius: 99px;
+  background: #905631;
+  padding: 2px;
+  height: 0.53em;
+  min-width: 7.3em;
+}
+#oreMeter i {
+  display: block;
+  background: linear-gradient(#ffe980 30%, #fca62b 31%);
+  border-radius: inherit;
+  width: 100%;
+  transform-origin: left;
+  transition: transform 0.22s;
+}
+#timerBadge {
+  height: 2.85em;
+  padding-right: 0.85em;
+}
+#timerBadge b {
+  font-size: 1.25em;
+}
+#timerBadge.urgent {
+  color: #c33816;
+  background: #ffdbb2;
+}
+#pauseDig {
+  border-radius: 50%;
+  height: 2.85em;
+  width: 2.85em;
+  pointer-events: auto;
+  font-size: inherit;
+  padding: 0;
+}
+
+#digActions {
+  position: absolute;
+  bottom: calc(3.1dvh + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  background: #201832c9;
+  box-shadow: 0 3px 8px #20122035;
+  border: 1px solid #ffda9f61;
+  border-radius: 60px;
+  padding: 7px 7px 9px 22px;
+  font-size: clamp(14px, 2.1dvh, 20px);
+  color: #fff3d1;
+}
+#dropClaw {
+  background: linear-gradient(#ffdf61, #ffac2a);
+  box-shadow: 0 3px #af5b2e;
+  border: 2px solid #fff1bb;
+  gap: 10px;
+  color: #663819;
+  border-radius: 99px;
+  padding: 0.48em 1.13em;
+  font-size: 1.03em;
+}
+#dropClaw kbd {
+  font-size: 0.77em;
+}
+#dropClaw.busy {
+  background: #ffe0ac;
+}
+
+#mineOverlay {
+  display: grid;
+  place-items: center;
+  background: #1c103472;
+  backdrop-filter: blur(4px);
+}
+#mineResult {
+  width: min(410px, 92vw);
+  text-align: center;
+  animation: arrived 0.27s ease-out;
+}
+@keyframes arrived {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+.resultBadge svg {
+  width: 68px;
+  height: 68px;
+  margin: auto;
+}
+#digTitle {
+  margin: 10px 0 9px;
+  font-size: 25px;
+}
+#digSummary,
+#digBalance {
+  margin: 7px auto;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.62;
+  color: #805634;
+}
+#digWinnings {
+  background: #ffe3a1;
+  border-radius: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  gap: 12px;
+  margin: 17px auto 14px;
+  color: #96471a;
+  font-size: 21px;
+}
+#digWinnings svg {
+  height: 2em;
+  width: 2em;
+}
+
+@media (max-width: 640px) {
+  #mineChat {
+    padding: 15px;
+  }
+  #bossFace {
+    width: 66px;
+    height: 66px;
+  }
+  #minerTitle {
+    font-size: 18px;
+  }
+  #bossWords {
+    font-size: 14px;
+  }
+  #mineChoices {
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  #mineChoices button,
+  #mineGuide span {
+    font-size: 13px;
+  }
+  #mineChoices button {
+    padding: 9px 3px;
+  }
+  #mineGuide span {
+    flex-direction: column;
+    gap: 2px;
+  }
+  #mineGuide canvas,
+  #mineGuide svg {
+    width: 30px;
+    height: 30px;
+  }
+  #enterMine {
+    flex-basis: 100% !important;
+  }
+  #minerTitle small {
+    font-size: 11px;
+  }
+  #digActions {
+    font-size: 13px;
+    padding: 5px 5px 7px 15px;
+  }
+  #dropClaw {
+    padding: 0.61em 1em;
+  }
+  #mineStats {
+    gap: 7px;
+    top: calc(12px + env(safe-area-inset-top));
+    font-size: 13px;
+  }
+  #goalBadge svg {
+    width: 2.2em;
+    height: 2.2em;
+  }
+  .digBadge {
+    border-width: 2px;
+  }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  #dropClaw kbd {
+    display: none;
+  }
+}
+@media (max-height: 545px) {
+  #mineChat,
+  #mineResult {
+    padding: 13px 18px;
+    max-height: 91dvh;
+  }
+  #bossFace {
+    width: 66px;
+    height: 66px;
+  }
+  #minerTitle {
+    font-size: 17px;
+  }
+  #bossWords {
+    font-size: 14px;
+    min-height: 2.9em;
+    line-height: 1.45;
+  }
+  #mineChoices,
+  .digOptions {
+    margin-top: 10px;
+  }
+  #mineChoices button,
+  .digOptions button {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+  #mineGuide {
+    padding: 3px;
+    margin-top: 7px;
+  }
+  #mineStats {
+    font-size: 12px;
+  }
+  .digBadge {
+    border-width: 2px;
+  }
+  #digActions {
+    font-size: 13px;
+    bottom: 9px;
+    padding: 4px 5px 6px 15px;
+  }
+  #dropClaw {
+    padding: 0.5em 0.85em;
+  }
+  .resultBadge {
+    display: none;
+  }
+  #digTitle {
+    margin: 4px 0;
+    font-size: 21px;
+  }
+  #digWinnings {
+    margin: 10px 0;
+    font-size: 17px;
+  }
+}
+@media (max-width: 360px) {
+  #bossFace {
+    width: 54px;
+    height: 54px;
+  }
+  .speech {
+    gap: 12px;
+  }
+  #mineStats {
+    font-size: 11px;
+  }
+  #digActions {
+    font-size: 12px;
+  }
+}

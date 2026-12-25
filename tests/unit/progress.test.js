@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { collectHoney, honeyTotal, interaction, ready, rewardMining } from '../../src/game/progress.js';
+import { loadState, saveState } from '../../src/game/save.js';
+import { harbor } from '../../src/world/locations.js';
+
+const key = 'bubu-windbell-v1';
+const jars = (n) => Array.from({ length: n }, (_, i) => i);
+
+function storage(saved) {
+  const data = new Map([[key, JSON.stringify(saved)]]);
+  return {
+    getItem: (name) => data.get(name) ?? null,
+    setItem: (name, value) => data.set(name, value),
+  };
+}
+
+test('legacy saves without mining or rescue fields retain exploration and unlock the voyage', () => {
+  const state = loadState(storage({ got: jars(24), seen: [2, 4], night: true, tipsOpt: false }));
+  assert.deepEqual(state.seen, new Set([0, 2, 4]));
+  assert.equal(state.mineHoney, 0);
+  assert.equal(state.mineBest, 0);
+  assert.equal(state.night, true);
+  assert.equal(state.tipsOpt, false);
+  assert.equal(state.rescued, false);
+  assert.equal(state.tracking, true);
+  assert.equal(interaction({ ...state, ...harbor }), 'depart');
+});
+
+test('invalid or duplicated save entries cannot grant honey, travel or a rescue', () => {
+  const state = loadState(
+    storage({
+      got: [0, 0, -1, 1.5, 24, '2'],
+      seen: [0, 2, 99, '4'],
+      mineHoney: -1,
+      mineBest: 6,
+      onIsland: true,
+      rescued: true,
+      night: 'false',
+    }),
+  );
+  assert.deepEqual(state.seen, new Set([0, 2]));
+  assert.deepEqual(state.got, new Set([0]));
+  assert.equal(honeyTotal(state), 1);
+  assert.equal(state.mineBest, 0);
+  assert.equal(state.onIsland, false);
+  assert.equal(state.rescued, false);
+  assert.equal(state.night, false);
+});
+
+test('only the first pickup crossing the threshold starts navigation to the dock', () => {
+  const state = loadState(storage({ got: jars(23) }));
+  state.target = 'mine';
+  for (const index of [0, -1, 24, '23']) assert.equal(collectHoney(state, index), false);
+  for (const floor of [0, 6, 1.5]) assert.equal(rewardMining(state, floor), false);
+  assert.equal(honeyTotal(state), 23);
+  assert.equal(interaction({ ...state, ...harbor }), 'locked');
+  assert.equal(collectHoney(state, 23), true);
+  assert.equal(state.target, null);
+  assert.equal(state.tracking, true);
+  state.tracking = false;
+  state.target = 3;
+  assert.equal(collectHoney(state, 23), false);
+  assert.equal(rewardMining(state, 1), false);
+  assert.equal(honeyTotal(state), 25);
+  assert.equal(state.tracking, false);
+  assert.equal(state.target, 3);
+});
+
+test('nine jars and five mine floors unlock the voyage without removing other jars', () => {
+  const store = storage({ got: jars(9) });
+  const state = loadState(store);
+  for (let floor = 1; floor <= 5; floor++) assert.equal(rewardMining(state, floor), floor === 5);
+  assert.equal(state.mineHoney, 15);
+  assert.equal(state.tracking, true);
+  assert.equal(ready(state), true);
+  assert.equal(collectHoney(state, 9), false);
+  assert.equal(rewardMining(state, 1), false);
+  assert.equal(saveState(state, store), true);
+  const restored = loadState(store);
+  assert.equal(restored.mineBest, 5);
+  assert.equal(restored.mineHoney, 16);
+  assert.deepEqual(restored.got, new Set(jars(10)));
+  assert.equal(honeyTotal(restored), 26);
+});
+
+test('reload keeps the island of departure and rescue but clears an active voyage and waypoint', () => {
+  const store = storage({ got: jars(24), onIsland: true, rescued: true });
+  const state = loadState(store);
+  state.sailing = true;
+  state.target = 'landing';
+  assert.equal(interaction(state), null);
+  assert.equal(saveState(state, store), true);
+  const restored = loadState(store);
+  assert.equal(restored.onIsland, true);
+  assert.equal(restored.rescued, true);
+  assert.equal(restored.sailing, false);
+  assert.equal(restored.tracking, false);
+  assert.equal(restored.target, null);
+});
+
+test('broken JSON or unavailable storage still allows play in memory', () => {
+  const denied = () => {
+    throw new Error('storage unavailable');
+  };
+  const blocked = { getItem: denied, setItem: denied };
+  const state = loadState(blocked);
+  assert.deepEqual(state, loadState(storage()));
+  assert.deepEqual(loadState({ getItem: () => '{' }), state);
+  collectHoney(state, 0);
+  assert.equal(saveState(state, blocked), false);
+  assert.equal(honeyTotal(state), 1);
+});

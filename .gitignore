@@ -1,12 +1,13 @@
 # Dependencies
 node_modules/
 
-# Test artifacts
-.test.html
+# Vite build output
+dist/
+*.local
 
 # Logs
 *.log
-npm-debug.log*
+pnpm-debug.log*
 
 # OS
 .DS_Store

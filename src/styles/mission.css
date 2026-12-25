@@ -1,0 +1,152 @@
+#mission {
+  width: min(420px, 92vw);
+  padding: 21px 25px 26px;
+  max-height: 94dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#mission * {
+  touch-action: pan-y;
+}
+#mission h1 {
+  font-size: 21px;
+  margin-bottom: 15px;
+  gap: 12px;
+}
+#mission h1 small {
+  color: #945320;
+  background: #ffdf90;
+  padding: 4px 9px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+#letter {
+  background: linear-gradient(175deg, #90e0f4 0%, #caf6fa 65%, #4ecbcf 66%, #189faf);
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+}
+#letter svg {
+  width: 100%;
+  height: 114px;
+}
+#story {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.7;
+  margin: 13px 1px;
+  color: #794929;
+}
+#steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 15px;
+  margin: 0 0 17px;
+  list-style: none;
+  background: #f6e9c7;
+  border-radius: 19px;
+}
+#steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  color: #987a56;
+}
+#steps li:before {
+  content: '';
+  display: grid;
+  place-content: center;
+  width: 19px;
+  height: 19px;
+  border: 2px solid #d2b788;
+  border-radius: 50%;
+  font: 900 15px/1 Arial;
+  background: #fffbeb;
+}
+#steps .active {
+  color: #7e471f;
+}
+#steps .active:before {
+  background: #ffb82a;
+  box-shadow: inset 0 0 0 3px #fff5c9;
+  border-color: #ef9d21;
+}
+#steps .done {
+  color: #328364;
+}
+#steps .done:before {
+  content: '✓';
+  color: white;
+  background: #4aa77d;
+  border-color: #4aa77d;
+}
+#progress {
+  margin-left: auto;
+  font-size: 14px;
+}
+#missionGo {
+  width: 100%;
+}
+
+#honeySources {
+  font-size: 13px;
+  text-align: center;
+  color: #8a5129;
+  margin: -4px 0 13px;
+}
+#mineLink {
+  gap: 6px;
+  font-size: 14px;
+  margin: 16px auto 0;
+  color: #956033;
+}
+#mineLink svg {
+  width: 22px;
+  height: 22px;
+}
+
+@media (max-width: 530px) {
+  #mission {
+    padding: 18px 16px 22px;
+  }
+  #story,
+  #steps li {
+    font-size: 14px;
+  }
+}
+@media (max-height: 590px) {
+  #letter {
+    display: none;
+  }
+  #mission {
+    padding: 14px 17px 18px;
+    width: min(495px, 94vw);
+  }
+  #story {
+    line-height: 1.47;
+    font-size: 14px;
+    margin: 9px 0;
+  }
+  #steps {
+    gap: 6px;
+    margin-bottom: 10px;
+    padding: 9px 12px;
+  }
+  #steps li {
+    font-size: 14px;
+  }
+  #missionGo {
+    padding: 8px 14px;
+  }
+  #mission h1 {
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+}
+@media (max-height: 545px) {
+  #mineLink {
+    margin-top: 9px;
+  }
+}

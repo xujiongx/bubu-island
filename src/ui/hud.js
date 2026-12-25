@@ -1,0 +1,53 @@
+import { honeySpots } from '../world/locations.js';
+import { honeyTotal, interaction, ready } from '../game/progress.js';
+const $ = (id) => document.getElementById(id);
+
+let timer;
+export function notify(message, icon = 'jar', duration = 1750) {
+  const el = $('toast');
+  el.querySelector('use').setAttribute('href', '#' + icon);
+  el.querySelector('span').textContent = message;
+  el.classList.add('shown');
+  clearTimeout(timer);
+  timer = setTimeout(() => el.classList.remove('shown'), duration);
+}
+export function updateHoney(state) {
+  const total = honeyTotal(state);
+  $('count').textContent = total;
+  $('total').textContent = total > honeySpots.length ? '罐' : honeySpots.length;
+  $('loot').classList.toggle('overflow', total > honeySpots.length);
+  $('loot').title = '主线任务 (J) · 岛上拾取 ' + state.got.size + ' 罐 · 挖矿奖励 ' + state.mineHoney + ' 罐';
+}
+
+export const actionLabels = {
+  mine: '与矿场主岩叔交谈',
+  locked: '查看出航条件',
+  depart: '登船去星贝岛',
+  return: '乘船回风铃岛',
+  rescue: '用蜂蜜救出一二宝',
+};
+export function updateHud(state) {
+  const action = interaction(state);
+  $('interact').hidden = !action;
+  const text = (id, value) => {
+    if ($(id).textContent !== value) $(id).textContent = value;
+  };
+  if (action) text('actionText', actionLabels[action]);
+  $('hud').classList.toggle('sailing', state.sailing);
+  $('crossing').hidden = !state.sailing;
+  if (state.sailing) text('routeName', state.onIsland ? '返航风铃岛…' : '驶向星贝岛…');
+  text(
+    'objective',
+    state.rescued ? '主线完成' : state.onIsland ? '解开泡泡' : ready(state) ? '前往码头' : '拯救一二宝',
+  );
+  $('fill').style.transform = 'scaleX(' + state.energy + ')';
+}
+
+export function photograph(canvas) {
+  const a = document.createElement('a');
+  a.download = '布布的风铃岛-' + Date.now() + '.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+  notify('已拍下这片风景', 'camera');
+  canvas.focus();
+}

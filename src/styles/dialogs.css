@@ -1,0 +1,146 @@
+dialog {
+  overflow: visible;
+  border: 4px solid #fffdf1;
+  padding: 24px 30px 28px;
+  max-width: 95vw;
+  max-height: none;
+  margin: auto;
+  border-radius: 32px;
+  background: #fff7dd;
+  color: var(--ink);
+  box-shadow:
+    0 7px 0 #bc885a,
+    0 12px 38px #38260e36;
+  outline: none;
+}
+dialog::backdrop {
+  background: #2d2c2380;
+  backdrop-filter: blur(5px);
+}
+.close {
+  position: absolute;
+  top: 15px;
+  right: 16px;
+  background: #ffe5b5;
+  border-radius: 50%;
+  width: 37px;
+  height: 37px;
+  border: 2px solid #ebcd97;
+}
+.close svg {
+  width: 20px;
+  height: 20px;
+}
+h1 {
+  margin: 0 0 16px;
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  letter-spacing: 1px;
+}
+h1 svg {
+  width: 31px;
+  height: 31px;
+}
+
+.primary,
+.soft {
+  font-size: 16px;
+  border-radius: 34px;
+  padding: 12px 16px;
+  letter-spacing: 1px;
+  background: var(--mint);
+  box-shadow: 0 4px 0 #33836b;
+  color: #fff;
+}
+.soft {
+  background: #f6e2b8;
+  box-shadow: 0 3px 0 #ddb980;
+  color: #784528;
+}
+
+#settings {
+  width: min(430px, 92vw);
+}
+.option {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  line-height: 1.7;
+  margin: 13px 0;
+}
+.option i {
+  width: 46px;
+  height: 27px;
+  background: #d4c4a7;
+  border-radius: 20px;
+  padding: 4px;
+}
+.option i:after {
+  content: '';
+  display: block;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 2px 1px #39291825;
+  transition: transform 0.2s;
+}
+.option[aria-pressed='true'] i {
+  background: #56b78a;
+}
+.option[aria-pressed='true'] i:after {
+  transform: translateX(19px);
+}
+#help {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #836140;
+  font-weight: 600;
+  padding: 13px 15px;
+  border-radius: 18px;
+  background: #f5e8c7;
+}
+#actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+#actions button {
+  flex: 1;
+  padding-inline: 5px;
+}
+
+@media (max-height: 540px) {
+  #settings {
+    width: min(93vw, 560px);
+    padding: 12px 22px;
+  }
+  #settings h1 {
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+  #help {
+    padding: 7px;
+    margin: 4px 0;
+    font-size: 12px;
+  }
+  .option {
+    margin: 6px 0;
+    font-size: 14px;
+  }
+  #actions {
+    margin-top: 10px;
+  }
+  #actions button {
+    padding: 7px 12px;
+  }
+  .close {
+    top: 9px;
+    right: 10px;
+    width: 31px;
+    height: 31px;
+  }
+}

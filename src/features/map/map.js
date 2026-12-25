@@ -1,0 +1,281 @@
+import { region } from '../../world/land.js';
+import { honeySpots, places, harbor, mine, landing, friend } from '../../world/locations.js';
+import { near, ready, interaction, honeyTotal } from '../../game/progress.js';
+import { mainland, island, disk, poly, landscape, voyage } from './cartography.js';
+
+const $ = (id) => document.getElementById(id);
+const mainPins = places.map((p, id) => ({ ...p, id }));
+const dock = { ...harbor, id: 'harbor', label: [83, 16] };
+const jetty = {
+  ...landing,
+  id: 'landing',
+  name: '星贝码头',
+  label: [19, 34],
+  text: '回到木栈桥尽头，乘船返回风铃岛。',
+};
+const clearing = { ...friend, id: 'friend', label: [62, 34] };
+const minePin = {
+  ...mine,
+  id: 'mine',
+  label: [47, 25],
+  text: '风车村北边的地下矿场。找矿场主岩叔聊聊，下井挖矿赚蜂蜜。',
+};
+mainPins.push(dock, minePin);
+const islandPins = [jetty, clearing];
+const jars = honeySpots.map(([x, z]) => ({ x, z, name: '蜂蜜' }));
+
+export function maps(blocks, state, travel, close) {
+  const base = landscape(blocks, mainland),
+    mini = $('mini').getContext('2d'),
+    chart = $('chart').getContext('2d');
+  let inset, selected;
+  const pins = () => (state.onIsland ? islandPins : mainPins);
+  function destination() {
+    if (state.sailing) return null;
+    if (!state.tracking) return pins().find((p) => state.target === p.id);
+    if (state.onIsland) return state.rescued ? jetty : clearing;
+    if (ready(state)) return dock;
+    let closest,
+      distance = Infinity;
+    for (const [i, jar] of jars.entries()) {
+      if (state.got.has(i)) continue;
+      const d = near(state, jar);
+      if (d < distance) {
+        distance = d;
+        closest = jar;
+      }
+    }
+    return closest;
+  }
+  function unlocked(p) {
+    if (p === minePin) return !state.onIsland;
+    if (p === dock || p === jetty) return ready(state) && (p === jetty) === !!state.onIsland;
+    return p !== clearing && !state.onIsland && state.seen.has(p.id);
+  }
+  function paint(ctx, small, target) {
+    const { x, z, yaw, got } = state;
+    const size = ctx.canvas.width,
+      view = state.onIsland ? island : mainland,
+      range = small ? (state.onIsland && !state.sailing ? 13 : 28) : view.range,
+      scale = size / (2 * range),
+      k = range / (small ? 28 : 108);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#57bfd8';
+    ctx.fillRect(0, 0, size, size);
+    ctx.setTransform(
+      scale,
+      0,
+      0,
+      scale,
+      size / 2 - (small ? x : view.x) * scale,
+      size / 2 - (small ? z : view.z) * scale,
+    );
+    if (small || !state.onIsland)
+      ctx.drawImage(base, -mainland.range, -mainland.range, mainland.range * 2, mainland.range * 2);
+    if (state.onIsland || (small && x + range > island.x - island.range)) {
+      inset ??= landscape(blocks, island);
+      ctx.drawImage(
+        inset,
+        island.x - island.range,
+        island.z - island.range,
+        island.range * 2,
+        island.range * 2,
+      );
+    }
+    voyage(ctx);
+    if (!state.onIsland) {
+      ctx.save();
+      ctx.translate(mine.mouth.x, mine.mouth.z);
+      const r = small ? 2.45 : 3.6;
+      disk(ctx, 0, 0, r, '#75422b', '#fff3bc', 0.45);
+      ctx.scale(r, r);
+      ctx.rotate(0.67);
+      ctx.lineWidth = 0.24;
+      ctx.strokeStyle = '#ffb531';
+      ctx.beginPath();
+      ctx.moveTo(0, -0.38);
+      ctx.lineTo(0, 0.68);
+      ctx.stroke();
+      ctx.lineWidth = 0.29;
+      ctx.strokeStyle = '#fff9d0';
+      ctx.beginPath();
+      ctx.moveTo(-0.64, -0.24);
+      ctx.quadraticCurveTo(0, -0.83, 0.64, -0.24);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (target) {
+      ctx.strokeStyle = '#c75424';
+      ctx.setLineDash([1.3 * k, 1.6 * k]);
+      ctx.lineWidth = 0.74 * k;
+      ctx.beginPath();
+      ctx.moveTo(x, z);
+      ctx.lineTo(target.x, target.z);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      disk(ctx, target.x, target.z, 2.7 * k, '#f57132', '#fff6db', 0.76 * k);
+    }
+    if (!state.onIsland)
+      jars.forEach(({ x: u, z: v }, i) => {
+        if (!got.has(i)) {
+          const r = small ? 1.38 : 1.7;
+          disk(ctx, u, v, r + 0.27, '#fff5bd', '#a66623', 0.36);
+          disk(ctx, u, v, r - 0.16, '#ffb012');
+          disk(ctx, u - 0.35, v - 0.4, r * 0.33, '#fff5bf');
+        }
+      });
+    if (!small) {
+      for (const p of pins()) {
+        const [a, b] = p.label;
+        ctx.strokeStyle = '#fff6de';
+        ctx.lineWidth = 1.09 * k;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.z);
+        ctx.lineTo(view.x + ((a - 50) * range) / 50, view.z + ((b - 50) * range) / 50);
+        ctx.stroke();
+        disk(
+          ctx,
+          p.x,
+          p.z,
+          2.33 * k,
+          unlocked(p) || (p === clearing && state.rescued) ? '#348668' : '#f96835',
+          '#fff6de',
+          0.82 * k,
+        );
+      }
+    } else if (state.onIsland && !state.rescued && !state.sailing && target !== clearing) {
+      disk(ctx, friend.x, friend.z, 1.74 * k, '#f96835', '#fff6de', 0.58 * k);
+    }
+    ctx.save();
+    ctx.translate(x, z);
+    ctx.rotate(-yaw);
+    ctx.scale(k, k);
+    ctx.lineJoin = 'round';
+    if (small) {
+      const fade = ctx.createLinearGradient(0, -1, 0, -17);
+      fade.addColorStop(0, '#ffffeecc');
+      fade.addColorStop(1, '#ffffee00');
+      poly(
+        ctx,
+        [
+          [0, 0],
+          [-11, -17],
+          [11, -17],
+        ],
+        fade,
+      );
+    } else ctx.scale(1.33, 1.33);
+    ctx.shadowColor = '#57341198';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 3;
+    poly(
+      ctx,
+      [
+        [0, -4.62],
+        [3.19, 3.21],
+        [0, 1.58],
+        [-3.19, 3.21],
+      ],
+      '#fa542e',
+      '#fffdf2',
+      1.04,
+    );
+    ctx.restore();
+  }
+  function select(p) {
+    selected = p;
+    const known = unlocked(p);
+    $('selected').textContent = p.name;
+    $('description').textContent = p.text;
+    $('walk').textContent = destination() === p ? '取消指引' : '指引方向';
+    $('travel').disabled = !known || !!state.sailing;
+    $('travel').textContent = known
+      ? '传送到这里'
+      : p === dock
+        ? '集齐蜂蜜后传送'
+        : p === clearing
+          ? '步行前往'
+          : '发现后可传送';
+    for (const [i, place] of pins().entries()) {
+      const el = $('pins').children[i];
+      el.classList.toggle('visited', unlocked(place) || (place === clearing && state.rescued));
+      el.classList.toggle('chosen', place === p);
+      el.setAttribute('aria-pressed', String(place === p));
+    }
+  }
+  $('walk').onclick = () => {
+    state.target = destination() === selected ? null : selected.id;
+    state.tracking = false;
+    close();
+  };
+  $('travel').onclick = () => {
+    if (!state.sailing && unlocked(selected)) {
+      travel(selected.id);
+      close();
+    }
+  };
+  function show() {
+    $('maptitle').lastChild.textContent = state.onIsland ? landing.name + '地图' : '风铃岛地图';
+    $('discovered').textContent = state.seen.size + ' / ' + places.length;
+    $('collection').title = '岛上拾取 ' + state.got.size + ' 罐 · 挖矿奖励 ' + state.mineHoney + ' 罐';
+    $('collection').textContent =
+      honeyTotal(state) > honeySpots.length
+        ? honeyTotal(state) + ' 罐'
+        : honeyTotal(state) + ' / ' + honeySpots.length;
+    dock.text = ready(state)
+      ? '前往栈桥尽头，乘船去星贝岛。'
+      : `在岛上拾取或挖矿攒够 ${honeySpots.length} 罐蜂蜜，就能乘船去救一二宝。`;
+    clearing.name = state.rescued ? '贝壳广场' : friend.name;
+    clearing.text = state.rescued
+      ? '一二宝获救了！一起去海边找贝壳吧。'
+      : '沿沙路穿过贝壳拱门，用蜂蜜救出一二宝。';
+    const points = pins();
+    $('pins').replaceChildren(
+      ...points.map((p) => {
+        const el = document.createElement('button');
+        el.className = 'pin';
+        const [a, b] = p.label;
+        el.style.left = a + '%';
+        el.style.top = b + '%';
+        const label = document.createElement('b');
+        label.textContent = p.name;
+        el.append(label);
+        el.onclick = () => select(p);
+        return el;
+      }),
+    );
+    const active = destination(),
+      current = region(state.x, state.z),
+      fallback = state.onIsland
+        ? state.rescued
+          ? jetty
+          : clearing
+        : (points.find((p) => p.name === current) ?? points[0]);
+    select(points.includes(active) ? active : fallback);
+    paint(chart, false, active);
+  }
+  let last = '';
+  function refresh() {
+    const name = state.sailing ? '薄荷海' : state.onIsland ? landing.name : region(state.x, state.z);
+    if (name !== last) {
+      $('region').textContent = name;
+      last = name;
+    }
+    const el = $('pointer'),
+      p = destination();
+    paint(mini, true, p);
+    const distance = p && near(state, p);
+    el.hidden =
+      !p ||
+      distance < 1.2 ||
+      (p === minePin && interaction(state) === 'mine') ||
+      (p === clearing && interaction(state) === 'rescue') ||
+      ((p === dock || p === jetty) && !!interaction(state));
+    if (!el.hidden) {
+      el.querySelector('svg').style.transform =
+        'rotate(' + (Math.atan2(p.x - state.x, state.z - p.z) + state.yaw) + 'rad)';
+      el.querySelector('span').textContent = p.name + ' · ' + Math.ceil(distance) + ' 米';
+    }
+  }
+  return { refresh, show };
+}

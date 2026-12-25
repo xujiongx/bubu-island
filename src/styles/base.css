@@ -1,0 +1,132 @@
+:root {
+  --cream: #fff9df;
+  --line: #71452c;
+  --ink: #623e28;
+  --honey: #ffbd39;
+  --mint: #4aa77d;
+  --pad: clamp(16px, 2.1vw, 36px);
+  --shadow: 0 3px 0 #74402350, 0 6px 13px #39261125;
+  --mapsize: clamp(142px, 12.8vw, 200px);
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body,
+button {
+  color: var(--ink);
+  font:
+    800 16px/1.3 'Arial Rounded MT Bold',
+    'PingFang SC',
+    'Microsoft Yahei',
+    sans-serif;
+}
+body {
+  background: #a0dffd;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+button {
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 0;
+  background: none;
+  transition:
+    transform 0.16s,
+    filter 0.16s;
+  flex-shrink: 0;
+}
+button:hover {
+  filter: brightness(1.045);
+  transform: translateY(-2px);
+}
+button:active {
+  transform: scale(0.94);
+}
+button:focus-visible {
+  outline: 4px solid #ffbd39;
+  outline-offset: 4px;
+}
+button:disabled {
+  opacity: 0.62;
+  pointer-events: none;
+}
+[hidden] {
+  display: none !important;
+}
+svg {
+  display: block;
+  overflow: visible;
+  flex-shrink: 0;
+  width: 1.6em;
+  height: 1.6em;
+}
+
+kbd {
+  font:
+    800 13px/23px 'Arial Rounded MT Bold',
+    Arial,
+    sans-serif;
+  height: 23px;
+  text-align: center;
+  padding: 0 7px;
+  min-width: 24px;
+  background: #fffbed;
+  border-radius: 6px;
+  color: #67492f;
+  box-shadow: 0 2px 0 #c3aa88;
+  text-shadow: none;
+  margin-top: -2px;
+}
+
+#world,
+#hud,
+#splash,
+#shade {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: fixed;
+  inset: 0;
+}
+#world {
+  cursor: grab;
+  outline: 0;
+}
+#world:active {
+  cursor: grabbing;
+}
+#splash {
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 15px;
+  background: radial-gradient(ellipse at center, #fffbe9, #ffe9ac);
+  transition: opacity 0.42s;
+  pointer-events: none;
+}
+#splash svg {
+  width: 108px;
+  height: 108px;
+  animation: float 1.15s infinite ease-in-out alternate;
+}
+#splash span {
+  text-align: center;
+  white-space: pre-line;
+  line-height: 1.85;
+}
+@keyframes float {
+  to {
+    transform: translateY(-9px) rotate(5deg);
+  }
+}
