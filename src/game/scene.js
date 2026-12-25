@@ -12,7 +12,7 @@ import { createBear } from '../characters/bear.js';
 import { floor, ground } from '../world/land.js';
 import { cos, sin } from '../shared/math.js';
 
-export function createScene(canvas) {
+export function createScene(canvas, looks) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -42,7 +42,7 @@ export function createScene(canvas) {
     critters = wildlife(scene),
     mineTick = createMineExterior(scene, blocks, shade),
     sea = terrain(scene, shade);
-  const bear = createBear();
+  const bear = createBear(looks.bubu);
   scene.add(bear.root);
   const lantern = new T.PointLight(0xffd589, 0, 5, 1.75);
   scene.add(lantern);

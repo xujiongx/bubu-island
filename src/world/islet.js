@@ -2,7 +2,8 @@ import * as T from 'three';
 import { Sculpture } from '../render/art.js';
 import { seed, smooth } from '../shared/math.js';
 import { keepInView } from '../render/sight.js';
-import { cx, cz, half, count, plateau, samples, isletGround } from './isletGround.js';
+import { cx, cz, half, count, plateau, samples, isletGround, terrace, shopPath } from './isletGround.js';
+import { createBoutique } from '../features/wardrobe/house.js';
 
 const { sin, cos, hypot, PI } = Math;
 
@@ -26,7 +27,11 @@ function groundMesh(rand, shadows) {
       0.23 * sin(x * 0.78 - z * 0.6) +
       0.075 * sin(x * 2.5 + z * 1.1) +
       grain * 0.2;
-    const path = Math.min(d - 3.68, Math.max(Math.abs(z + 0.24 * sin(x * 0.94)) - 1.85, x - 2.5));
+    const path = Math.min(
+      d - 3.68,
+      Math.max(Math.abs(z + 0.24 * sin(x * 0.94)) - 1.85, x - 2.5),
+      shopPath(x, z),
+    );
     const fringe = smooth(0.52, 0.84, h + variation * 0.55) * smooth(-0.45, 0.45, path + variation * 0.84);
     const shellRing = 1 - smooth(0.07, 0.29, Math.abs(d - 3.48));
     col
@@ -266,11 +271,12 @@ export function createIslet(scene, blocks) {
   root.position.set(cx, 0, cz);
   root.name = '星贝岛';
   const charm = gate(b, root, block, shadows);
+  const shopTick = createBoutique(root, block, shadows);
   for (const [x, z, h, bend] of [
     [-6.1, -5.53, 5.37, -0.86],
     [-5.3, 5.9, 6.02, 0.92],
     [-0.3, 9.57, 4.82, -1.17],
-    [-1.41, -10.8, 4.18, 0.91],
+    [-5.56, -9.37, 4.68, -0.64],
     [5.47, -8.6, 5.89, -0.84],
     [6.5, 7.78, 5.34, 1.21],
     [10.67, -5.83, 4.37, 1.12],
@@ -315,7 +321,7 @@ export function createIslet(scene, blocks) {
       z = (3.5 + rand() * 6.83) * (i % 2 ? 1 : -1),
       r = 0.49 + rand() * 0.62;
     const h = at(x, z);
-    if (h < 0.66 || hypot(x - 3, z) < 4.72) continue;
+    if (h < 0.66 || hypot(x - 3, z) < 4.72 || terrace(x, z) < r || shopPath(x, z) < r) continue;
     b.part('ball', i % 2 ? 0x58b942 : 0x379957, x, h + 0.26 * r, z, r, 0.72 * r, r);
     b.part(
       'ball',
@@ -334,7 +340,12 @@ export function createIslet(scene, blocks) {
       z = (2.33 + rand() * 7.8) * (j % 2 ? 1 : -1);
     const h = at(x, z);
     if (h < 0.45 || hypot(x - 3, z) < 4.09) continue;
-    hibiscus(small, rand, x, h, z, 0.63 + rand() * 0.67);
+    const size = 0.63 + rand() * 0.67;
+    if (terrace(x, z) < 0.4 || shopPath(x, z) < 0.4) {
+      rand(); // Keep the seeded layout beyond the shop garden unchanged.
+      continue;
+    }
+    hibiscus(small, rand, x, h, z, size);
     shadows.push([x, z, 0.58, 0.26]);
   }
   for (let i = 0; i < 21; i++) {
@@ -370,6 +381,7 @@ export function createIslet(scene, blocks) {
       y = at(x, z);
     if (y < 0.06 || hypot(x - 3, z) < 3.62) continue;
     const s = 0.043 + 0.076 * rand();
+    if (terrace(x, z) < 0.21 || shopPath(x, z) < 0.034) continue;
     small.part('peb', i % 3 === 1 ? 0xe2a75e : 0xffeabb, x, y + 0.009, z, s, s * 0.26, s * 0.75, 0, a);
   }
   const pearls = new Sculpture();
@@ -388,7 +400,8 @@ export function createIslet(scene, blocks) {
   }
   root.add(groundMesh(rand, shadows), b.mesh(), small.mesh(false), pearls.mesh(false));
   scene.add(root);
-  return (t, night) => {
+  return (t, night, player) => {
+    shopTick(t, night, player);
     charm.rotation.z = 0.08 * sin(1.65 * t);
     charm.material.emissiveIntensity = 0.25 + 0.12 * sin(2.6 * t) + 0.58 * night;
   };

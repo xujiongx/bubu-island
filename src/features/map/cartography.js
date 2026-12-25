@@ -1,5 +1,5 @@
 import { ground, road, buildings, trails, bridges } from '../../world/land.js';
-import { harbor, landing, friend } from '../../world/locations.js';
+import { harbor, landing, friend, boutique } from '../../world/locations.js';
 import { seed, sin, cos, TAU } from '../../shared/math.js';
 
 const mainland = { x: 0, z: 0, range: 108, resolution: 7 },
@@ -179,6 +179,7 @@ function landscape(blocks, view) {
 }
 function islandDetails(ctx, blocks, rand) {
   const { x: cx, z: cz, range } = island;
+  const { x: shopX, z: shopZ } = boutique.building;
   for (let i = 0; i < 420; i++) {
     const x = cx + (rand() * 2 - 1) * range,
       z = cz + (rand() * 2 - 1) * range;
@@ -203,6 +204,7 @@ function islandDetails(ctx, blocks, rand) {
   for (const [x, z, r, , crown] of blocks) {
     if (Math.hypot(x - cx, z - cz) > 17 || Math.abs(z - cz) < 2.6) continue;
     if (!crown) {
+      if (Math.abs(x - shopX) < 3.4 && Math.abs(z - shopZ) < 3.35) continue;
       disk(ctx, x, z, r, '#b49373', '#977759', 0.11);
       disk(ctx, x - 0.13, z - 0.18, r * 0.78, '#d6bea0');
       continue;
@@ -223,6 +225,32 @@ function islandDetails(ctx, blocks, rand) {
     disk(ctx, 0, 0, 0.51, '#95cd47');
     ctx.restore();
   }
+  // The striped canopy stays legible on the small chart.
+  ctx.save();
+  ctx.translate(shopX, shopZ);
+  ctx.beginPath();
+  ctx.moveTo(0, 2);
+  ctx.lineTo(-0.83, cz - shopZ);
+  ctx.lineWidth = 2.24;
+  ctx.strokeStyle = '#f7e09d';
+  ctx.stroke();
+  ctx.fillStyle = '#fff5c9';
+  ctx.fillRect(-2.65, -1.45, 5.3, 3.6);
+  ctx.fillStyle = '#975842';
+  ctx.fillRect(-0.53, 0.3, 1.06, 1.8);
+  poly(
+    ctx,
+    [
+      [-3, -0.3],
+      [0, -2.75],
+      [3, -0.3],
+    ],
+    '#ff8588',
+    '#fff6d4',
+    0.34,
+  );
+  for (let i = -3; i <= 3; i++) disk(ctx, i * 0.8, -0.07, 0.49, i % 2 ? '#4fceb1' : '#fff8dc');
+  ctx.restore();
 }
 function voyage(ctx) {
   const z = harbor.z;

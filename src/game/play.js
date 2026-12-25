@@ -1,9 +1,9 @@
 import { createEffects } from '../render/effects.js';
 import { floor } from '../world/land.js';
-import { places, harbor, mine, landing, friend } from '../world/locations.js';
+import { places, harbor, mine, landing, friend, boutique } from '../world/locations.js';
 import { sin, cos, PI, ease, wrap } from '../shared/math.js';
 import { createQuest } from '../features/rescue/quest.js';
-import { collectHoney, ready, near } from './progress.js';
+import { collectHoney, interaction, ready, near } from './progress.js';
 import { createCameraController } from './camera.js';
 import { moveWithinWorld } from './collision.js';
 
@@ -33,15 +33,25 @@ export function play(game, state, notify, save) {
   function jump() {
     jumpBuffer = 0.19;
   }
+  function canPose() {
+    return !s.swim && !inAir && !s.sailing;
+  }
+  function perform(id, partnerId = id) {
+    if (!canPose()) return;
+    vx = vz = s.speed = 0;
+    heading = s.yaw;
+    bear.emote(id, 3);
+    if (s.rescued) quest.perform(partnerId, t, 3);
+  }
   function travel(index, arrival = false) {
     if (s.sailing) return;
     const isPier = index === 'harbor' || index === 'landing';
     if (isPier && (!ready(s) || s.onIsland !== (index === 'landing'))) return;
-    const p =
-      index === 'mine' ? mine : index === 'harbor' ? harbor : index === 'landing' ? landing : places[index];
+    if (index === 'boutique' && (!s.onIsland || !ready(s))) return;
+    const p = { mine, harbor, landing, boutique }[index] ?? places[index];
     if (!p || (index === 'mine' && s.onIsland)) return;
-    if (index === 'mine') s.tracking = false;
-    if (!isPier && s.onIsland) {
+    if (index === 'mine' || index === 'boutique') s.tracking = false;
+    if (!isPier && index !== 'boutique' && s.onIsland) {
       s.onIsland = false;
       save();
     }
@@ -59,6 +69,7 @@ export function play(game, state, notify, save) {
     stop();
     bear.root.position.set(s.x, s.y, s.z);
     bear.root.rotation.y = heading;
+    bear.emote(0, 0);
     quest.reset();
   }
   function arrive() {
@@ -72,7 +83,7 @@ export function play(game, state, notify, save) {
     const action = quest.act(t);
     if (action) {
       stop();
-      vx = vz = 0;
+      vx = vz = s.speed = 0;
     }
     if (s.sailing) {
       inAir = false;
@@ -143,8 +154,12 @@ export function play(game, state, notify, save) {
   }
   function discover() {
     const { x: u, z: v } = s;
-    if (typeof s.target === 'string' && near(s, { harbor, landing, friend, mine }[s.target]) < 2.5)
+    if (s.target === 'boutique') {
+      // The pin is in front of the door. Keep guiding until the owner can answer.
+      if (interaction(s) === 'boutique') s.target = null;
+    } else if (typeof s.target === 'string' && near(s, { harbor, landing, friend, mine }[s.target]) < 2.5) {
       s.target = null;
+    }
     for (const [i, p] of places.entries()) {
       const d = (p.x - u) ** 2 + (p.z - v) ** 2;
       if (d < 49 && !s.seen.has(i)) {
@@ -181,12 +196,21 @@ export function play(game, state, notify, save) {
     bear.swim = s.swim;
     bear.update(t, dt, s.speed, inAir, vy, s.swim);
     fx.tick(t, s);
-    if (talking) camera.talkCamera();
+    if (talking) camera.talkCamera(talking);
     else if (!s.sailing) camera.follow(dt, inAir);
     game.render(t, night);
   }
   return {
     frame,
+    canPose,
+    perform,
+    dress(looks) {
+      s.looks = looks;
+      bear.dress(looks.bubu);
+      quest.yier.dress(looks.yier);
+      perform(5, 4);
+      fx.spark(t, s.x, s.y + 1.1, s.z);
+    },
     travel,
     interact,
     keyboard,

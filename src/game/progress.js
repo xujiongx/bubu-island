@@ -1,5 +1,5 @@
 import { floors } from '../features/mining/levels.js';
-import { mine, harbor, landing, friend, honeySpots } from '../world/locations.js';
+import { boutique, mine, harbor, landing, friend, honeySpots } from '../world/locations.js';
 
 export const honeyTotal = (s) => s.got.size + (s.mineHoney ?? 0);
 export const ready = (s) => honeyTotal(s) >= honeySpots.length;
@@ -14,6 +14,7 @@ export function interaction(s) {
   )
     return 'mine';
   if (s.onIsland && !s.rescued && ready(s) && near(s, friend) < 4.6) return 'rescue';
+  if (s.onIsland && !s.swim && near(s, boutique.owner) < 3.3) return 'boutique';
   const pier = s.onIsland ? landing : harbor;
   if (Math.abs(s.z - pier.z) > 1.65 || near(s, pier) > 2.65 || s.swim) return null;
   if (!ready(s)) return 'locked';

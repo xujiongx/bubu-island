@@ -303,7 +303,7 @@ function claw(c, d) {
   dot(c, -1, 1, 4, '#fff2a5', '#db772a', 1.5);
   c.restore();
 }
-export function scenePainter(canvas) {
+export function scenePainter(canvas, getLook) {
   const c = canvas.getContext('2d'),
     back = document.createElement('canvas');
   let scaleX, scaleY;
@@ -336,7 +336,7 @@ export function scenePainter(canvas) {
     }
     for (const o of d.items) ore(c, o, o.x, o.y, t);
     claw(c, d);
-    drawMiner(c, t, d.result === 'won' ? 'cheer' : d.phase, d.angle);
+    drawMiner(c, d, getLook());
     if (d.burst && t - d.burst.t < 0.92) {
       const a = (t - d.burst.t) / 0.92;
       c.save();

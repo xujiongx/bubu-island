@@ -63,6 +63,8 @@ async function runInChrome(t, url) {
     await scenario('exploration, settings, pickups, legacy saves and rescue', desktop, explore);
     await scenario('mine dialogue, pause, retry, payouts and mixed-source voyage', desktop, mine);
     await scenario('touch input and responsive layouts', mobile, touchControls);
+    await scenario('island tailor, preview, two outfits and rescue after reloading', desktop, wardrobe);
+    await scenario('touch fitting in portrait and landscape after rescue', mobile, touchWardrobe);
   } finally {
     await browser.close();
   }
@@ -172,6 +174,7 @@ async function explore(p) {
     controls.frame(0.03, 0);
     const action = controls.interact();
     controls.travel('landing');
+    controls.travel('boutique');
     const locked = !state.sailing && !state.onIsland && state.x < 77;
     controls.travel(0);
     state.x = 96;
@@ -224,7 +227,7 @@ async function explore(p) {
   await p.keyboard.press('f');
   await sail(p, false);
   await p.keyboard.press('m');
-  assert.equal(await p.locator('.pin').count(), 2);
+  assert.equal(await p.locator('.pin').count(), 3);
   assert.equal(await p.textContent('#selected'), '一二宝');
   assert.ok(await p.isDisabled('#travel'));
   await p.keyboard.press('Escape');
@@ -254,6 +257,168 @@ async function explore(p) {
     return Math.hypot(pet.position.x - state.x, pet.position.z - state.z);
   });
   assert.ok(follow > 1 && follow < 2.6);
+}
+
+async function loadIsland(p, rescued) {
+  await p.evaluate((rescued) => {
+    const got = Array.from({ length: 24 }, (_, i) => i);
+    localStorage.setItem('bubu-windbell-v1', JSON.stringify({ got, onIsland: true, rescued }));
+  }, rescued);
+  await reloadGame(p);
+}
+
+async function wardrobe(p) {
+  await loadIsland(p, false);
+  const original = (await getState(p)).looks;
+  await p.keyboard.press('m');
+  await p.locator('.pin').filter({ hasText: '贝壳换装屋' }).click();
+  assert.equal(await p.textContent('#selected'), '贝壳换装屋');
+  await p.click('#walk');
+  const route = await p.evaluate(() => {
+    // Walk east from the pier, then turn north toward the door. The shop wall should stop Bubu.
+    const { state, controls } = window.__game;
+    controls.keyboard.add('KeyW');
+    controls.frame(2.42, 0);
+    controls.keyboard.clear();
+    controls.keyboard.add('KeyA');
+    controls.frame(0.62, 0);
+    const approaching = state.target;
+    controls.frame(1.25, 0);
+    controls.stop();
+    return [approaching, state.target, state.z];
+  });
+  assert.deepEqual(route.slice(0, 2), ['boutique', null]);
+  assert.ok(route[2] > -54.5 && route[2] < -53.5);
+  await p.keyboard.press('m');
+  await p.locator('.pin').filter({ hasText: '贝壳换装屋' }).click();
+  await p.click('#travel');
+  await p.keyboard.press('f');
+  await p.waitForSelector('#tailorChat');
+  const greeting = await p.textContent('#tailorWords');
+  await p.click('#askTailor');
+  assert.notEqual(await p.textContent('#tailorWords'), greeting);
+  await p.click('#enterShop');
+  await p.waitForSelector('#fitting');
+  const button = (group, index) => p.locator('#' + group + ' button').nth(index);
+  assert.equal(await button('actors', 1).getAttribute('aria-pressed'), 'true');
+  assert.equal(await button('slots', 0).getAttribute('aria-pressed'), 'true');
+  assert.equal(await p.locator('#styles button').count(), 6);
+  assert.equal(await p.locator('#swatches button').count(), 7);
+  assert.equal(await p.locator('#motions button').count(), 8);
+  const canvas = await p.locator('#previewBears').boundingBox();
+  await p.mouse.click(canvas.x + canvas.width * 0.28, canvas.y + canvas.height * 0.45);
+  assert.equal(await button('actors', 0).getAttribute('aria-pressed'), 'true');
+  await button('styles', 5).click();
+  assert.equal(await button('styles', 5).getAttribute('aria-pressed'), 'true');
+  assert.deepEqual((await getState(p)).looks, original);
+  await p.keyboard.press('Escape');
+  assert.equal(await p.isVisible('#shopRoom'), false);
+  assert.deepEqual((await getState(p)).looks, original);
+
+  await p.keyboard.press('j');
+  await p.click('#tailorLink');
+  await p.keyboard.press('f');
+  await p.waitForSelector('#tailorChat');
+  await p.keyboard.press('f');
+  await p.waitForSelector('#fitting');
+  assert.equal(await button('styles', original.bubu[0][0]).getAttribute('aria-pressed'), 'true');
+  const expected = {
+    bubu: [
+      [4, 4],
+      [5, 2],
+      [3, 1],
+    ],
+    yier: [
+      [3, 2],
+      [4, 0],
+      [1, 6],
+    ],
+  };
+  for (const [key, actor] of [
+    ['bubu', 1],
+    ['yier', 0],
+  ]) {
+    await button('actors', actor).click();
+    for (const [slot, [item, color]] of expected[key].entries()) {
+      await button('slots', slot).click();
+      await button('styles', item).click();
+      await button('swatches', color).click();
+    }
+  }
+  // A shared pose applies to both bears. Turning off sync lets each keep a different pose.
+  await button('motions', 4).click();
+  await button('actors', 1).click();
+  assert.equal(await button('motions', 4).getAttribute('aria-pressed'), 'true');
+  await p.click('#syncMotion');
+  await button('motions', 6).click();
+  await button('actors', 0).click();
+  assert.equal(await button('motions', 4).getAttribute('aria-pressed'), 'true');
+  await button('motions', 7).click();
+  await button('actors', 1).click();
+  assert.equal(await button('motions', 7).getAttribute('aria-pressed'), 'true');
+  const [photo] = await Promise.all([p.waitForEvent('download'), p.click('#fitPhoto')]);
+  assert.match(photo.suggestedFilename(), /一二布布合照-.*[.]png$/);
+  assert.ok((await stat(await photo.path())).size > 20000);
+  await p.click('#wearLooks');
+  assert.equal(await p.isVisible('#shopRoom'), false);
+  assert.deepEqual((await getState(p)).looks, expected);
+  assert.deepEqual(await p.evaluate(() => window.__game.game.bear.rig.look), expected.bubu);
+  await reloadGame(p);
+  const saved = await getState(p);
+  assert.ok(saved.onIsland && !saved.rescued && saved.got.length === 24);
+  assert.deepEqual(saved.looks, expected);
+  assert.deepEqual(await p.evaluate(() => window.__game.game.bear.rig.look), expected.bubu);
+  assert.ok(
+    await p.evaluate(() => {
+      const yier = window.__game.game.scene.getObjectByName('一二宝');
+      return yier.getObjectByName('面部配件').children.length > 0 && yier.getObjectByName('求助').visible;
+    }),
+  );
+  await p.keyboard.down('w');
+  await p.waitForFunction(() => window.__game.state.x > 126);
+  await p.keyboard.up('w');
+  await p.click('#interact');
+  await p.waitForFunction(() => {
+    const { game, state } = window.__game;
+    return state.rescued && game.scene.getObjectByName('一二宝').getObjectByName('微笑').visible;
+  });
+  assert.deepEqual((await getState(p)).looks, expected);
+  await p.keyboard.press('b');
+  await p.locator('#gestureList button').filter({ hasText: '比心' }).click();
+  await p.waitForFunction(() => {
+    const { bear, scene } = window.__game.game;
+    return bear.rig.effects.visible && scene.getObjectByName('一二宝').getObjectByName('表情特效').visible;
+  });
+  await p.keyboard.down('s');
+  await p.waitForFunction(() => !window.__game.game.bear.rig.effects.visible);
+  await p.keyboard.up('s');
+}
+
+async function touchWardrobe(p) {
+  await loadIsland(p, true);
+  const original = (await getState(p)).looks;
+  await p.tap('#loot');
+  await p.tap('#tailorLink');
+  await p.tap('#interact');
+  await p.tap('#enterShop');
+  await p.locator('#styles button').nth(3).tap();
+  await p.tap('#cancelLooks');
+  assert.deepEqual((await getState(p)).looks, original);
+  await p.tap('#interact');
+  await p.tap('#enterShop');
+  await p.locator('#actors button').first().tap();
+  await p.locator('#slots button').nth(1).tap();
+  await p.locator('#styles button').nth(3).tap();
+  await p.setViewportSize({ width: 844, height: 390 });
+  await p.locator('#swatches button').nth(4).tap();
+  await p.tap('#wearLooks');
+  const saved = await getState(p);
+  assert.ok(saved.rescued && saved.onIsland);
+  assert.deepEqual(saved.looks.yier[1], [3, 4]);
+  assert.deepEqual(saved.looks.bubu, original.bubu);
+  await p.tap('#face');
+  await p.locator('#gestureList button').first().tap();
+  assert.equal(await p.isVisible('#gestures'), false);
 }
 
 async function mine(p) {

@@ -1,0 +1,623 @@
+#shopRoom {
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  background: transparent;
+  color: #5d392d;
+}
+#shopRoom::backdrop {
+  background: linear-gradient(transparent 27%, #371a3059);
+  backdrop-filter: none;
+}
+body:has(#shopRoom[open]) #hud {
+  display: none;
+}
+#tailorChat {
+  position: absolute;
+  bottom: clamp(15px, 5dvh, 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(590px, 94vw);
+  background: linear-gradient(150deg, #fffef3, #ffe8cf);
+}
+#tailorChat h1 {
+  font-size: 21px;
+  margin: 0 0 7px;
+}
+#tailorChat small {
+  font-size: 13px;
+  padding: 4px 9px;
+  border-radius: 14px;
+  color: #8b4235;
+  background: #ffcfb9;
+}
+#tailorWords {
+  font-size: 16px;
+  margin: 0;
+  line-height: 1.65;
+  font-weight: 600;
+  min-height: 3.3em;
+}
+#tailorFace {
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  border: 4px solid #fffaf0;
+  box-shadow: 0 0 0 3px #e9bb95;
+  background: #ffd0ba;
+  overflow: hidden;
+}
+.tailorChoices {
+  display: flex;
+  gap: 14px;
+  margin-top: 16px;
+}
+.tailorChoices button {
+  flex: 1;
+  white-space: nowrap;
+  gap: 8px;
+}
+#enterShop {
+  background: #eb755b;
+  box-shadow: 0 4px #ba533d;
+}
+#fitting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(330px, 31vw, 445px);
+  width: 100%;
+  height: 100%;
+  --coral: #e76c50;
+  --pink: #ffefe2;
+  --tint: #f7efe4;
+  background: #fffaf2;
+  padding-inline-end: env(safe-area-inset-right);
+}
+#mirror {
+  position: relative;
+  min-height: 0;
+  background: #f8dcbb;
+}
+#atelier {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#fitPhoto {
+  position: absolute;
+  right: var(--pad);
+  top: calc(var(--pad) + 4px + env(safe-area-inset-top));
+  background: #fff9eef2;
+  box-shadow: 0 3px 0 #9b553b31;
+  border: 2px solid #fffaf0;
+  border-radius: 30px;
+  padding: 7px 14px;
+  gap: 6px;
+  font-size: 15px;
+}
+#fitPhoto svg {
+  width: 1.45em;
+  height: 1.45em;
+}
+#previewBears {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+#previewBears:active {
+  cursor: grabbing;
+}
+#mirror header {
+  position: absolute;
+  left: calc(var(--pad) + env(safe-area-inset-left));
+  top: calc(var(--pad) + env(safe-area-inset-top));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+#mirror h1 {
+  font-size: clamp(17px, 2.1vw, 28px);
+  padding: 8px 17px 9px;
+  border: 3px solid #fffaf0;
+  background: #fff9eeeb;
+  box-shadow:
+    0 4px 0 #9b553b31,
+    0 6px 12px #67371f14;
+  border-radius: 36px;
+  margin: 0;
+}
+#mirror h1 svg {
+  color: var(--coral);
+  width: 1.25em;
+  height: 1.25em;
+}
+#mirror header span {
+  font-size: 14px;
+  color: #885b41;
+  text-shadow:
+    0 0 4px #fffcf1,
+    0 0 5px #fff;
+}
+#motionBar {
+  position: absolute;
+  z-index: 1;
+  bottom: clamp(10px, 3.6dvh, 50px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 682px);
+  display: grid;
+  grid-template-columns: 1fr 8fr;
+  padding: 8px;
+  background: #fffbf4fa;
+  border: 2px solid white;
+  border-radius: 25px;
+  box-shadow:
+    0 4px 0 #b17a5745,
+    0 7px 18px #7b492226;
+}
+#motions {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+#motionBar button {
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  padding: 5px 0 6px;
+  border-radius: 17px;
+  white-space: nowrap;
+}
+#motions svg {
+  width: 74%;
+  max-width: 43px;
+  height: clamp(24px, 5.2dvh, 39px);
+}
+#motionBar #syncMotion {
+  gap: 10px;
+  margin-right: 5px;
+}
+#syncMotion i {
+  width: 30px;
+  height: 18px;
+  border-radius: 20px;
+  background: #c5aa98;
+  padding: 3px;
+}
+#syncMotion i:before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: white;
+  border-radius: 100%;
+  display: block;
+}
+#syncMotion[aria-pressed='true'] i {
+  background: var(--coral);
+}
+#syncMotion[aria-pressed='true'] i:before {
+  transform: translateX(12px);
+}
+#closet {
+  min-height: 0;
+  height: 100%;
+  max-height: 930px;
+  margin: auto 0;
+  padding: clamp(15px, 3.2dvh, 38px) clamp(16px, 2vw, 32px);
+  display: grid;
+  grid-template-rows: auto minmax(49px, 0.64fr) minmax(38px, 0.5fr) minmax(160px, 3fr) minmax(
+      40px,
+      0.58fr
+    ) minmax(46px, 0.68fr);
+  gap: clamp(10px, 1.95dvh, 23px);
+  overflow-y: auto;
+}
+#closet,
+#closet * {
+  touch-action: pan-y;
+}
+.closetTitle,
+.colors,
+.closetActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.closetTitle h2 {
+  margin: 0 auto 0 0;
+  font-size: clamp(19px, 1.65vw, 24px);
+  letter-spacing: 1px;
+}
+#closet button {
+  background: var(--tint);
+  border-radius: 18px;
+  gap: 6px;
+  color: #694334;
+}
+#closet button svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+#closet #cancelLooks {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+}
+#closet #shuffleLook {
+  padding: 8px 11px;
+  font-size: 13px;
+}
+#actors,
+#slots,
+#styles,
+#swatches {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#actors {
+  grid-template-columns: 1fr 1fr;
+}
+#actors button svg {
+  width: 2.3em;
+  height: 2em;
+}
+#actors button[aria-pressed='true'],
+#motions button[aria-pressed='true'],
+#styles button[aria-pressed='true'] {
+  background: var(--pink);
+  box-shadow: inset 0 0 0 2px #ef977a;
+  color: #a1412f;
+}
+#slots {
+  border-bottom: 2px solid #f1e4d3;
+}
+#slots button {
+  background: none;
+  color: #997966;
+  border-radius: 0;
+}
+#slots button[aria-pressed='true'] {
+  color: #653525;
+}
+#slots button[aria-pressed='true']::after {
+  position: absolute;
+  content: '';
+  width: 40px;
+  bottom: -2px;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--coral);
+}
+#styles {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+#styles button {
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14px;
+  background: #f8f2e9;
+}
+#styles button svg:first-child {
+  width: 61%;
+  height: 53%;
+  max-width: 78px;
+  max-height: 73px;
+}
+#styles button svg + svg {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 100%;
+  background: var(--coral);
+  color: white;
+  padding: 2px;
+}
+.colors {
+  font-size: 14px;
+  gap: 13px;
+}
+#swatches {
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(7px, 0.74vw, 13px);
+}
+#swatches button {
+  border-radius: 50%;
+  aspect-ratio: 1;
+  box-shadow: inset 0 -2px #6037211a;
+  color: #fff;
+}
+#swatches button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #fffaf2,
+    0 0 0 4px #c78f6d;
+}
+#swatches button[aria-pressed='false'] svg {
+  visibility: hidden;
+}
+#swatches button:disabled {
+  opacity: 0.35;
+}
+.closetActions {
+  align-items: stretch;
+  max-height: 61px;
+}
+#resetLook {
+  padding-inline: 17px;
+}
+#closet #wearLooks {
+  flex: 1;
+  background: linear-gradient(#ff9074, #ec7051);
+  box-shadow: 0 4px 0 #bf533d;
+  color: white;
+  letter-spacing: 1px;
+  font-size: 17px;
+}
+@media (max-width: 1040px) {
+  #mirror header span {
+    display: none;
+  }
+}
+@media (max-height: 650px), (max-width: 800px) {
+  #fitPhoto {
+    right: 10px;
+    top: calc(10px + env(safe-area-inset-top));
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  #motionBar {
+    padding: 4px;
+    bottom: 9px;
+    border-radius: 18px;
+  }
+  #motionBar button {
+    font-size: 11px;
+    gap: 1px;
+    padding: 3px 0;
+    border-radius: 12px;
+  }
+  #motions svg {
+    height: 23px;
+  }
+  #syncMotion i {
+    transform: scale(0.85);
+  }
+  #mirror header span {
+    display: none;
+  }
+  #mirror header {
+    top: calc(10px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+  }
+  #mirror h1 {
+    font-size: 16px;
+    padding: 3px 10px;
+  }
+  #closet {
+    gap: 8px;
+    padding: 13px 16px 18px;
+  }
+  #closet button {
+    border-radius: 13px;
+    font-size: 14px;
+  }
+  #closet .closetTitle button {
+    font-size: 12px;
+  }
+  #styles button {
+    font-size: 12px;
+    gap: 2px;
+  }
+  #actors,
+  #styles {
+    gap: 7px;
+  }
+  #styles button svg + svg {
+    width: 14px;
+    height: 14px;
+    right: 4px;
+    top: 4px;
+  }
+  #tailorChat {
+    padding: 15px 17px;
+  }
+  #tailorChat h1 {
+    font-size: 17px;
+    margin: 0 0 3px;
+  }
+  #tailorChat small {
+    font-size: 11px;
+  }
+  #tailorWords {
+    font-size: 14px;
+  }
+  #tailorFace {
+    width: 63px;
+    height: 63px;
+  }
+  #byeTailor {
+    width: 28px;
+    height: 28px;
+    right: 9px;
+    top: 9px;
+  }
+  .tailorChoices {
+    margin-top: 11px;
+  }
+  .tailorChoices button {
+    font-size: 14px;
+    padding: 9px 12px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait), (max-width: 980px) and (max-aspect-ratio: 4/5) {
+  #fitting {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) min(490px, 54dvh);
+  }
+  #motionBar {
+    width: min(96%, 490px);
+    bottom: 5px;
+  }
+  #closet {
+    width: min(100%, 510px);
+    margin: auto;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    grid-template-rows: 31px 42px 31px minmax(105px, 1fr) 35px 41px;
+  }
+  #closet .closetTitle button {
+    height: 30px;
+  }
+  #swatches {
+    gap: 12px;
+  }
+  #swatches button {
+    width: min(100%, 30px);
+    justify-self: center;
+  }
+}
+@media (max-height: 680px) and (orientation: portrait), (max-height: 510px) and (orientation: landscape) {
+  #closet {
+    padding: 7px 13px 12px;
+    gap: 4px;
+    grid-template-rows: 28px 36px 26px minmax(96px, 1fr) 29px 36px;
+  }
+  #closet .closetTitle button {
+    height: 26px;
+  }
+  #closet #cancelLooks {
+    width: 26px;
+  }
+  #closet button,
+  #closet #wearLooks {
+    font-size: 13px;
+  }
+  #closet h2 {
+    font-size: 16px;
+  }
+  #actors button svg {
+    height: 1.7em;
+  }
+  #swatches button {
+    width: min(100%, 24px);
+    justify-self: center;
+  }
+  #styles {
+    gap: 4px;
+  }
+  #styles button {
+    font-size: 11px;
+  }
+  #motionBar {
+    padding: 2px;
+    bottom: 5px;
+  }
+  #motionBar button {
+    font-size: 10px;
+  }
+  #motionBar #syncMotion {
+    margin: 0;
+    gap: 2px;
+  }
+  #motions svg {
+    height: 19px;
+  }
+  #mirror h1 {
+    font-size: 14px;
+    border-width: 2px;
+  }
+  #tailorChat {
+    padding: 10px 13px;
+    max-width: 525px;
+  }
+  #tailorWords {
+    font-size: 13px;
+  }
+  .tailorChoices {
+    margin-top: 6px;
+  }
+  .tailorChoices button {
+    padding: 6px 10px;
+  }
+}
+@media (max-width: 820px) and (orientation: landscape) {
+  #fitting {
+    grid-template-columns: minmax(0, 1fr) min(44vw, 316px);
+  }
+  #closet {
+    padding-inline: 10px;
+  }
+  .closetTitle {
+    gap: 4px;
+  }
+  #closet #shuffleLook {
+    font-size: 11px;
+    padding-inline: 7px;
+  }
+  #swatches {
+    gap: 5px;
+  }
+}
+
+#gestures {
+  padding: 20px;
+  width: min(360px, 92vw);
+  max-height: 94dvh;
+  overflow: auto;
+}
+#gestures h1 {
+  font-size: 19px;
+  margin: 0 35px 18px 0;
+}
+#gestureList {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+#gestureList button {
+  flex-direction: column;
+  background: #ffebc7;
+  border-radius: 20px;
+  padding: 8px 4px;
+  gap: 4px;
+  font-size: 14px;
+  box-shadow: 0 3px #eac583;
+}
+#gestureList button:hover {
+  background: #ffdfac;
+}
+#gestureList svg {
+  width: 53px;
+  height: clamp(32px, 12dvh, 46px);
+}
+#gestures,
+#gestures * {
+  touch-action: pan-y;
+}
+#face::after {
+  content: '•••';
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  color: white;
+  background: #51b183;
+  border: 2px solid #fffdf4;
+  padding: 0 4px;
+  line-height: 14px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  border-radius: 12px;
+}

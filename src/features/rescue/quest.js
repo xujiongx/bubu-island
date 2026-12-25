@@ -5,7 +5,7 @@ import { sin, cos, PI, lerp, smooth } from '../../shared/math.js';
 import { interaction, near } from '../../game/progress.js';
 import { createShip, createDock } from './ship.js';
 import { createIslet } from '../../world/islet.js';
-import { createOtter } from '../../characters/otter.js';
+import { createYier } from '../../characters/yier.js';
 
 function magicBubble(scene) {
   const group = new T.Group();
@@ -149,10 +149,10 @@ export function createQuest(game, s, save, notify, fx) {
     scene.add(dock);
     return dock;
   });
-  const otter = createOtter(),
+  const yier = createYier(s.looks.yier),
     bubble = magicBubble(scene),
-    companion = follower(otter.root, blocks);
-  scene.add(otter.root);
+    companion = follower(yier.root, blocks);
+  scene.add(yier.root);
   const homeY = floor(friend.x, friend.z);
   const barrier = [friend.x, friend.z, 1.34, homeY + 3.4];
   if (!s.rescued) blocks.push(barrier);
@@ -165,13 +165,21 @@ export function createQuest(game, s, save, notify, fx) {
   foam.frustumCulled = false;
   scene.add(foam);
   let start = 0,
-    freed = -Infinity;
+    freed = -Infinity,
+    poseUntil = 0;
+  function perform(id, t, duration) {
+    if (floor(yier.root.position.x, yier.root.position.z) < -0.35) return;
+    poseUntil = t + duration;
+    yier.emote(id, duration);
+  }
   function reset() {
+    poseUntil = 0;
+    yier.emote(0, 0);
     if (s.rescued) companion.reset(s);
     freed = -Infinity;
   }
-  function petPose() {
-    otter.root.rotation.y = Math.atan2(s.x - friend.x, s.z - friend.z) + 0.66;
+  function reunionPose() {
+    yier.root.rotation.y = Math.atan2(s.x - friend.x, s.z - friend.z) + 0.66;
   }
   function sight() {
     // If the player turns away from the pier, keep the tall sail out of the camera's path.
@@ -190,11 +198,13 @@ export function createQuest(game, s, save, notify, fx) {
       s.tracking = false;
       freed = t;
       blocks.splice(blocks.indexOf(barrier), 1);
-      petPose();
+      reunionPose();
       companion.join();
       fx.spark(t, friend.x, homeY + 1.04, friend.z);
       save();
       notify('主线完成！一二宝加入了队伍', 'sprig', 4100);
+      yier.emote(4, 2.8);
+      bear.emote(1, 2.8);
     } else if (action === 'depart' || action === 'return') {
       start = t;
       s.sailing = true;
@@ -204,7 +214,7 @@ export function createQuest(game, s, save, notify, fx) {
     return action;
   }
   function update(t, dt, night, arrive, posing) {
-    islandTick(t, night);
+    islandTick(t, night, s);
     docks.forEach((d) => d.userData.update(t, night));
     if (s.sailing && t - start >= 5.2) arrive();
     const dir = s.onIsland ? -1 : 1,
@@ -241,25 +251,30 @@ export function createQuest(game, s, save, notify, fx) {
       }
       foam.instanceMatrix.needsUpdate = true;
     }
-    const pet = otter.root,
+    const pet = yier.root,
       age = t - freed;
     const floatY = homeY + 0.62 + 0.115 * sin(t * 2.65);
     pet.visible = s.rescued || s.x > 46;
     let speed = 0,
       swim = false;
+    if (s.speed > 0.08 || s.sailing || s.swim) poseUntil = 0;
     if (!s.rescued) {
       pet.position.set(friend.x, floatY, friend.z);
       pet.rotation.y = Math.atan2(s.x - friend.x, s.z - friend.z);
     } else if (s.sailing) {
       pet.position.set(ship.position.x - dir * 1.78, ship.position.y + 0.62, ship.position.z);
       pet.rotation.y = dir === 1 ? 0.93 : -2.26;
+    } else if (t < poseUntil) {
+      pet.rotation.y = s.yaw;
+      pet.position.y = floor(pet.position.x, pet.position.z);
     } else if (age < 1.3 || posing) {
       pet.position.y = lerp(floatY, homeY, smooth(0, 0.32, age));
     } else {
       [speed, swim] = companion.move(s, dt);
     }
-    if (pet.visible) otter.update(t, dt, speed, swim, !s.rescued);
+    yier.aboard = s.sailing;
+    if (pet.visible) yier.update(t, dt, speed, swim, !s.rescued);
     bubble(t, floatY + 0.82, camera, s.rescued ? age : 0);
   }
-  return { update, act, reset, sight, companion: otter.root.position };
+  return { update, act, reset, perform, sight, yier, companion: yier.root.position };
 }

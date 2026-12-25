@@ -21,6 +21,7 @@ export function updateHoney(state) {
 
 export const actionLabels = {
   mine: '与矿场主岩叔交谈',
+  boutique: '与绒绒交谈 · 换装',
   locked: '查看出航条件',
   depart: '登船去星贝岛',
   return: '乘船回风铃岛',
@@ -43,11 +44,15 @@ export function updateHud(state) {
   $('fill').style.transform = 'scaleX(' + state.energy + ')';
 }
 
-export function photograph(canvas) {
+export function savePhoto(canvas, title) {
   const a = document.createElement('a');
-  a.download = '布布的风铃岛-' + Date.now() + '.png';
+  a.download = title + '-' + Date.now() + '.png';
   a.href = canvas.toDataURL('image/png');
   a.click();
+}
+
+export function photograph(canvas) {
+  savePhoto(canvas, '布布的风铃岛');
   notify('已拍下这片风景', 'camera');
   canvas.focus();
 }

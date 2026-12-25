@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import { floor, ground } from '../world/land.js';
-import { friend, mine } from '../world/locations.js';
+import { friend, boutique } from '../world/locations.js';
 import { sin, cos, PI, ease, wrap, smooth } from '../shared/math.js';
 import { near } from './progress.js';
 
@@ -127,9 +127,22 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
     camera.lookAt(look);
   }
   // Cut to a two-shot above the dialogue, without changing the player's orbit settings.
-  function talkCamera() {
-    const { x, z } = mine.owner,
-      y = floor(x, z);
+  function talkCamera(speaker) {
+    const { x, z } = speaker;
+    const y = floor(x, z);
+    if (speaker === boutique.owner) {
+      // Frame both sides of the conversation, including Yier on portrait screens.
+      const dx = s.x - x,
+        dz = s.z - z;
+      const front = Math.abs(dx) < 1.15 && dz > 0;
+      const partner = s.rescued ? clamp(quest.companion.x - s.x, -1.5, 1.5) : 0;
+      const middle = x + (Math.min(0, dx, dx + partner) + Math.max(0, dx, dx + partner)) / 2;
+      const length = Math.max(5.9, (Math.abs(dx) + Math.abs(partner) + 2) / (camera.aspect * 1.02));
+      camera.position.set(middle + (front ? 4 : 0), y + 2.28, z + Math.max(0, dz) * 0.7 + length);
+      camera.lookAt(middle, y + (innerHeight < 660 ? -0.44 : 0.02), z + dz * 0.5);
+      bear.root.rotation.y = Math.atan2(-dx, -dz);
+      return;
+    }
     const narrow = camera.aspect < 0.85;
     const front = Math.abs(s.x - x) < 1.1 && s.z > z;
     const side = front ? 2.8 : s.x > x ? -0.17 : 1.05;

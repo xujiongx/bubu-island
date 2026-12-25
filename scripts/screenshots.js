@@ -77,6 +77,16 @@ try {
   await page.waitForSelector('#toast.shown');
   await page.waitForTimeout(240);
   await capture('reunion.jpg');
+  await page.click('#loot');
+  await page.click('#tailorLink');
+  await page.waitForSelector('#interact');
+  await page.waitForTimeout(2250);
+  await capture('boutique.jpg');
+  await page.click('#interact');
+  await page.click('#enterShop');
+  await page.locator('#motions button').last().click();
+  await page.waitForTimeout(1120);
+  await capture('wardrobe.jpg');
 } finally {
   await browser.close();
 }

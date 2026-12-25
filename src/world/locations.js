@@ -113,3 +113,13 @@ export const honeySpots = [
   [37, -42],
   [55, -35],
 ];
+
+// The map pin is the safe stopping point facing the shop, separate from the owner and walls.
+export const boutique = {
+  name: '贝壳换装屋',
+  x: 126.48,
+  z: -52.52,
+  angle: 0,
+  owner: { x: 124.72, z: -53.58 },
+  building: { x: 126.35, z: -56.77 },
+};

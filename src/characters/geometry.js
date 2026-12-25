@@ -1,0 +1,272 @@
+// Adapted from the supplied 12bb parametric bear and garment meshes.
+import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { PI, TAU, sat as clamp } from '../shared/math.js';
+
+const v = (...a) => new T.Vector3(...a);
+const spow = (x, n) => Math.sign(x) * Math.pow(Math.abs(x), n);
+function group(parent, x = 0, y = 0, z = 0, name = '') {
+  const g = new T.Group();
+  g.position.set(x, y, z);
+  g.name = name;
+  parent?.add(g);
+  return g;
+}
+const cache = new Map();
+function matte(color, roughness = 0.75, metalness = 0) {
+  if (color?.isMaterial) return color;
+  const key = [color, roughness, metalness].join('-');
+  if (!cache.has(key)) cache.set(key, new T.MeshStandardMaterial({ color, roughness, metalness }));
+  return cache.get(key);
+}
+// A fine grain, with a soft grazing highlight like brushed cotton.
+function felt(color, knit = false) {
+  const key = (knit ? 'cloth' : 'velour') + color;
+  if (cache.has(key)) return cache.get(key);
+  const m = new T.MeshStandardMaterial({ color, roughness: 0.93 });
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      float grain=fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))))-.5;
+      float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+      outgoingLight=outgoingLight*(1.+grain*.060)+(.055+.09*diffuseColor.rgb)*rim;
+      #include <opaque_fragment>`,
+    );
+  };
+  cache.set(key, m);
+  return m;
+}
+function mesh(p, geometry, material, x = 0, y = 0, z = 0, shadow = true) {
+  const obj = new T.Mesh(geometry, matte(material));
+  p.add(obj);
+  obj.position.set(x, y, z);
+  obj.castShadow = shadow;
+  obj.receiveShadow = true;
+  return obj;
+}
+const geos = new Map();
+function ball(p, m, x, y, z, a, b = a, c = a, segments = 28) {
+  const size = Math.max(a, b, c);
+  segments = Math.min(segments, size < 0.09 ? 12 : size < 0.21 ? 18 : 24);
+  if (!geos.has(segments)) {
+    const g = new T.SphereGeometry(1, segments, Math.max(7, (segments * 0.64) | 0));
+    g.userData.shared = true;
+    geos.set(segments, g);
+  }
+  const o = mesh(p, geos.get(segments), m, x, y, z);
+  o.scale.set(a, b, c);
+  return o;
+}
+function box(p, m, x, y, z, w, h, d, r = 0.05) {
+  return mesh(p, new RoundedBoxGeometry(w, h, d, 3, r), m, x, y, z);
+}
+function tube(p, m, points, r = 0.015, closed = false, steps = 24, sides = 8) {
+  const path = new T.CatmullRomCurve3(
+    points.map((a) => v(...a)),
+    closed,
+    'catmullrom',
+    0.5,
+  );
+  return mesh(p, new T.TubeGeometry(path, steps, r, sides, closed), m);
+}
+function ring(p, m, y, rx, rz, r, x = 0, z = 0) {
+  return tube(
+    p,
+    m,
+    Array.from({ length: 24 }, (_, i) => [
+      x + rx * Math.sin((i * TAU) / 24),
+      y,
+      z + rz * Math.cos((i * TAU) / 24),
+    ]),
+    r,
+    true,
+    52,
+  );
+}
+// Continuous cubic interpolation of a cross section. Each row is height, width radius, depth radius, z offset.
+function sample(rows, t) {
+  t = clamp(t) * (rows.length - 1);
+  const i = Math.min(rows.length - 2, Math.floor(t)),
+    u = t - i;
+  const a = rows[Math.max(0, i - 1)],
+    b = rows[i],
+    c = rows[i + 1],
+    d = rows[Math.min(rows.length - 1, i + 2)];
+  return b.map(
+    (y, j) =>
+      y +
+      0.5 *
+        u *
+        (c[j] - a[j] + u * (2 * a[j] - 5 * y + 4 * c[j] - d[j] + u * (3 * y - a[j] - 3 * c[j] + d[j]))),
+  );
+}
+function surface(p, m, N, M, point, wrap = false) {
+  const vertices = [],
+    indices = [],
+    uv = [];
+  for (let j = 0; j <= M; j++)
+    for (let i = 0; i <= N; i++) {
+      vertices.push(...point(i / N, j / M));
+      uv.push(i / N, j / M);
+      if (j > 0 && i > 0) {
+        const k = j * (N + 1) + i;
+        indices.push(k - N - 2, k - N - 1, k, k - N - 2, k, k - 1);
+      }
+    }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  if (wrap) {
+    const norm = g.attributes.normal;
+    for (let j = 0; j <= M; j++) {
+      let a = j * (N + 1),
+        b = a + N;
+      const n = v().fromBufferAttribute(norm, a).add(v().fromBufferAttribute(norm, b)).normalize();
+      for (let q of [a, b]) norm.setXYZ(q, n.x, n.y, n.z);
+    }
+  }
+  return mesh(p, g, m);
+}
+function loft(p, m, rows, n = 2, N = 48, M = 32, warp = null) {
+  const profile = Array.from({ length: M + 1 }, (_, j) => sample(rows, j / M));
+  return surface(
+    p,
+    m,
+    N,
+    M,
+    (u, t) => {
+      const a = (u - 0.5) * TAU,
+        [y, w, d, z = 0] = profile[Math.round(t * M)];
+      const pt = [
+        spow(Math.sin(a), 2 / n) * Math.max(0.0001, w),
+        y,
+        z + spow(Math.cos(a), 2 / n) * Math.max(0.0001, d),
+      ];
+      return warp ? warp(pt, a, t) : pt;
+    },
+    true,
+  );
+}
+function forward(rows, n = 2) {
+  return (x, y) => {
+    let lo = 0,
+      hi = 1;
+    for (let i = 0; i < 13; i++) {
+      const mid = (lo + hi) / 2;
+      if (sample(rows, mid)[0] > y) hi = mid;
+      else lo = mid;
+    }
+    const [, w, d, z = 0] = sample(rows, (lo + hi) / 2);
+    return z + d * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) / Math.max(0.0001, w), n)), 1 / n);
+  };
+}
+function star(p, m, x, y, z, r, inner = 0.56) {
+  const s = new T.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = PI / 2 + (i * PI) / 5,
+      k = (i % 2 ? inner : 1) * r;
+    s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k, Math.sin(a) * k);
+  }
+  s.closePath();
+  return mesh(
+    p,
+    new T.ExtrudeGeometry(s, {
+      depth: r * 0.14,
+      bevelSize: r * 0.095,
+      bevelThickness: r * 0.095,
+      bevelSegments: 3,
+    }),
+    m,
+    x,
+    y,
+    z,
+  );
+}
+function heart(p, m, x, y, z, r) {
+  const s = new T.Shape();
+  s.moveTo(0, -0.85);
+  s.bezierCurveTo(-0.36, -0.54, -1.12, 0.05, -0.88, 0.55);
+  s.bezierCurveTo(-0.71, 0.94, -0.24, 0.92, 0, 0.54);
+  s.bezierCurveTo(0.27, 0.94, 0.72, 0.92, 0.88, 0.55);
+  s.bezierCurveTo(1.12, 0.05, 0.36, -0.54, 0, -0.85);
+  const o = mesh(
+    p,
+    new T.ExtrudeGeometry(s, {
+      depth: 0.2,
+      bevelSize: 0.09,
+      bevelThickness: 0.09,
+      bevelSegments: 3,
+      curveSegments: 9,
+    }),
+    m,
+    x,
+    y,
+    z,
+  );
+  o.scale.setScalar(r);
+  return o;
+}
+function flower(p, x, y, z, size, color = '#fffbeb', center = '#ffbd36', petals = 6) {
+  const g = group(p, x, y, z);
+  g.scale.setScalar(size);
+  for (let i = 0; i < petals; i++) {
+    let a = (i * TAU) / petals;
+    ball(g, color, 0.56 * Math.sin(a), 0.56 * Math.cos(a), 0, 0.302, 0.46, 0.17, 16).rotation.z = -a;
+  }
+  ball(g, center, 0, 0, 0.125, 0.389, 0.389, 0.22, 20);
+  return g;
+}
+// A single skirt has 45 petals and 9 flower centres. Batch repeated details
+// in garment space, leaving sleeves, legs and other joints free to move.
+function batchDetails(parent) {
+  const sets = new Map();
+  parent.updateWorldMatrix(true, true);
+  const local = parent.matrixWorld.clone().invert();
+  parent.traverse((obj) => {
+    if (!obj.geometry?.userData.shared) return;
+    const key = obj.geometry.id + '/' + obj.material.id;
+    if (!sets.has(key)) sets.set(key, []);
+    sets.get(key).push(obj);
+  });
+  const matrix = new T.Matrix4();
+  for (const objects of sets.values()) {
+    if (objects.length < 3) continue;
+    const first = objects[0];
+    const batch = new T.InstancedMesh(first.geometry, first.material, objects.length);
+    batch.castShadow = batch.receiveShadow = true;
+    objects.forEach((obj, i) => {
+      batch.setMatrixAt(i, matrix.multiplyMatrices(local, obj.matrixWorld));
+      obj.removeFromParent();
+    });
+    parent.add(batch);
+  }
+}
+function clear(g) {
+  g.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+  });
+  g.clear();
+}
+
+export {
+  group,
+  matte,
+  felt,
+  mesh,
+  ball,
+  box,
+  tube,
+  ring,
+  loft,
+  surface,
+  forward,
+  star,
+  heart,
+  flower,
+  batchDetails,
+  clear,
+};

@@ -3,9 +3,12 @@ import { play } from './play.js';
 import { bindInput } from './input.js';
 import { loadState, saveState } from './save.js';
 import { interaction } from './progress.js';
-import { places, harbor, landing } from '../world/locations.js';
+import { places, harbor, landing, mine, boutique } from '../world/locations.js';
 import { maps } from '../features/map/map.js';
 import { mining } from '../features/mining/mine.js';
+import { names } from '../characters/motion.js';
+import { actionArt } from '../features/wardrobe/art.js';
+import { createShop } from '../features/wardrobe/shop.js';
 import { showMission } from '../features/rescue/mission.js';
 import { notify, updateHoney, updateHud, photograph } from '../ui/hud.js';
 import { bindSettings } from '../ui/settings.js';
@@ -17,17 +20,27 @@ export function startGame() {
     atlas = $('atlas'),
     settings = $('settings'),
     mission = $('mission'),
-    mineRoom = $('mineRoom');
-  const paused = () => atlas.open || settings.open || mission.open || mineRoom.open || document.hidden;
+    gestures = $('gestures'),
+    mineRoom = $('mineRoom'),
+    shopRoom = $('shopRoom');
+  const paused = () =>
+    atlas.open ||
+    settings.open ||
+    mission.open ||
+    gestures.open ||
+    mineRoom.open ||
+    shopRoom.open ||
+    document.hidden;
   const state = loadState();
   function save() {
     updateHoney(state);
-    saveState(state);
+    return saveState(state);
   }
-  const game = createScene(canvas);
+  const game = createScene(canvas, state.looks);
   const controls = play(game, state, notify, save);
   const map = maps(game.blocks, state, travel, close);
   const mineGame = mining(state, save, notify, close);
+  const shop = createShop(state, controls, save, notify, close);
   updateHoney(state);
   for (const i of state.got) game.jars[i].m.visible = false;
   let last = 0,
@@ -44,13 +57,15 @@ export function startGame() {
     if (settings.open) settings.close();
     if (atlas.open) atlas.close();
     if (mission.open) mission.close();
+    if (gestures.open) gestures.close();
     release();
+    dirty = true;
     canvas.focus({ preventScroll: true });
     lastMap = -1000;
   }
   function travel(i) {
     controls.travel(i);
-    if (i !== 'mine') notify((i === 'harbor' ? harbor : i === 'landing' ? landing : places[i]).name, 'pin');
+    if (i !== 'mine') notify(({ harbor, landing, boutique }[i] ?? places[i]).name, 'pin');
     lastMap = -1000;
     dirty = true;
   }
@@ -61,6 +76,13 @@ export function startGame() {
       return;
     }
     close();
+    if (dialog === gestures) {
+      if (!controls.canPose()) {
+        notify('先在陆地上站稳，再做动作吧', 'sprig');
+        return;
+      }
+      $('gestureTitle').textContent = state.rescued ? '和一二一起做动作' : '布布的动作';
+    }
     if (dialog === atlas) map.show();
     if (dialog === mission) showMission(state, { act, close, travel });
     dialog.showModal();
@@ -73,6 +95,10 @@ export function startGame() {
     if (action === 'mine') {
       mineGame.talk();
       dirty = true;
+    } else if (action === 'boutique') {
+      $('toast').classList.remove('shown');
+      shop.talk();
+      dirty = true;
     } else if (action === 'locked') open(mission);
     else {
       if (state.sailing) $('toast').classList.remove('shown');
@@ -80,11 +106,23 @@ export function startGame() {
       updateHud(state);
     }
   }
+  $('face').onclick = () => open(gestures);
+  // Paired nuzzling needs the fitting room's fixed side-by-side marks.
+  for (let id = 1; id <= 6; id++) {
+    const button = document.createElement('button');
+    button.innerHTML = actionArt(id) + names[id];
+    button.onclick = () => {
+      close();
+      controls.perform(id);
+    };
+    $('gestureList').append(button);
+  }
   $('loot').onclick = () => open(mission);
   $('interact').onclick = act;
   function resize() {
     game.resize(state.quality ? 0.69 : 1);
     mineGame.resize();
+    shop.resize();
     dirty = true;
   }
   bindSettings(state, {
@@ -102,7 +140,7 @@ export function startGame() {
     close();
   };
   document.querySelectorAll('.close').forEach((button) => (button.onclick = close));
-  for (const dialog of [atlas, settings, mission]) {
+  for (const dialog of [atlas, settings, mission, gestures]) {
     dialog.oncancel = (e) => {
       e.preventDefault();
       close();
@@ -119,11 +157,15 @@ export function startGame() {
 
   function shortcut(e) {
     if (state.sailing) return true;
+    if (shopRoom.open) {
+      shop.key(e);
+      return true;
+    }
     if (mineRoom.open) {
       mineGame.key(e);
       return true;
     }
-    const toggle = { KeyM: atlas, KeyJ: mission, Escape: settings }[e.code];
+    const toggle = { KeyM: atlas, KeyJ: mission, KeyB: gestures, Escape: settings }[e.code];
     if (toggle) {
       e.preventDefault();
       if (!e.repeat) {
@@ -147,6 +189,7 @@ export function startGame() {
   }
 
   function frame(now) {
+    if (shopRoom.open && !document.hidden) shop.frame(now);
     if (mineRoom.open && !document.hidden) mineGame.frame(now);
     if (!paused() || dirty) {
       if (!dirty && state.quality && last && now - last < 31) {
@@ -154,7 +197,12 @@ export function startGame() {
         return;
       }
       const dt = paused() || !last ? 0 : Math.min(0.085, Math.max(0, now - last) / 1000);
-      controls.frame(dt, +state.night, mineRoom.open && !$('mineChat').hidden);
+      const speaker = shopRoom.open
+        ? boutique.owner
+        : mineRoom.open && !$('mineChat').hidden
+          ? mine.owner
+          : null;
+      controls.frame(dt, +state.night, speaker);
       if (now - lastMap >= 65 || dirty) {
         map.refresh();
         updateHud(state);

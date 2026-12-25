@@ -1,3 +1,5 @@
+import { defaultLooks, palette } from '../../characters/looks.js';
+
 const { PI, sin, cos } = Math;
 const cacao = '#572e24',
   ink = '#321c1c',
@@ -39,13 +41,13 @@ function fade(c, top, bottom, a, b) {
   g.addColorStop(1, b);
   return g;
 }
-function eyes(c, t, x, y, r, joy = false) {
+function eyes(c, t, x, y, r) {
   const blink = Math.min(1, Math.abs((t % 4.1) - 2.8) * 12);
   for (const s of sides) {
     c.save();
     c.translate(x * s, y);
     c.scale(r / 5, r / 5);
-    if (joy || blink < 0.32) shape(c, joy ? 'M-5 0 Q0 -7 5 0' : 'M-4 0 Q0 1 4 0', null, ink, 2.9);
+    if (blink < 0.32) shape(c, 'M-4 0 Q0 1 4 0', null, ink, 2.9);
     else {
       c.scale(1, blink);
       oval(c, 0, 0, 5, 6.45, ink);
@@ -56,8 +58,8 @@ function eyes(c, t, x, y, r, joy = false) {
   }
 }
 // Helmet brim runs along y = 0. The little light pulses independently of the crank.
-function helmet(c, t, orange = false) {
-  const gold = fade(c, -39, 0, orange ? '#ffcf4f' : '#ffe977', orange ? '#ee7217' : '#f9a115');
+function helmet(c, t) {
+  const gold = fade(c, -39, 0, '#ffcf4f', '#ee7217');
   shape(c, 'M-38 -4 C-37 -25 -24 -37 0 -37 S37 -25 38 -4Z', gold, cacao, 3);
   shape(c, 'M-10 -18 L-8 -36 Q-8 -40 0 -40 T8 -36 L10 -18', gold, '#ac5415', 2);
   shape(c, 'M-5 -36 H3 M-29 -21 Q-26 -26 -18 -29', null, '#fff7b3', 3.3);
@@ -65,6 +67,9 @@ function helmet(c, t, orange = false) {
   for (const s of sides) oval(c, 29 * s, -11.5, 1.85, 1.85, '#ffd267');
   shape(c, 'M-41 -7 Q0 -12 41 -7 Q45 -5 43 -1 Q41 2 33 1 Q0 -2 -33 1 Q-46 2 -41 -7Z', gold, cacao, 3);
   shape(c, 'M-37 -5 L-18 -6.5', null, '#fff3ab', 2.7);
+  lamp(c, t);
+}
+function lamp(c, t) {
   oval(c, 0, -16, 15, 15, '#493645', cacao, 2);
   oval(c, 0, -16, 12.8, 12.8, fade(c, -29, -4, '#ffee9b', '#da8131'));
   oval(c, 0, -16, 10, 10, '#fff8a2', iron, 2);
@@ -75,27 +80,113 @@ function helmet(c, t, orange = false) {
   oval(c, 0, -16, 7.1, 7.1, '#fffef0');
 }
 
-function bearHead(c, t, gaze, joy) {
-  const fur = fade(c, -14, 40, '#eba460', '#b15e34');
-  for (const s of sides) {
-    oval(c, 38 * s, -7, 13.5, 14, '#d78242', cacao, 3);
-    oval(c, 38 * s, -7, 8.8, 9, '#ffaf7d', '#8c4027', 2.3);
+// Same slot order and colours as the 3D wardrobe. The lamp sits on a separate strap
+// so the chosen headpiece stays visible at work.
+const milk = '#fff6db',
+  honey = '#ffcb48';
+function daisy(c, x, y, size, color = milk) {
+  for (let i = 0; i < 5; i++) {
+    const a = (i * 2 * PI) / 5;
+    oval(c, x + sin(a) * size * 0.6, y - cos(a) * size * 0.6, size * 0.42, size * 0.42, color);
   }
-  shape(c, 'M-41 9C-41 -18 -26 -26 0 -26 C26 -26 41 -18 41 9 Q42 42 0 42 Q-42 42 -41 9Z', fur, cacao, 3.4);
+  oval(c, x, y, size * 0.38, size * 0.38, '#ffad32');
+}
+function bow(c, x, y, scale, color) {
   c.save();
-  c.translate(gaze * 3, joy ? -2 : 0);
-  for (const s of sides) oval(c, s * 29, 21, 6.3, 3.7, '#ff9578');
-  eyes(c, t, 19, 11, 4.9, joy);
-  oval(c, 0, 22, 17, 14, fade(c, 10, 36, '#fff0c9', '#ffd49e'));
-  shape(c, 'M-6 17 C-9 11 9 11 6 17 Q0 25 -6 17Z', ink);
-  oval(c, -2.2, 15.1, 1.96, 0.87, '#d68f6c');
-  if (joy) {
-    oval(c, 0, 25, 6.2, 5.1, ink);
-    oval(c, 0, 27.7, 4.3, 2.2, '#ff8271');
-  } else shape(c, 'M0 19 V23 M-8 23 Q-5 29 0 23 Q5 29 8 23', null, ink, 2.8);
+  c.translate(x, y);
+  c.scale(scale, scale);
+  for (const s of sides) {
+    c.save();
+    c.scale(s, 1);
+    shape(c, 'M2 0Q16 -16 16 -4V5Q16 15 2 3Z', color, cacao, 1.8);
+    line(c, 4, 1, 8, 0, '#6c222643', 2);
+    c.restore();
+  }
+  oval(c, 0, 1, 4.6, 4.9, color, cacao, 1.7);
   c.restore();
-  shape(c, 'M-39 2 Q0 -1 39 2 L40 7 Q0 3 -40 7Z', '#9c442f48');
-  helmet(c, t);
+}
+function hat(c, id, color) {
+  c.save();
+  c.translate(0, -37);
+  if (id === 1) {
+    c.rotate(-0.3);
+    bow(c, -22, -3, 1.1, color);
+  } else if (id === 2) {
+    c.rotate(-0.15);
+    oval(c, -5, -10, 3.4, 4.7, color, cacao, 1.8);
+    shape(c, 'M-36 1Q-42 -4 -31 -8Q-9 -18 20 -10Q38 -5 29 2Q16 12 -27 9Q-33 8 -36 1Z', color, cacao, 2.6);
+    shape(c, 'M-34 3 Q-8 7 29 0 Q19 10 -27 9Z', '#84373636');
+    shape(c, 'M-28 -5 Q-20 -9 -11 -9', null, '#fff9df90', 2.4);
+    daisy(c, 14, 2, 6);
+  } else if (id === 3) {
+    c.rotate(-0.15);
+    shape(c, 'M-17 -14L-7 -6L0 -18L7 -6L17 -14L13 2Q0 7 -13 2Z', color, cacao, 2);
+    for (const i of [-1, 0, 1]) oval(c, i * 17, i ? -14 : -18, 2.4, 2.4, color, cacao, 1.3);
+    shape(c, 'M0 0Q-7 -5 -4 -7Q-2 -9 0 -6Q2 -9 4 -7Q7 -5 0 0', '#ef4066');
+  } else if (id === 4) daisy(c, 29, 7, 13, color);
+  else if (id === 5) {
+    line(c, 0, -2, 0, -10, '#517343', 3);
+    shape(c, 'M0 -8Q-17 -5 -18 -17Q-5 -19 0 -9Q5 -19 18 -17Q17 -5 0 -8Z', color, cacao, 2);
+  }
+  c.restore();
+}
+function bearHead(c, t, gaze, joy, tired, look) {
+  const [, [piece, hatColor], [extra, accent]] = look;
+  const fur = fade(c, -36, 44, '#efb38c', '#d3906c');
+  for (const s of sides) {
+    oval(c, 36 * s, -31, 13.7, 14.1, fur, cacao, 2.9);
+    oval(c, 36 * s, -31, 8.7, 9.1, '#6b3d2c');
+  }
+  shape(
+    c,
+    'M-51 7C-51 -23 -31 -41 0 -41C31 -41 51 -23 51 7 C51 14 55 26 45 34 C34 45 -34 45 -45 34 C-55 26 -51 14 -51 7Z',
+    fur,
+    cacao,
+    3,
+  );
+  c.save();
+  c.translate(gaze * 4, joy ? -1.5 : 0);
+  for (const s of sides) {
+    oval(c, 34 * s, 23, 9.1, 9.3, '#ffc16b');
+    const x = 19 * s;
+    if (joy || Math.abs((t % 4.1) - 2.8) < 0.074) {
+      c.save();
+      c.translate(x, 11);
+      shape(c, 'M-5 0Q0 -7 5 0', null, ink, 2.7);
+      c.restore();
+    } else {
+      oval(c, x, 11, 5.1, tired ? 3.9 : 5.2, ink);
+      oval(c, x - 1.2, 9.2, 1.1, 1.1, '#fffaf3');
+    }
+  }
+  if (joy) {
+    oval(c, 0, 16, 4.2, 4.3, ink);
+    oval(c, 0, 18, 2.8, 1.7, '#ff7184');
+  }
+  if (tired) oval(c, 0, 15, 2.8, 3.3, ink);
+  else shape(c, 'M-5.9 12.6C-6 17 -1 17 0 13.4C1 17 6 17 5.9 12.6', null, ink, 2.45);
+  if (extra === 1 || extra === 2) {
+    const color = palette[accent];
+    shape(c, 'M-8 10Q0 6 8 10', null, color, 2.5);
+    for (const s of sides) {
+      line(c, s * 31, 11, s * 46, 13, color, 2.6);
+      oval(c, s * 19, 11, 12, extra === 1 ? 12 : 10, extra === 1 ? '#ffffff10' : ink, color, 2.5);
+      if (extra === 2) line(c, s * 19 - 6, 10, s * 19 - 2, 6, '#fff9', 2);
+    }
+  }
+  c.restore();
+  shape(c, 'M-49 -7Q0 -13 49 -7L47 -15Q0 -21 -47 -15Z', '#865038', cacao, 2.1);
+  c.save();
+  c.translate(gaze * 4, 0);
+  c.scale(0.75, 0.75);
+  lamp(c, t);
+  c.restore();
+  hat(c, piece, palette[hatColor]);
+  if (tired) {
+    c.translate(49, -21 + sin(t * 9) * 3);
+    shape(c, 'M0 -10Q13 6 0 6Q-12 6 0 -10Z', '#86e2ff', '#397798', 1.5);
+    oval(c, -2, 1, 1.3, 2, 'white');
+  }
 }
 function winch(c, spin) {
   const wood = fade(c, -26, -1, '#eb9949', '#a75125');
@@ -121,15 +212,82 @@ function winch(c, spin) {
   shape(c, 'M-10 -5 Q0 -11 10 -5 V1 H-10Z', '#7b7079', iron, 2.6);
   oval(c, 0, -1, 5, 3.2, '#35202a');
 }
-function arm(c, s, x, y) {
-  line(c, 21 * s, -37, x, y, cacao, 21);
-  line(c, 21 * s, -37, x, y, fade(c, -44, -22, '#e59252', '#b36032'), 15.4);
+const furColor = '#dfa07b';
+function arm(c, s, x, y, style, cloth) {
+  const a = 22 * s,
+    b = -47;
+  line(c, a, b, x, y, cacao, 21);
+  line(c, a, b, x, y, furColor, 15.6);
+  if (!style) return;
+  c.save();
+  c.translate(a, b);
+  c.rotate(Math.atan2(y - b, x - a));
+  const len = Math.hypot(y - b, x - a) * (style === 4 ? 0.74 : 0.45);
+  const sleeve = style >= 4 ? cloth : milk;
+  c.fillStyle = sleeve;
+  c.fillRect(-1, -10, len + 1, 20);
+  line(c, -1, -10, len, -10, cacao, 2.1);
+  line(c, -1, 10, len, 10, cacao, 2.1);
+  line(c, len, -10, len, 10, cacao, 1.8);
+  line(c, len - 3, -9, len - 3, 9, style === 5 ? cacao : cloth, 2);
+  c.restore();
+}
+function body(c, look, leftX, leftY, rightX, rightY, t) {
+  const [[style, clothId], , [extra, accent]] = look;
+  const cloth = palette[clothId],
+    accessory = palette[accent];
+  for (const s of sides) {
+    if (style === 5) {
+      c.save();
+      c.translate(22 * s, -48);
+      c.rotate(-s * 0.54);
+      oval(c, s * 15, 0, 18, 8.4, '#dbf8ff', '#5a4036', 2.2);
+      c.restore();
+    }
+    arm(c, s, s < 0 ? leftX : rightX, s < 0 ? leftY : rightY, style, cloth);
+  }
+  const shirt = style === 0 ? furColor : style >= 4 ? cloth : milk;
+  oval(c, 0, -34, 30, 30, shirt, cacao, 2.6);
+  if (style === 1 || style === 2) {
+    for (const s of sides) line(c, 17 * s, -60, 13 * s, -39, cloth, 6);
+    shape(c, 'M-21 -45Q0 -42 21 -45L22 -37L29 -35L28 -22H-28L-29 -35L-22 -37Z', cloth, '#5c383750', 1.6);
+    for (const s of sides) oval(c, s * 13, -42, 2.6, 2.6, honey, '#77432e80', 1.1);
+    if (style === 1) {
+      shape(c, 'M-5 -43Q0 -48 5 -43Q6 -36 0 -34Q-6 -36 -5 -43', '#f64151');
+      line(c, -3, -45, 3, -45, '#6fa645', 2.5);
+      for (const s of sides) daisy(c, s * 19, -31, 3.6);
+    } else {
+      shape(c, 'M-9 -39H9V-29L0 -26L-9 -29Z', null, '#4c322758', 1.3);
+      shape(c, 'M0 -38L2 -35L5 -34L3 -31L3 -28L0 -30L-3 -28L-3 -31L-5 -34L-2 -35Z', honey);
+    }
+  } else if (style === 3) {
+    shape(c, 'M-23 -55L0 -45L23 -55L23 -45L0 -37L-23 -45Z', cloth);
+    bow(c, 0, -40, 0.7, '#f2534a');
+    line(c, -28, -31, 28, -31, cloth, 2.7);
+  } else if (style === 4) {
+    for (const s of sides) line(c, 6 * s, -57, 9 * s, -40, milk, 2.3);
+    shape(c, 'M0 -30Q-8 -35 -5 -38Q-3 -40 0 -37Q3 -40 5 -38Q8 -35 0 -30', milk);
+  } else if (style === 5) {
+    for (const y of [-43, -30]) line(c, -27, y, 27, y, cacao, 6.6);
+    daisy(c, 0, -48, 7);
+  }
+  if (extra === 3) {
+    line(c, -23, -57, 14, -33, cacao, 3.1);
+    shape(c, 'M7 -42L27 -39L25 -25L5 -28Z', accessory, cacao, 1.7);
+    daisy(c, 16, -35, 4.5);
+  } else if (extra === 4) {
+    c.save();
+    c.translate(-23, -50);
+    c.rotate(0.06 * sin(t * 4));
+    shape(c, 'M0 0Q-20 4 -39 -7L-37 6Q-16 17 0 9Z', accessory, cacao, 2.5);
+    line(c, -32, -2, -31, 6, milk, 2);
+    c.restore();
+    shape(c, 'M-29 -56Q0 -49 29 -56L27 -45Q0 -36 -27 -45Z', accessory, cacao, 2.3);
+  } else if (extra === 5) bow(c, 0, -47, 0.85, accessory);
 }
 function paw(c, x, y) {
-  oval(c, x, y, 10.6, 10, fade(c, y - 10, y + 10, '#eca462', '#bf6634'), cacao, 2.7);
-  for (let i = 0; i < 2; i++) line(c, x - 3 + i * 5, y + 4, x - 3 + i * 5, y + 6, '#a45a34', 1.9);
+  oval(c, x, y, 10.3, 9.6, fade(c, y - 10, y + 10, '#efb38c', '#d3906c'), cacao, 2.5);
 }
-
 // Keep the handle in place when the reel changes direction or stops.
 const cranks = new WeakMap();
 function crank(c, t, phase) {
@@ -142,52 +300,37 @@ function crank(c, t, phase) {
 }
 
 /** Draw from the cable outlet at (0, 0), in the same coordinates as the hook. */
-export function drawMiner(c, t, phase = 'swing', angle = 0) {
-  const joy = phase === 'cheer',
+export function drawMiner(c, d, look = defaultLooks.bubu) {
+  const { t, phase, angle } = d;
+  const cheer = d.result === 'won',
+    joy = cheer || (d.burst && d.burst.points >= 100 && t - d.burst.t < 0.48),
+    tired = d.load?.type === 'stone',
     moving = phase === 'up' || phase === 'haul',
     spin = crank(c, t, phase),
     gaze = joy ? 0 : sin(angle),
-    lift = joy ? sin(t * 13) * 4 : 0,
+    lift = cheer ? sin(t * 13) * 4 : 0,
     handX = 56 + cos(spin) * 4,
     handY = -19 + sin(spin) * 10,
-    leftX = joy ? -53 : -36,
-    leftY = joy ? -56 + lift : -27;
+    leftX = cheer ? -55 : -36,
+    leftY = cheer ? -61 + lift : -27,
+    rightX = cheer ? 55 : handX,
+    rightY = cheer ? -61 - lift : handY;
   c.save();
-  c.lineCap = 'round';
-  c.lineJoin = 'round';
-  // Flowing scarf ends and body, behind the face.
+  c.lineCap = c.lineJoin = 'round';
+  body(c, look, leftX, leftY, rightX, rightY, t);
   c.save();
-  c.translate(-23, -51);
-  c.rotate(0.05 * sin(t * 4));
-  shape(c, 'M0 0 Q-20 4 -39 -7 L-37 6 Q-16 17 0 9Z', '#eb3325', cacao, 2.7);
-  shape(c, 'M-32 -2 L-31 6', null, '#ffcf43', 3.4);
-  c.restore();
-  oval(c, 0, -27, 29, 26, '#bf6432', cacao, 3);
-  oval(c, 0, -24, 20, 18, '#ffdcac');
-  arm(c, -1, leftX, leftY);
-  arm(c, 1, joy ? 53 : handX, joy ? -56 - lift : handY);
-  shape(
-    c,
-    'M-30 -53 Q0 -62 30 -53 Q32 -42 20 -40 Q-6 -23 -19 -40 Q-32 -41 -30 -53Z',
-    fade(c, -50, -32, '#ff5c35', '#c82128'),
-    cacao,
-    3,
-  );
-  shape(c, 'M-24 -46 Q-5 -39 13 -45', null, '#ff9261', 2.6);
-  c.save();
-  c.translate(gaze * 2, -96.5 + sin(t * 3) * 0.84 + (moving ? sin(spin) : 0));
-  c.rotate(gaze * 0.055 + (joy ? sin(t * 8) * 0.06 : 0));
-  bearHead(c, t, gaze, joy);
+  c.translate(gaze * 2, -103 + sin(t * 3) * 0.9 + (moving ? sin(spin) * 1.4 : 0) - lift);
+  c.rotate(gaze * 0.065 + (cheer ? sin(t * 8) * 0.06 : 0));
+  bearHead(c, t, gaze, joy, tired, look);
   c.restore();
   winch(c, spin);
   line(c, 47, -14, handX, handY, iron, 9);
   line(c, 47, -14, handX, handY, '#d89a4b', 4.6);
   line(c, handX - 5, handY, handX + 10, handY, iron, 8);
   paw(c, leftX, leftY);
-  paw(c, joy ? 53 : handX, joy ? -56 - lift : handY);
+  paw(c, rightX, rightY);
   c.restore();
 }
-
 /** 岩叔, matching the mole at the mine entrance. Origin at the portrait center. */
 export function drawBoss(c, t) {
   c.save();
@@ -227,6 +370,6 @@ export function drawBoss(c, t) {
   oval(c, 0, 20, 11, 8.5, fade(c, 12, 29, '#ffac8e', '#e95856'), '#773e35', 2.4);
   oval(c, -3.4, 16.7, 3.9, 1.6, '#ffddc7');
   c.scale(0.94, 0.93);
-  helmet(c, t, true);
+  helmet(c, t);
   c.restore();
 }

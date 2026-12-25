@@ -1,5 +1,6 @@
 import { honeySpots, places } from '../world/locations.js';
 import { floors } from '../features/mining/levels.js';
+import { copyLooks } from '../features/wardrobe/outfits.js';
 import { ready } from './progress.js';
 
 const storageKey = 'bubu-windbell-v1';
@@ -8,6 +9,7 @@ const storageKey = 'bubu-windbell-v1';
 export function loadState(storage) {
   const state = {
     got: new Set(),
+    looks: copyLooks(),
     mineHoney: 0,
     mineBest: 0,
     onIsland: false,
@@ -27,6 +29,7 @@ export function loadState(storage) {
     return state;
   }
   if (!save || typeof save !== 'object') return state;
+  state.looks = copyLooks(save.looks);
   if (Array.isArray(save.got)) {
     for (const i of save.got) if (Number.isInteger(i) && honeySpots[i]) state.got.add(i);
   }
@@ -52,6 +55,7 @@ export function saveState(state, storage) {
       storageKey,
       JSON.stringify({
         got: [...got],
+        looks: state.looks,
         seen: [...seen],
         night,
         quality,

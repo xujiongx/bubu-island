@@ -378,6 +378,14 @@ body:has(#mineRoom[open]) #hud {
     display: none;
   }
 }
+@media (max-width: 420px) {
+  #goalBadge svg {
+    display: none;
+  }
+  #goalBadge {
+    padding-inline: 0.65em;
+  }
+}
 @media (max-height: 545px) {
   #mineChat,
   #mineResult {

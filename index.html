@@ -21,9 +21,9 @@
       <div id="shade"></div>
       <div id="identity">
         <div id="profile">
-          <div id="face">
+          <button id="face" title="做动作 (B)" aria-label="做动作" aria-haspopup="dialog">
             <svg><use href="#portrait" /></svg>
-          </div>
+          </button>
           <div>
             <div id="name">
               布布<svg><use href="#sprig" /></svg>
@@ -56,7 +56,7 @@
         <span><kbd>W A S D</kbd> 移动</span><span><kbd>Shift</kbd> 奔跑</span><span><kbd>空格</kbd> 跳跃</span
         ><span
           ><svg><use href="#mouse" /></svg> 拖动视角</span
-        ><span><kbd>M</kbd> 地图</span><span><kbd>J</kbd> 主线</span>
+        ><span><kbd>M</kbd> 地图</span><span><kbd>J</kbd> 主线</span><span><kbd>B</kbd> 动作</span>
       </div>
       <div id="touch">
         <div id="joystick"><div id="stick"></div></div>
@@ -75,6 +75,12 @@
         <svg><use href="#jar" /></svg><span></span>
       </div>
     </div>
+    <dialog id="gestures" aria-labelledby="gestureTitle">
+      <button class="close" aria-label="关闭动作面板"><svg><use href="#cross" /></svg></button>
+      <h1 id="gestureTitle">做个动作</h1>
+      <div id="gestureList"></div>
+    </dialog>
+    <dialog id="shopRoom" aria-label="贝壳换装屋"></dialog>
     <dialog id="mineRoom" aria-labelledby="minerTitle">
       <section id="mineChat" class="mineCard">
         <button id="byeBoss" class="mineDismiss" aria-label="结束对话">
@@ -162,43 +168,7 @@
             <circle r="52" fill="#c2f9ff" stroke="#fff" stroke-width="2" />
             <circle r="48" stroke="#82d5ef" stroke-width="5" />
             <path d="M-41-17Q-34-35-18-41" stroke="white" stroke-width="6" />
-            <path
-              d="M-20 43Q-24 18 0 18Q24 18 20 43Q0 53-20 43Z"
-              fill="#fff2d2"
-              stroke="#8f5131"
-              stroke-width="2.8"
-            />
-            <path d="M-22 21Q-25 32 0 39Q27 31 22 21" fill="#169abe" stroke="#12618f" stroke-width="2" />
-            <circle cy="34" r="4" fill="#ffb723" />
-            <g fill="#d38a6b" stroke="#814932" stroke-width="4">
-              <circle cx="-30" cy="-13" r="8" />
-              <circle cx="30" cy="-13" r="8" />
-            </g>
-            <ellipse rx="34" ry="29" fill="#edc196" stroke="#814932" stroke-width="3" />
-            <ellipse rx="30" ry="23" cy="4" fill="#fff1cf" />
-            <g fill="#49291e">
-              <ellipse cx="-14" rx="3.7" ry="4.7" />
-              <ellipse cx="14" rx="3.7" ry="4.7" />
-              <ellipse cy="10" rx="3.2" ry="4" />
-            </g>
-            <g fill="white">
-              <circle cx="-15" cy="-2" r="1.2" />
-              <circle cx="13" cy="-2" r="1.2" />
-              <ellipse cx="-5" cy="8" rx="7" ry="5" />
-              <ellipse cx="5" cy="8" rx="7" ry="5" />
-            </g>
-            <ellipse cy="5" rx="4.4" ry="3.1" fill="#49291e" />
-            <g fill="#ff9e88">
-              <ellipse cx="-21" cy="7" rx="5" ry="2.8" />
-              <ellipse cx="21" cy="7" rx="5" ry="2.8" />
-            </g>
-            <path d="M-20 9l-15-3m16 6l-15 3m54-6l15-3m-16 6l15 3" stroke="#754438" stroke-width="1.4" />
-            <path
-              d="M-24-39L-17-30L-7-31L-12-21L-8-11L-20-15L-28-9L-28-20L-37-26L-26-29Z"
-              fill="#ffd448"
-              stroke="#e98b14"
-              stroke-width="2.4"
-            />
+            <g id="yierPortrait" transform="translate(-41.4 -36) scale(1.15)" stroke="#583529" stroke-width="2.25" />
             <path
               d="M-80-21l4 11 10 4-10 4-4 11-4-11-10-4 10-4ZM84-33l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"
               fill="#ffdb45"
@@ -219,6 +189,7 @@
       <button id="mineLink">
         <svg><use href="#pick" /></svg>去风车村挖矿赚蜂蜜 ›
       </button>
+      <button id="tailorLink" hidden>去贝壳换装屋找绒绒 ›</button>
     </dialog>
     <dialog id="atlas" aria-labelledby="maptitle">
       <button class="close" aria-label="关闭地图">
@@ -258,8 +229,8 @@
       ><button id="quality" class="option" aria-pressed="false">省电模式<i></i></button
       ><button id="tipsOpt" class="option" aria-pressed="true">操作提示<i></i></button>
       <p id="help">
-        方向键或 WASD 移动，按住 Shift 奔跑，空格跳跃。拖动旋转视角，滚轮缩放。靠近蜂蜜就能收集。按 M
-        打开地图，按 J 查看主线，靠近矿场主、码头或一二宝时按 F 互动。
+        方向键或 WASD 移动，按住 Shift 奔跑，空格跳跃。拖动旋转视角，滚轮缩放。按 B 或点布布头像做动作。靠近蜂蜜就能收集。按 M
+        打开地图，按 J 查看主线，靠近矿场主、码头、一二宝或绒绒时按 F 互动。登岛后可从地图前往贝壳换装屋。
       </p>
       <div id="actions">
         <button class="soft" id="home">回到草甸</button><button class="primary" id="resume">继续探索</button>

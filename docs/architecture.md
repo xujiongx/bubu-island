@@ -6,13 +6,16 @@
 
 ## 入口与运行流程
 
-[页面入口](../index.html) 提供画布和对话框。[main.js](../src/main.js) 插入 SVG 图标，显示加载画面后调用 [startGame()](../src/game/start.js)。它读取存档、创建场景，将同一份 `state` 交给角色控制、地图、矿场和界面，并启动主循环。
+[页面入口](../index.html) 提供画布和对话框。[main.js](../src/main.js) 插入 SVG 图标，显示加载画面后调用 [startGame()](../src/game/start.js)。它读取存档、创建场景，将同一份 `state` 交给角色控制、地图、矿场、换装屋和界面，并启动主循环。
 
 ```mermaid
 flowchart TD
   Entry["index.html → main.js"] --> Start["startGame · 组装与主循环"]
   Start --> Scene["场景与角色 · scene.js"]
   Start --> Play["输入与移动 · input.js / play.js"]
+  Start --> Shop["房主对话与试衣 · shop.js"]
+  Shop -->|确认穿搭| Play
+  Shop --> Preview["试衣镜与合照 · preview.js"]
   Start --> Mine["矿场对话与结算 · mine.js"]
   Start --> UI["地图、任务面板与界面提示"]
   Play --> Quest["航行、救援与跟随 · quest.js"]
@@ -24,7 +27,7 @@ flowchart TD
 ```
 
 - **探索时**，[input.js](../src/game/input.js) 把键鼠和触屏操作传给 [play.js](../src/game/play.js)。每帧先计算移动、碰撞、地点发现和蜂蜜拾取，再更新任务、角色动作、特效与镜头，最后由 [scene.js](../src/game/scene.js) 渲染。小地图和状态栏按较低频率刷新。
-- **打开面板时**，地图、设置、主线和矿场会暂停世界推进。窗口尺寸改变等情况仍可触发重绘。矿场打开且页面可见时，主循环继续调用 `mineGame.frame(now)`，由矿场自行管理对话、倒计时和暂停。
+- **打开面板时**，地图、设置、主线、动作面板、矿场和换装屋会暂停世界推进。窗口尺寸改变等情况仍可触发重绘。矿场打开且页面可见时，主循环继续调用 `mineGame.frame(now)`，由矿场自行管理对话、倒计时和暂停。换装屋也复用主循环，只有试衣期间才由 `shop.frame(now)` 推进预览角色。
 - **航行时**，角色移动与传送暂时锁定。[quest.js](../src/features/rescue/quest.js) 控制船、角色和镜头，靠岸后由 `play.js` 的 `arrive()` 切换岛屿、放置角色并保存。
 
 ## 按改动定位代码
@@ -36,7 +39,16 @@ flowchart TD
 | 地图、指引和传送 | [map.js](../src/features/map/map.js) | [底图绘制](../src/features/map/cartography.js) 与 `play.js` 的 `travel()` |
 | 主线和交互 | [进度判断](../src/game/progress.js)、[救援流程](../src/features/rescue/quest.js) | [任务面板](../src/features/rescue/mission.js)、[状态栏与按钮](../src/ui/hud.js)、[帆船和码头](../src/features/rescue/ship.js) |
 | 井下玩法与奖励 | [矿层配置](../src/features/mining/levels.js)、[抓钩计算](../src/features/mining/dig.js)、[对话与结算](../src/features/mining/mine.js) | [矿口外景](../src/features/mining/mineArt.js)、[井下绘制](../src/features/mining/digArt.js)、[存档](../src/game/save.js) |
+| 星贝岛换装屋 | [店面与碰撞](../src/features/wardrobe/house.js)、[绒绒](../src/features/wardrobe/tailor.js)、[交谈与穿搭](../src/features/wardrobe/shop.js) | [试衣镜](../src/features/wardrobe/preview.js)、[地图目标](../src/world/locations.js)、[图标与头像](../src/features/wardrobe/art.js)、[样式](../src/styles/wardrobe.css) |
 | 界面、图标和设置 | [页面结构](../index.html)、[界面逻辑](../src/ui/)、[样式入口](../src/styles/index.css) | 按钮与对话框通过元素 ID 绑定，改名时检查事件监听、样式和浏览器测试 |
+
+## 两只小熊如何共用模型与穿搭
+
+[角色骨架](../src/characters/bears.js)用同一套关节构造一二和布布。世界坐标、朝向、碰撞和同伴路线由 `play.js` 和 `quest.js` 管理。[动作模块](../src/characters/motion.js)只改变骨架内部的关节、表情和特效。行走、跳跃、游泳、乘船和被困会接管普通动作。获救后，点头像触发的动作也会传给一二。
+
+1. [位置配置](../src/world/locations.js)中的 `boutique` 分别定义传送落点、店面中心和房主位置。地图和任务面板仅在星贝岛提供入口。救援交互优先，和房主交谈不会消耗蜂蜜或修改救援状态。
+2. 进屋时，[穿搭校验](../src/features/wardrobe/outfits.js)逐项复制 `state.looks`。预览用独立的三维角色，首次进入时创建并复用渲染器。双人动作共享起始时间，贴贴使用固定的左右站位。合照将室内 SVG 与当前渲染帧绘入同一张 PNG。
+3. [服饰模块](../src/characters/wardrobe.js)按变化部位重建几何体，衣袖和裤脚跟随关节。确认时 `controls.dress()` 同步两只世界角色，再刷新头像并保存。返回岛上或重新下井时，井下布布也读取已确认的搭配。取消试衣直接丢弃副本。
 
 ## 矿场如何结算
 
@@ -64,6 +76,7 @@ flowchart TD
 | `got`、`seen` | 运行时为集合，保存时转为数组。读档过滤无效下标并去重，风铃草甸（下标 0）默认已发现。 |
 | `mineHoney`、`mineBest` | 保存累计奖励和最高通关层数。重新下井从第一层开始，已获得的蜂蜜保留。 |
 | `onIsland`、`rescued` | 分别表示身处星贝岛和已救出一二宝。只有蜂蜜达标才恢复这两个标记。航行途中刷新会回到出发岛。 |
+| `looks.bubu`、`looks.yier` | 每只按服装、头饰、配饰保存三组 `[款式下标, 颜色下标]`。旧存档采用[默认造型](../src/characters/looks.js)，损坏的款式或颜色单独回退。试穿、动作和旋转角度不保存。 |
 | `night`、`quality`、`tipsOpt` | 分别控制夜景、省电模式和操作提示。 |
 | 位置、体力、`sailing`、`target`、`tracking`、本次抓钩状态 | 不写入存档。加载时依所在岛屿确定出生位置，并根据主线进度重新计算指引。 |
 

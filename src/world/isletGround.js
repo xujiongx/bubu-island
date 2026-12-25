@@ -1,3 +1,6 @@
+import { boutique } from './locations.js';
+import { smooth } from '../shared/math.js';
+
 const { sin, cos, hypot } = Math;
 const cx = 127,
   cz = -48,
@@ -5,6 +8,17 @@ const cx = 127,
   count = 120,
   step = (2 * half) / count;
 const plateau = 1.36;
+const shopX = boutique.building.x - cx,
+  shopZ = boutique.building.z - cz;
+
+// Signed distance to the shop terrace. Coordinate space is local to Star Shell Island.
+export function terrace(x, z) {
+  return Math.max(Math.abs(x - shopX) - 3.8, Math.abs(z - shopZ - 0.68) - 3.2);
+}
+
+export function shopPath(x, z) {
+  return Math.max(Math.abs(x - shopX + 0.83 * smooth(-5, -1, z)) - 1.12, z, shopZ - z);
+}
 
 // Independent grid so the mainland's terrain and trail generation remain unchanged.
 function relief(x, z) {
@@ -20,7 +34,8 @@ function relief(x, z) {
     Math.min(1, depth * 0.3) *
     Math.min(1, Math.abs(z) * 0.37);
   const t = Math.min(1, Math.max(0, (hypot(x - 3, z) - 4) / 2.6));
-  return plateau + (Math.max(0.008, sand + dunes) - plateau) * t * t * (3 - 2 * t);
+  const slope = smooth(0, 1.8, Math.min(terrace(x, z), shopPath(x, z)));
+  return plateau + (Math.max(0.008, sand + dunes) - plateau) * t * t * (3 - 2 * t) * slope;
 }
 const samples = new Float32Array((count + 1) ** 2);
 for (let i = 0; i < samples.length; ++i)

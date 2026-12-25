@@ -15,7 +15,7 @@ export function mining(state, save, notify, close) {
     board = $('mineBoard'),
     chat = $('mineChat'),
     overlay = $('mineOverlay');
-  const painter = scenePainter(canvas),
+  const painter = scenePainter(canvas, () => state.looks.bubu),
     face = $('bossFace').getContext('2d');
   let dig,
     mode = 'idle',

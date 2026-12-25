@@ -1,5 +1,5 @@
 import { region } from '../../world/land.js';
-import { honeySpots, places, harbor, mine, landing, friend } from '../../world/locations.js';
+import { honeySpots, places, harbor, mine, landing, friend, boutique } from '../../world/locations.js';
 import { near, ready, interaction, honeyTotal } from '../../game/progress.js';
 import { mainland, island, disk, poly, landscape, voyage } from './cartography.js';
 
@@ -13,7 +13,7 @@ const jetty = {
   label: [19, 34],
   text: '回到木栈桥尽头，乘船返回风铃岛。',
 };
-const clearing = { ...friend, id: 'friend', label: [62, 34] };
+const clearing = { ...friend, id: 'friend', label: [69, 33] };
 const minePin = {
   ...mine,
   id: 'mine',
@@ -21,7 +21,13 @@ const minePin = {
   text: '风车村北边的地下矿场。找矿场主岩叔聊聊，下井挖矿赚蜂蜜。',
 };
 mainPins.push(dock, minePin);
-const islandPins = [jetty, clearing];
+const shop = {
+  ...boutique,
+  id: 'boutique',
+  label: [44, 14],
+  text: '星贝岛北边的海滨小店。和房主绒绒聊聊，给一二和布布搭配新衣服。',
+};
+const islandPins = [jetty, clearing, shop];
 const jars = honeySpots.map(([x, z]) => ({ x, z, name: '蜂蜜' }));
 
 export function maps(blocks, state, travel, close) {
@@ -48,6 +54,7 @@ export function maps(blocks, state, travel, close) {
     return closest;
   }
   function unlocked(p) {
+    if (p === shop) return state.onIsland;
     if (p === minePin) return !state.onIsland;
     if (p === dock || p === jetty) return ready(state) && (p === jetty) === !!state.onIsland;
     return p !== clearing && !state.onIsland && state.seen.has(p.id);
@@ -256,7 +263,13 @@ export function maps(blocks, state, travel, close) {
   }
   let last = '';
   function refresh() {
-    const name = state.sailing ? '薄荷海' : state.onIsland ? landing.name : region(state.x, state.z);
+    const name = state.sailing
+      ? '薄荷海'
+      : state.onIsland
+        ? near(state, boutique) < 4
+          ? boutique.name
+          : landing.name
+        : region(state.x, state.z);
     if (name !== last) {
       $('region').textContent = name;
       last = name;
@@ -269,6 +282,7 @@ export function maps(blocks, state, travel, close) {
       !p ||
       distance < 1.2 ||
       (p === minePin && interaction(state) === 'mine') ||
+      (p === shop && interaction(state) === 'boutique') ||
       (p === clearing && interaction(state) === 'rescue') ||
       ((p === dock || p === jetty) && !!interaction(state));
     if (!el.hidden) {

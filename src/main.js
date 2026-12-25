@@ -1,7 +1,9 @@
 import icons from './ui/icons.svg?raw';
+import { updatePortraits } from './features/wardrobe/art.js';
 import { startGame } from './game/start.js';
 
 document.body.insertAdjacentHTML('afterbegin', icons);
+updatePortraits();
 
 // Allow the splash to paint before setting up terrain and WebGL.
 const splash = document.getElementById('splash');
