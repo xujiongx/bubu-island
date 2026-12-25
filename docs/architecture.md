@@ -1,6 +1,6 @@
 # 布布的风铃岛 · 项目架构说明
 
-[返回 README](../README.md) · [需求开发进度](development-progress.md)
+[返回 README](../README.md) · [需求开发进度](development-progress.md) · [游戏扩展开发约定](development-guidelines.md)
 
 游戏在浏览器里运行，使用原生 JavaScript 模块。Three.js 负责可探索的三维世界，Canvas 2D 绘制地图和井下抓钩小游戏，HTML 与 CSS 负责对话、任务和操作界面。进度保存在当前浏览器的 `localStorage` 中。运行游戏无需后端服务。
 

@@ -2,7 +2,7 @@
 
 操控小熊布布探索风铃岛，收集蜂蜜，跟着矿场主岩叔下井，乘船去星贝岛救出一二宝。游戏使用 HTML、JavaScript 和 Three.js，所有模型、地形、贴图、天空和小地图均由代码生成。浏览器需要支持 WebGL 2。
 
-[项目架构说明](docs/architecture.md) · [需求开发进度与验收记录](docs/development-progress.md)
+[项目架构说明](docs/architecture.md) · [需求开发进度与验收记录](docs/development-progress.md) · [游戏扩展开发约定](docs/development-guidelines.md)
 
 ## 启动游戏
 
