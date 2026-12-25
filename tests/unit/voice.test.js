@@ -36,3 +36,22 @@ test('the same hum has a lower pitch for Bubu and a higher pitch for Yier', () =
   assert.ok(Math.abs(pitch('bubu') - 285) < 20);
   assert.ok(Math.abs(pitch('yier') - 365) < 20);
 });
+
+test('jump exertions are short breaths, much quieter and less periodic than a spoken greeting', () => {
+  function energy(samples) {
+    return samples.reduce((sum, x) => sum + x * x, 0);
+  }
+  for (const actor of ['bubu', 'yier']) {
+    for (let take = 0; take < 3; take++) {
+      const puff = synthesize(actor, 'hop', '', take);
+      assert.ok(puff.length < sampleRate * 0.16);
+      const power = energy(puff);
+      assert.ok(power < 0.16 * energy(synthesize(actor, 'hello', '', take)));
+      for (let lag = Math.floor(sampleRate / 500); lag < sampleRate / 200; lag++) {
+        let similarity = 0;
+        for (let i = lag; i < puff.length; i++) similarity += puff[i] * puff[i - lag];
+        assert.ok(similarity < 0.55 * power);
+      }
+    }
+  }
+});

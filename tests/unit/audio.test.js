@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { synthesize, sampleRate } from '../../src/audio/synthesis.js';
 import { effect, ambience, environment, footstep } from '../../src/audio/effects.js';
+import { createVoice } from '../../src/audio/voice.js';
 import { createScore, instrument } from '../../src/audio/score.js';
 import { localVoice, createNarrator } from '../../src/audio/dialogue.js';
 
@@ -88,4 +89,101 @@ test('weather, shore distance and foot contact change the environmental mix', ()
   assert.equal(footstep({ ...player, z: 9 }, {}), 'wood');
   assert.equal(footstep({ ...player, climbing: true }, {}), 'climb');
   assert.equal(footstep({ ...player, swim: true }, {}), 'splash');
+});
+
+test('ground contact has four deterministic takes with different timbres for each surface', () => {
+  for (const surface of ['grass', 'path', 'wood']) {
+    for (const cue of [surface, 'jump', 'land']) {
+      const baseline = effect(cue, 0, surface)[0];
+      assert.deepEqual(baseline, effect(cue, 0, surface)[0]);
+      for (let i = 1; i < 4; i++) {
+        const wave = effect(cue, i, surface)[0];
+        assert.notDeepEqual(wave, baseline);
+        assert.ok(wave.every((value) => Math.abs(value) < 0.55));
+        assert.equal(Math.abs(wave[0]), 0);
+        assert.equal(Math.abs(wave.at(-1)), 0);
+      }
+    }
+  }
+  for (const cue of ['land', 'jump']) {
+    const soft = effect(cue, 1, 'grass');
+    const hard = effect(cue, 1, 'wood');
+    assert.notDeepEqual(soft, hard);
+    assert.ok(soft[0].length > hard[0].length);
+  }
+});
+
+test('both players can land and walk in sync, repeated jumps play only one breath', (t) => {
+  const events = [];
+  const node = () => ({ connect() {}, disconnect() {}, gain: { setTargetAtTime() {} } });
+  const context = {
+    state: 'running',
+    currentTime: 0,
+    createGain: node,
+    createDynamicsCompressor: () => ({
+      ...node(),
+      threshold: {},
+      knee: {},
+      ratio: {},
+      attack: {},
+      release: {},
+    }),
+    createBuffer: (_, length, rate) => ({ duration: length / rate, copyToChannel() {} }),
+    createBufferSource: () => ({
+      ...node(),
+      playbackRate: {},
+      connect(level) {
+        this.level = level;
+      },
+      start() {
+        events.push([this.bubuCue, this.level.gain.value, this.buffer]);
+      },
+      stop() {},
+    }),
+  };
+  globalThis.document = { hidden: false, addEventListener() {} };
+  globalThis.window = {
+    addEventListener() {},
+    AudioContext: function () {
+      return context;
+    },
+  };
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.window;
+  });
+  const voice = createVoice(true, false);
+  voice.unlock();
+  const a = { x: 0, y: 0, z: 32, speed: 4, airborne: false };
+  const b = { ...a, x: 2 };
+  function tick() {
+    voice.update(a, { rain: 0, wind: 0 }, { indoor: true, partner: b });
+    context.currentTime += 0.3;
+  }
+  tick();
+  a.z = b.z = 30.6;
+  tick();
+  const steps = events.filter(([cue]) => cue === 'wood');
+  assert.equal(steps.length, 2);
+  assert.notEqual(steps[0][2], steps[1][2]);
+  voice.jump('yier');
+  voice.jump();
+  assert.equal(events.filter(([cue]) => cue === 'jump').length, 2);
+  assert.equal(events.filter(([cue]) => cue === 'hop').length, 1);
+  a.airborne = b.airborne = true;
+  a.y = 0.2;
+  b.y = 2;
+  tick();
+  a.y = b.y = 0;
+  a.airborne = b.airborne = false;
+  tick();
+  const lands = events.filter(([cue]) => cue === 'land');
+  assert.equal(lands.length, 2);
+  assert.ok(lands[0][1] < lands[1][1]);
+  voice.jump();
+  assert.equal(events.filter(([cue]) => cue === 'hop').length, 1);
+  voice.setEffects(false);
+  const count = events.length;
+  voice.jump();
+  assert.equal(events.length, count);
 });

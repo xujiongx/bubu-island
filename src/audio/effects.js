@@ -3,93 +3,14 @@ import { bridges, road, shore } from '../world/land.js';
 import { isletGround } from '../world/isletGround.js';
 import { harbor, landing } from '../world/locations.js';
 import { sampleRate } from './synthesis.js';
+import { foley } from './foley.js';
 
 // Layer a pitched transient with friction, a second impact, and/or a ringing
 // overtone. Times in seconds, frequencies in Hz. No downloaded audio assets.
 const gestures = {
-  open: (tone, air) => {
-    air(0, 0.13, 0.21, 0.22);
-    tone(0.02, 0.17, 430, 740, 0.15);
-  },
-  close: (tone, air) => {
-    air(0, 0.13, 0.32, 0.16);
-    tone(0, 0.12, 570, 345, 0.12);
-  },
   map: (tone, air) => {
     air(0, 0.15, 0.52, 0.46);
     air(0.064, 0.19, 0.35, 0.29);
-  },
-  switch: (tone, air) => {
-    air(0, 0.043, 0.7, 0.81);
-    tone(0.033, 0.052, 760, 560, 0.46);
-  },
-  photo: (tone, air) => {
-    air(0, 0.055, 0.74, 0.87);
-    tone(0.032, 0.08, 1200, 340, 0.27);
-    air(0.084, 0.12, 0.62, 0.53);
-  },
-  door: (tone, air) => {
-    tone(0, 0.13, 570, 321, 0.24);
-    air(0, 0.125, 0.53, 0.28);
-    tone(0.072, 0.37, 143, 86, 0.39);
-    air(0.11, 0.28, 0.55, 0.12);
-  },
-  jump: (_, air) => air(0, 0.18, 0.35, 0.31),
-  ball: (tone, air) => {
-    air(0, 0.049, 0.44, 0.43);
-    tone(0, 0.17, 181, 107, 0.51);
-    tone(0.008, 0.13, 386, 235, 0.14);
-  },
-  crate: (tone, air) => {
-    air(0, 0.087, 0.58, 0.62);
-    tone(0, 0.22, 125, 94, 0.4);
-    tone(0.013, 0.16, 274, 258, 0.21);
-    air(0.047, 0.16, 0.26, 0.21);
-  },
-  grass: (tone, air) => {
-    tone(0, 0.102, 124, 71, 0.29);
-    air(0, 0.13, 0.39, 0.23);
-    air(0.035, 0.12, 0.12, 0.56);
-  },
-  path: (tone, air) => {
-    tone(0, 0.113, 146, 69, 0.33);
-    air(0, 0.108, 0.47, 0.35);
-    air(0.063, 0.048, 0.21, 0.54);
-  },
-  wood: (tone, air) => {
-    tone(0, 0.16, 177, 126, 0.37);
-    tone(0.009, 0.116, 450, 384, 0.18);
-    air(0, 0.12, 0.31, 0.31);
-  },
-  climb: (tone, air) => {
-    air(0, 0.21, 0.44, 0.29);
-    tone(0.06, 0.11, 210, 170, 0.23);
-  },
-  land: (tone, air) => {
-    tone(0, 0.17, 178, 64, 0.48);
-    air(0, 0.2, 0.65, 0.22);
-    air(0.066, 0.16, 0.34, 0.25);
-  },
-  splash: (tone, air, random) => {
-    air(0, 0.37, 0.73, 0.25);
-    air(0.102, 0.3, 0.29, 0.38);
-    for (let i = 0; i < 9; i++) {
-      const hz = 180 + random() * 680;
-      tone(0.27 * random(), 0.13, hz, hz * 1.74, 0.125);
-    }
-  },
-  hook: (tone, air) => {
-    air(0, 0.32, 0.26, 0.37);
-    for (let i = 0; i < 4; i++) tone(i * 0.056, 0.081, 1390 - i * 95, 930 - i * 72, 0.21);
-  },
-  ore: (tone, air) => {
-    air(0, 0.076, 0.54, 0.71);
-    tone(0, 0.37, 1324, 1318, 0.26);
-    tone(0.052, 0.39, 1975, 1975, 0.11);
-  },
-  drop: (tone, air) => {
-    tone(0, 0.19, 451, 84, 0.24);
-    air(0.16, 0.18, 0.64, 0.16);
   },
   honey: (tone) => {
     tone(0, 0.106, 590, 1080, 0.29);
@@ -119,7 +40,8 @@ const gestures = {
   },
 };
 
-export function effect(name) {
+export function effect(name, take = 0, surface) {
+  if (!gestures[name]) return foley(name, take, surface);
   const random = seed(925);
   const layers = [];
   const tone = (...args) => layers.push(args);
@@ -195,14 +117,14 @@ export function environment({ x, z, sailing, swim }, { night, rain, wind }, { in
     accent: mine
       ? 'drip'
       : indoor
-      ? null
-      : rain > 0.35
-      ? 'drip'
-      : night
-      ? 'cricket'
-      : wind > 0.51
-      ? 'chime'
-      : 'bird',
+        ? null
+        : rain > 0.35
+          ? 'drip'
+          : night
+            ? 'cricket'
+            : wind > 0.51
+              ? 'chime'
+              : 'bird',
   };
 }
 

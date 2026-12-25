@@ -1,6 +1,5 @@
 import * as T from 'three';
 import { Sculpture } from '../../render/art.js';
-import { keepInView, focusPoint } from '../../render/sight.js';
 import { PI, TAU, cos, sin, seed } from '../../shared/math.js';
 import { furnish } from './furniture.js';
 
@@ -201,7 +200,6 @@ export function createInterior(house, night = false) {
     walls = [],
     animators = [];
   const mat = new T.MeshLambertMaterial({ vertexColors: true });
-  mat.onBeforeCompile = keepInView;
   const solid = new T.MeshLambertMaterial({ vertexColors: true });
   const hemi = new T.HemisphereLight(0xfff5dd, 0xe9b48d, 1.57);
   const sun = new T.DirectionalLight(0xffebc4, 1.82);
@@ -281,8 +279,6 @@ export function createInterior(house, night = false) {
     scene,
     blocks,
     frame(camera, player, t, currentNight) {
-      focusPoint.value.copy(player);
-      focusPoint.value.y += 1;
       for (const { mesh, dx, dz, radius, kind, width } of walls) {
         // Windows and portholes have baked vertex colours. Refresh just those
         // panels if the player switches the time of day without leaving the room.

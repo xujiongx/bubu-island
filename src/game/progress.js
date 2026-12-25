@@ -5,21 +5,21 @@ import { boutique, mine, harbor, landing, friend, honeySpots } from '../world/lo
 export const honeyTotal = (s) => s.got.size + (s.mineHoney ?? 0);
 export const ready = (s) => honeyTotal(s) >= honeySpots.length;
 export const near = (s, p) => Math.hypot(s.x - p.x, s.z - p.z);
-export function interaction(s) {
+export function interaction(s, actor = s) {
   if (s.room) return 'leave';
-  if (s.sailing || s.climbing || s.airborne) return null;
-  if (doorAt(s)) return 'enter';
+  if (s.sailing || actor.climbing || actor.airborne) return null;
+  if (doorAt(actor)) return 'enter';
   if (
     !s.onIsland &&
-    !s.swim &&
-    (near(s, mine.owner) < 3.7 ||
-      (near(s, mine.mouth) < 4.8 && s.z > mine.mouth.z && Math.abs(s.x - mine.x) < 2.4))
+    !actor.swim &&
+    (near(actor, mine.owner) < 3.7 ||
+      (near(actor, mine.mouth) < 4.8 && actor.z > mine.mouth.z && Math.abs(actor.x - mine.x) < 2.4))
   )
     return 'mine';
-  if (s.onIsland && !s.rescued && ready(s) && near(s, friend) < 4.6) return 'rescue';
-  if (s.onIsland && !s.swim && near(s, boutique.owner) < 3.3) return 'boutique';
+  if (s.onIsland && !s.rescued && ready(s) && near(actor, friend) < 4.6) return 'rescue';
+  if (s.onIsland && !actor.swim && near(actor, boutique.owner) < 3.3) return 'boutique';
   const pier = s.onIsland ? landing : harbor;
-  if (Math.abs(s.z - pier.z) > 1.65 || near(s, pier) > 2.65 || s.swim) return null;
+  if (Math.abs(actor.z - pier.z) > 1.65 || near(actor, pier) > 2.65 || actor.swim) return null;
   if (!ready(s)) return 'locked';
   return s.onIsland ? 'return' : 'depart';
 }

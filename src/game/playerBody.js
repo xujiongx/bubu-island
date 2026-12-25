@@ -5,8 +5,8 @@ import { moveWithinWorld, resolveSolids } from './collision.js';
 // A kinematic character can follow the exact triangle height under its feet,
 // while the rigid-body world uses its displacement to push loose objects.
 export const gravity = 18.7;
-export function createPlayerBody(s, blocks, ladder, onJump) {
-  const climb = createClimbing(s, blocks, ladder);
+export function createPlayerBody(s, blocks, ladder, onJump, rigScale) {
+  const climb = createClimbing(s, blocks, ladder, rigScale);
   let vx = 0,
     vz = 0,
     vy = 0,

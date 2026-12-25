@@ -30,26 +30,41 @@ export const actionLabels = {
   return: '乘船回风铃岛',
   rescue: '用蜂蜜救出一二宝',
 };
-export function updateHud(state) {
-  const action = interaction(state);
+export function updateHud(state, partner) {
+  const first = interaction(state);
+  const second = !first && partner && interaction(state, partner);
+  const action = first || second;
   $('interact').hidden = !action;
   const text = (id, value) => {
     if ($(id).textContent !== value) $(id).textContent = value;
   };
-  if (action) text('actionText', action === 'enter' ? '进入' + doorAt(state).name : actionLabels[action]);
-  const climb = !action && !state.sailing && (state.canClimb || state.climbing);
+  if (action) {
+    const label = action === 'enter' ? '进入' + doorAt(second ? partner : state).name : actionLabels[action];
+    text('actionText', second ? 'P2 · ' + label : label);
+    $('interact').querySelector('kbd').textContent = second || state.pad1 ? 'X' : 'F';
+  }
+  const actor = state.canClimb || state.climbing ? state : partner;
+  const climb = !action && !state.sailing && !!(actor?.canClimb || actor?.climbing);
   $('climbHint').hidden = !climb;
+  $('climbHint').classList.toggle('gripping', !!actor?.climbing);
   const jump = $('jump');
-  jump.classList.toggle('climb', !!climb);
-  jump.setAttribute('aria-label', state.climbing ? '跳离' : climb ? '攀爬' : '跳跃');
+  jump.classList.toggle('climb', climb && actor === state);
+  jump.setAttribute('aria-label', state.climbing ? '跳离' : climb && actor === state ? '攀爬' : '跳跃');
   if (climb) {
-    const key = matchMedia('(pointer: coarse)').matches || innerWidth <= 760 ? '点跳跃' : '按空格';
-    const ladder = state.climbKind === 'ladder';
+    const key =
+      actor === partner
+        ? 'P2 按 A '
+        : state.pad1
+          ? '按 A '
+          : matchMedia('(pointer: coarse)').matches || innerWidth <= 760
+            ? '点跳跃'
+            : '按空格';
+    const ladder = actor.climbKind === 'ladder';
     text(
       'climbHint',
-      state.climbing
+      actor.climbing
         ? (ladder ? '前后上下，到顶登台' : '前后上下，左右绕树') + ' · ' + key + '跳离'
-        : key + (state.canDescend ? '沿梯子下去' : ladder ? '爬上瞭望台' : '爬树'),
+        : key + (actor.canDescend ? '沿梯子下去' : ladder ? '爬上瞭望台' : '爬树'),
     );
   }
   $('hud').classList.toggle('sailing', state.sailing);
@@ -60,6 +75,7 @@ export function updateHud(state) {
     state.rescued ? '主线完成' : state.onIsland ? '解开泡泡' : ready(state) ? '前往码头' : '拯救一二宝',
   );
   $('fill').style.transform = 'scaleX(' + state.energy + ')';
+  if (partner) $('partnerFill').style.transform = 'scaleX(' + partner.energy + ')';
 }
 
 export function savePhoto(canvas, title) {

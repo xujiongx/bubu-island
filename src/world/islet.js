@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { Sculpture } from '../render/art.js';
 import { seed, smooth } from '../shared/math.js';
-import { keepInView } from '../render/sight.js';
 import { soil } from '../render/soil.js';
 import { timber } from './surfaces.js';
 import { cx, cz, half, count, plateau, samples, isletGround, terrace, shopPath } from './isletGround.js';
@@ -280,10 +279,7 @@ export function createIslet(scene, blocks, atmosphere) {
       );
   }
   const leafMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  leafMat.onBeforeCompile = (shader) => {
-    keepInView(shader);
-    rustle(shader);
-  };
+  leafMat.onBeforeCompile = rustle;
   const canopy = new T.Mesh(leafGeo, leafMat);
   canopy.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
   canopy.customDepthMaterial.onBeforeCompile = rustle;

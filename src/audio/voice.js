@@ -15,9 +15,8 @@ export function createVoice(enabled, music = true, effects = true, narration = t
     take = 0,
     dialogue = false;
   let nextScene = 0,
-    nextAccent = 0,
-    previous,
-    distance = 0;
+    nextAccent = 0;
+  const walkers = { bubu: null, yier: null };
   const layers = new Map(),
     cooldown = new Map();
   const score = createScore((cue, when, volume, rate) => {
@@ -55,8 +54,8 @@ export function createVoice(enabled, music = true, effects = true, narration = t
     mixer?.stop('effects');
     layers.clear();
     cooldown.clear();
-    nextScene = nextAccent = distance = 0;
-    previous = null;
+    nextScene = nextAccent = 0;
+    walkers.bubu = walkers.yier = null;
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -76,7 +75,8 @@ export function createVoice(enabled, music = true, effects = true, narration = t
       const key = dialogue ? null : who + '/' + what + '/' + variant;
       const sound = mixer.buffer(key, () => [synthesize(who, what, text, variant)]);
       const rate = 0.979 + 0.042 * Math.random();
-      return mixer.play('voice', what, sound, dialogue ? 0.78 : 0.85, rate, when).end;
+      const volume = what === 'hop' ? 0.3 : dialogue ? 0.71 : 0.74;
+      return mixer.play('voice', what, sound, volume, rate, when).end;
     }
     const end = speak(actor, line);
     if (reply) speak(other[actor], reply, end + 0.117);
@@ -96,13 +96,21 @@ export function createVoice(enabled, music = true, effects = true, narration = t
     }
     return mixer?.mouth() ?? 0;
   }
-  function sfx(name, volume = 0.42) {
+  function sfx(name, volume = 0.42, actor, surface) {
     if (!effects || !mixer || document.hidden) return;
     const now = context.currentTime;
-    if (now < (cooldown.get(name) ?? 0)) return;
-    cooldown.set(name, now + 0.085);
-    const sound = mixer.buffer('effect/' + name, () => effect(name));
-    mixer.play('effects', name, sound, volume, 0.942 + 0.116 * Math.random());
+    // Two feet can hit the same surface in the same frame. Give each bear its
+    // own cooldown, sharing a bounded cache of four takes per movement cue.
+    const id = actor ? actor + '/' + name : name;
+    const previous = cooldown.get(id);
+    if (previous && now < previous.until) return;
+    const first = actor === 'yier' ? 2 : 0;
+    const variant = actor && previous ? (previous.variant + 1) % 4 : first;
+    cooldown.set(id, { until: now + 0.085, variant });
+    const key = ['effect', name, surface, variant].join('/');
+    const sound = mixer.buffer(key, () => effect(name, variant, surface));
+    const pitch = actor === 'yier' ? 1.08 : 1;
+    mixer.play('effects', name, sound, volume, pitch * (0.968 + 0.064 * Math.random()));
   }
   function landscape(now, state, weather, options) {
     const mix = environment(state, weather, options);
@@ -120,33 +128,31 @@ export function createVoice(enabled, music = true, effects = true, narration = t
       nextAccent = now + 2.4 + Math.random() * 5.5;
     }
   }
-  function steps(state, options) {
-    const { x, y, z } = options.position ?? state;
-    const { sailing, swim, climbing, speed } = state;
-    const { airborne, paused } = options;
-    const p = previous;
-    previous = { x, y, z, swim, airborne, climbing };
-    if (!p || paused || sailing || airborne) {
-      distance = 0;
-      return;
-    }
-    const moved = Math.hypot(x - p.x, z - p.z, climbing ? y - p.y : 0);
-    if (moved > 2) {
-      distance = 0;
-      return;
-    }
-    if (climbing && !p.climbing) {
-      sfx('climb');
-      distance = 0;
+  function steps(actor, state, position, options, volume) {
+    const p = walkers[actor];
+    const { x, z, y = 0 } = position;
+    const { speed = 0, climbing, swim } = state;
+    const airborne = actor === 'bubu' ? (options.airborne ?? state.airborne) : state.airborne;
+    const moved = p ? Math.hypot(x - p.x, z - p.z, climbing ? y - p.y : 0) : Infinity;
+    const surface = footstep(state, options);
+    const current = { x, y, z, swim, climbing, airborne, surface, distance: 0, apex: y };
+    walkers[actor] = current;
+    if (!p || moved > 2) return;
+    if (airborne) {
+      current.apex = Math.max(p.apex, y);
+    } else if (climbing && !p.climbing) {
+      sfx('climb', 0.21 * volume, actor);
     } else if (p.airborne || p.swim !== swim) {
-      sfx(swim || p.swim ? 'splash' : 'land', 0.36);
-      distance = 0;
+      // A step off a curb should not sound like a drop from a tree.
+      const impact = Math.min(1, Math.sqrt(Math.max(0, p.apex - y) / 3));
+      if (swim || p.swim) sfx('splash', volume * (0.24 + 0.12 * impact), actor);
+      else sfx('land', volume * (0.16 + 0.23 * impact), actor, surface);
     } else {
-      distance += moved;
       const stride = climbing ? 0.59 : swim ? 1.85 : speed > 5 ? 1.68 : 1.31;
-      if (distance >= stride) {
-        distance %= stride;
-        sfx(footstep(state, options), speed > 5 ? 0.25 : 0.2);
+      current.distance = p.distance + moved;
+      if (current.distance >= stride) {
+        current.distance %= stride;
+        sfx(surface, volume * (0.108 + 0.11 * Math.min(1, speed / 7.6)), actor);
       }
     }
   }
@@ -164,10 +170,20 @@ export function createVoice(enabled, music = true, effects = true, narration = t
         landscape(now, state, weather, options);
         nextScene = now + 0.15;
       }
-      steps(state, options);
+      const { partner, paused, position } = options;
+      if (paused || state.sailing) walkers.bubu = walkers.yier = null;
+      else {
+        const player = position ?? state;
+        steps('bubu', state, player, options, partner ? 0.85 : 1);
+        if (partner) {
+          const distance = Math.hypot(player.x - partner.x, player.z - partner.z);
+          steps('yier', partner, partner, options, 0.81 / (1 + 0.009 * distance ** 2));
+        } else walkers.yier = null;
+      }
     }
   }
   return {
+    unlock,
     update,
     talk,
     speaking,
@@ -214,16 +230,20 @@ export function createVoice(enabled, music = true, effects = true, narration = t
       if (!id) return stop();
       say(actor, gestures[id], gestures[partnerId]);
     },
-    jump() {
-      sfx('jump');
-      if (!enabled || !mixer || busy() || context.currentTime < nextHop) return;
-      nextHop = context.currentTime + 1.1;
-      say('bubu', Math.random() < 0.5 ? 'hop' : 'bounce');
+    jump(actor = 'bubu') {
+      const surface = walkers[actor]?.surface;
+      if (surface === 'splash') sfx('splash', 0.21, actor);
+      else sfx('jump', 0.17, actor, surface === 'climb' ? 'wood' : surface);
+      if (!enabled || !mixer || document.hidden) return;
+      // One soft breath after a break, just the push-off for repeated jumps.
+      const rested = context.currentTime >= nextHop;
+      nextHop = context.currentTime + 3.4;
+      if (rested && !busy()) say(actor, 'hop');
     },
-    honey(unlocked) {
+    honey(unlocked, actor = 'bubu') {
       sfx(unlocked ? 'win' : 'honey');
-      if (unlocked) say('bubu', 'cheer');
-      else if (!busy()) say('bubu', Math.random() < 0.5 ? 'yum' : 'delight');
+      if (unlocked) say(actor, 'cheer');
+      else if (!busy()) say(actor, Math.random() < 0.5 ? 'yum' : 'delight');
     },
   };
 }

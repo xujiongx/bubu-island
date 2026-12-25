@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Sculpture } from '../render/art.js';
 import { sin, cos, seed, TAU } from '../shared/math.js';
+import { firstBough, sides, trunkRings } from './trunk.js';
 
 // Paint one cutout per leaf type. Small twigs and veins stay visible up close,
 // but a distant bough only needs a few triangles, including in the shadow pass.
@@ -99,16 +100,13 @@ function sprigs(o) {
   };
 }
 
-function trunk(o, pine, rand) {
-  const h = pine ? 6.8 : 4.9,
-    sides = 22;
-  for (let i = 0; i <= 6; i++) {
-    const t = i / 6;
+function trunk(o, rows) {
+  for (const [i, row] of rows.entries()) {
     for (let j = 0; j < sides; j++) {
-      const a = (j * TAU) / sides + 0.19 * t,
-        r = (0.33 - t * 0.285 + (i === 0 ? 0.12 : 0)) * (0.9 + rand() * 0.16),
+      const a = (j * TAU) / sides + row.twist,
+        r = row.radii[j],
         c = new T.Color([0x67412a, 0x80573e, 0x987253, 0x85593e][j % 4]);
-      o.pos.push(r * sin(a) + 0.085 * sin(t * 8), t * h - 0.16, r * cos(a));
+      o.pos.push(r * sin(a) + row.x, row.y, r * cos(a));
       o.norm.push(sin(a), 0.05, cos(a));
       o.col.push(c.r, c.g, c.b);
       if (i) {
@@ -129,7 +127,8 @@ export function tree(style) {
     pine = style === 'pine',
     rand = seed({ oak: 5215, sakura: 7456, apple: 8012, pine: 1922 }[style]),
     tips = [];
-  trunk(o, pine, rand);
+  const rows = trunkRings(pine, rand);
+  trunk(o, rows);
   const colors = {
     oak: [0x46774b, 0x68a044, 0x95b944, 0xb2c859],
     apple: [0x416c35, 0x609335, 0x94b63d, 0xb6c955],
@@ -140,12 +139,12 @@ export function tree(style) {
   for (let i = 0; i < count; i++) {
     const t = i / count,
       a = i * 2.4 + rand() * 0.39,
-      y = pine ? 1.51 + 4.97 * t : 2.68 + 2.45 * t,
+      y = pine ? 1.51 + 4.97 * t : firstBough + 0.32 + 1.7 * t,
       r = (pine ? 1.22 * (1 - t) : 1.52 * (1 - 0.79 * t ** 3)) * (0.82 + rand() * 0.36),
       end = [r * sin(a), y, r * cos(a)];
     if (!pine) {
-      const fork = [0.48 * end[0], y - 0.55, 0.48 * end[2]];
-      o.beam('beam', 0x71523a, [0, y - 1.28, 0], fork, 0.13 - t * 0.065);
+      const fork = [0.48 * end[0], y - 0.14 - 0.4 * t, 0.48 * end[2]];
+      o.beam('beam', 0x71523a, [0, firstBough + 0.86 * t, 0], fork, 0.13 - t * 0.065);
       o.beam('beam', 0x654631, fork, end, 0.085 - 0.047 * t);
       if (style === 'apple' && i < 12) {
         const x = end[0] * 1.32,
@@ -179,7 +178,9 @@ export function tree(style) {
       }
     }
   }
-  return leaves.geo();
+  const geometry = leaves.geo();
+  geometry.userData.trunk = rows;
+  return geometry;
 }
 
 export function shrub() {

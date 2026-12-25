@@ -1,6 +1,7 @@
 import { Vector3, Quaternion } from 'three';
 import { PI, TAU, lerp as mix, sat as clamp } from '../shared/math.js';
 import { fitWardrobe } from './wardrobe.js';
+import { gripTrunk } from './grip.js';
 
 export const names = ['待机', '挥手', '蹦跳', '跳舞', '比心', '转圈', '打盹', '贴贴', '坐好'];
 const { sin, cos, pow, abs, max } = Math;
@@ -170,6 +171,10 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
         arms[j] = [side * 0.89, -0.13 + 0.36 * side * cos(time * 7.4), 0.33 + 0.89 * side * sin(time * 7.4)];
         feet[j] = 0.98 + 0.43 * side * sin(time * 9);
       }
+    } else if (travel.grip) {
+      lean = -0.247;
+      nod = -0.13;
+      tilt = 0.025 * breath;
     } else if (travel.climbing) {
       // The hands and opposite knees trade the load. A stationary grip keeps
       // the stagger between the two paws without running the stride in place.
@@ -212,7 +217,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     }
     if (travel.holdingLight) arms[0] = [-0.43, -0.11 - 0.07 * sin(stride) * gait, 1];
   }
-  const blend = force || !b.motion || paused ? 1 : 1 - Math.exp(-delta * 13);
+  const blend = force || !b.motion || paused || travel?.grip ? 1 : 1 - Math.exp(-delta * 13);
   const target = b.motion || (b.motion = {});
   for (const [key, val] of Object.entries({
     hop,
@@ -299,7 +304,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     const leg = b.legs[j];
     leg.hip.position.x = leg.side * (0.309 + 0.307 * seat);
     leg.hip.rotation.x = mix(leg.hip.rotation.x, feet[j] - target.tuck, blend);
-    leg.foot.rotation.x = -leg.hip.rotation.x * 0.49;
+    leg.foot.rotation.set(-leg.hip.rotation.x * 0.49, 0, 0);
     leg.hip.rotation.z = leg.side * (0.041 + target.hop * 0.204 + 0.17 * seat);
     leg.hip.position.y = 0.435 + 0.065 * abs(leg.hip.rotation.x) - 0.103 * seat;
     leg.foot.position.set(leg.side * 0.066 * seat, -0.236 + 0.095 * seat, 0.039 + 0.219 * seat);
@@ -310,6 +315,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     leg.cuff.position.y = -0.057 * seat;
   }
   fitWardrobe(b);
+  if (travel?.grip) gripTrunk(b, travel.grip);
   b.effects.visible = id === 4 || id === 7;
   if (id === 7) {
     b.effects.rotation.y = -target.yturn;

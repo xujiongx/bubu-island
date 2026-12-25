@@ -77,14 +77,19 @@ export function createRigidBodies(scene, blocks, onImpact) {
   world.addContactMaterial(
     new C.ContactMaterial(ball, world.defaultMaterial, { friction: 0.35, restitution: 0.53 }),
   );
-  const actor = new C.Body({
-    type: C.Body.KINEMATIC,
-    material: world.defaultMaterial,
-    collisionFilterGroup: 2,
-    collisionFilterMask: 1,
-  });
-  actor.addShape(new C.Sphere(0.44), new C.Vec3(0, 0.46, 0));
-  actor.addShape(new C.Sphere(0.61), new C.Vec3(0, 1.17, 0));
+  function character() {
+    const actor = new C.Body({
+      type: C.Body.KINEMATIC,
+      material: world.defaultMaterial,
+      collisionFilterGroup: 2,
+      collisionFilterMask: 1,
+    });
+    actor.addShape(new C.Sphere(0.44), new C.Vec3(0, 0.46, 0));
+    actor.addShape(new C.Sphere(0.61), new C.Vec3(0, 1.17, 0));
+    return actor;
+  }
+  const actor = character(),
+    partner = character();
   world.addBody(actor);
   // Loose toys and crates are initially at rest, even on sloping terrain.
   const items = [];
@@ -107,7 +112,10 @@ export function createRigidBodies(scene, blocks, onImpact) {
         // stays quiet, even at a sprint. The mixer rate-limits repeated impacts.
         const speed = Math.abs(contact.getImpactVelocityAlongNormal());
         if (speed < 0.86) return;
-        const distance = actor.position.distanceTo(body.position);
+        const distance = Math.min(
+          actor.position.distanceTo(body.position),
+          partner.world ? partner.position.distanceTo(body.position) : Infinity,
+        );
         if (distance > 14) return;
         const gain = Math.min(0.54, speed * 0.094) / (1 + 0.048 * distance ** 2);
         onImpact(rolling ? 'ball' : 'crate', gain);
@@ -165,20 +173,32 @@ export function createRigidBodies(scene, blocks, onImpact) {
   }
   // The kinematic body follows each character substep. Teleports must not turn
   // into impulses, so clear velocities after large discontinuities in position.
-  function stepWorld(dt, p) {
-    if (!dt) return;
+  function syncActor(dt, actor, p) {
     const delta = actor.velocity;
     delta.set(p.x - actor.position.x, p.y - actor.position.y, p.z - actor.position.z);
     if (delta.lengthSquared() > 0.25) {
       actor.position.set(p.x, p.y, p.z);
       delta.setZero();
     } else delta.scale(1 / dt, delta);
+  }
+  function withinReach(a, position) {
+    return Math.abs(a.y - position.y) < 1.9 && Math.hypot(a.x - position.x, a.z - position.z) < 1.12;
+  }
+  function stepWorld(dt, p, q) {
+    if (!dt) return;
+    syncActor(dt, actor, p);
+    if (q) {
+      if (!partner.world) {
+        partner.position.set(q.x, q.y, q.z);
+        world.addBody(partner);
+      }
+      syncActor(dt, partner, q);
+    } else if (partner.world) world.removeBody(partner);
     let active = false;
     for (const { body, radius, rolling } of items) {
       const { position, velocity } = body;
-      const close = Math.hypot(p.x - position.x, p.z - position.z) < 1.12 && Math.abs(p.y - position.y) < 1.9;
       if (body.sleepState === C.Body.SLEEPING) {
-        if (!close) continue;
+        if (!withinReach(p, position) && !(q && withinReach(q, position))) continue;
         body.wakeUp();
         refresh = 0;
       }
@@ -197,6 +217,7 @@ export function createRigidBodies(scene, blocks, onImpact) {
       if (speed > 11) velocity.scale(11 / speed, velocity);
     }
     if (!active) {
+      if (q) partner.position.set(q.x, q.y, q.z);
       actor.position.set(p.x, p.y, p.z);
       return;
     }

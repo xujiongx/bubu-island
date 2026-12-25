@@ -183,6 +183,7 @@ export function createQuest(game, s, save, notify, fx) {
   const bead = new T.Object3D();
   foam.frustumCulled = false;
   scene.add(foam);
+  let captive;
   let start = 0,
     freed = -Infinity,
     poseUntil = 0;
@@ -194,30 +195,21 @@ export function createQuest(game, s, save, notify, fx) {
   function reset() {
     poseUntil = 0;
     yier.emote(0, 0);
-    if (s.rescued) companion.reset(s);
+    if (s.rescued || s.p2) companion.reset(s);
     freed = -Infinity;
   }
   function reunionPose() {
     yier.root.rotation.y = Math.atan2(s.x - friend.x, s.z - friend.z) + 0.66;
   }
-  function sight() {
-    // If the player turns away from the pier, keep the tall sail out of the camera's path.
-    const dx = camera.position.x - s.x,
-      dz = camera.position.z - s.z;
-    const f =
-      ((ship.position.x - s.x) * dx + (ship.position.z - s.z) * dz) / Math.max(0.01, dx * dx + dz * dz);
-    ship.visible =
-      f <= 0 || f > 1.28 || Math.hypot(s.x + f * dx - ship.position.x, s.z + f * dz - ship.position.z) > 1.75;
-  }
-  function act(t) {
-    const action = interaction(s);
+  function act(t, actor = s) {
+    const action = interaction(s, actor);
     if (action === 'rescue') {
       s.rescued = true;
       s.target = null;
       s.tracking = false;
       freed = t;
       blocks.splice(blocks.indexOf(barrier), 1);
-      reunionPose();
+      if (!s.p2) reunionPose();
       companion.join();
       fx.spark(t, friend.x, homeY + 1.04, friend.z);
       save();
@@ -245,7 +237,6 @@ export function createQuest(game, s, save, notify, fx) {
     bear.aboard = s.sailing;
     foam.visible = s.sailing;
     if (s.sailing) {
-      ship.visible = true;
       const { x, y, z } = ship.position;
       s.x = x - dir * 0.37;
       s.y = y + 0.62;
@@ -274,11 +265,28 @@ export function createQuest(game, s, save, notify, fx) {
     const pet = yier.root,
       age = t - freed;
     const floatY = homeY + 0.62 + 0.115 * sin(t * 2.65);
-    pet.visible = s.rescued || s.x > 46;
+    // Before rescue P2 controls a double. The captive stays in the bubble
+    // until the normal honey and rescue checks pass.
+    const showCaptive = !!s.p2 && !s.rescued && (s.onIsland || s.sailing);
+    if (showCaptive && !captive) {
+      captive = createYier(s.looks.yier);
+      captive.root.name = '泡泡里的一二';
+      scene.add(captive.root);
+    }
+    if (captive) captive.root.visible = showCaptive;
+    if (showCaptive) {
+      captive.root.position.set(friend.x, floatY, friend.z);
+      captive.root.rotation.y = Math.atan2(s.x - friend.x, s.z - friend.z);
+      captive.update(t, dt, 0, false, true);
+    }
+    pet.visible = s.rescued || !!s.p2 || s.x > 46;
+    yier.aboard = s.sailing;
+    bubble(t, floatY + 0.82, camera, s.rescued ? age : 0);
+    if (s.p2 && !s.sailing) return;
     let speed = 0,
       swim = false;
     if (s.speed > 0.08 || s.sailing || s.swim) poseUntil = 0;
-    if (!s.rescued) {
+    if (!s.rescued && !s.p2) {
       pet.position.set(friend.x, floatY, friend.z);
       pet.rotation.y = Math.atan2(s.x - friend.x, s.z - friend.z);
     } else if (s.sailing) {
@@ -292,9 +300,16 @@ export function createQuest(game, s, save, notify, fx) {
     } else {
       [speed, swim] = companion.move(s, dt);
     }
-    yier.aboard = s.sailing;
-    if (pet.visible) yier.update(t, dt, speed, swim, !s.rescued);
-    bubble(t, floatY + 0.82, camera, s.rescued ? age : 0);
+    if (pet.visible) yier.update(t, dt, speed, swim, !s.rescued && !s.p2);
   }
-  return { update, act, reset, perform, sight, yier, companion: yier.root.position };
+  function resumeFollowing() {
+    poseUntil = 0;
+    freed = -Infinity;
+    companion.join();
+  }
+  function dress(look) {
+    yier.dress(look);
+    captive?.dress(look);
+  }
+  return { update, act, reset, perform, resumeFollowing, dress, yier, companion: yier.root.position };
 }

@@ -26,10 +26,14 @@
           </button>
           <div>
             <div id="name">
-              布布<svg><use href="#sprig" /></svg>
+              <span id="playerName">布布</span><svg><use href="#sprig" /></svg>
             </div>
             <div id="energy" aria-label="体力">
               <i id="fill"></i><svg><use href="#bolt" /></svg>
+            </div>
+            <div id="partnerProfile" hidden>
+              <span>P2 一二</span>
+              <div aria-label="一二体力"><i id="partnerFill"></i></div>
             </div>
           </div>
         </div>
@@ -39,6 +43,17 @@
         </button>
       </div>
       <div id="tools">
+        <button
+          id="fullscreen"
+          class="round"
+          title="进入全屏 (F11)"
+          aria-label="进入全屏"
+          aria-keyshortcuts="F11"
+          aria-pressed="false"
+          hidden
+        >
+          <svg><use href="#expandView" /></svg>
+        </button>
         <button id="shot" class="round" title="拍照保存 (P)" aria-label="拍照保存">
           <svg><use href="#camera" /></svg>
         </button>
@@ -236,6 +251,7 @@
         <button id="night" class="option" aria-pressed="false">夜景与手电<i></i></button>
         <button id="quality" class="option" aria-pressed="false">省电模式<i></i></button>
         <button id="tipsOpt" class="option" aria-pressed="true">操作提示<i></i></button>
+        <button id="coop" class="option" aria-pressed="false" hidden>双人探索<i></i></button>
       </div>
       <div id="soundOptions" role="group" aria-label="游戏声音">
         <button id="music" class="option" aria-pressed="true">背景音乐<i></i></button>

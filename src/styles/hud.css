@@ -84,6 +84,49 @@
   height: 100%;
   background: repeating-linear-gradient(to right, transparent 0 21px, #fff6 21px 23px);
 }
+.paired #profile {
+  padding-right: 10px;
+}
+.paired #name,
+#partnerProfile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  letter-spacing: 0;
+  line-height: 23px;
+}
+.paired #name svg,
+.paired #energy svg,
+.pad #touch {
+  display: none;
+}
+.paired #profile > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  width: 100%;
+  column-gap: 7px;
+}
+#partnerProfile {
+  display: contents;
+}
+#partnerProfile > div,
+.paired #energy {
+  margin: 0;
+  width: 100%;
+  height: 12px;
+  padding: 2px;
+  border-radius: 12px;
+  background: #826039;
+}
+#partnerFill {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+  background: linear-gradient(#fff0e2, #ff9894);
+  transform-origin: left;
+}
 
 #loot {
   background: linear-gradient(#fffbea, #ffefc7);
@@ -247,6 +290,7 @@
 }
 #toast {
   position: fixed;
+  width: max-content;
   left: 50%;
   top: 17%;
   transform: translate(-50%, -8px);
@@ -263,6 +307,10 @@
     transform 0.22s;
   box-shadow: var(--shadow);
   white-space: nowrap;
+}
+#toast span {
+  white-space: pre-line;
+  text-align: center;
 }
 #toast.shown {
   opacity: 1;
@@ -463,19 +511,24 @@
   }
   #tools {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
   }
   #minimap {
-    grid-area: 1/1/2/3;
+    grid-area: 1/1/2/-1;
+    justify-self: center;
     margin: 0;
   }
+  #tools:has(#fullscreen[hidden]) {
+    grid-template-columns: 1fr 1fr;
+  }
+  #fullscreen,
   #shot,
   #config {
     justify-self: center;
-    margin-top: 13px;
-    width: 59px;
-    height: 59px;
+    margin-top: 21px;
+    width: 53px;
+    height: 53px;
   }
 }
 @media (max-height: 540px) {
@@ -528,5 +581,27 @@
   #recenter {
     right: calc(116px + env(safe-area-inset-right));
     bottom: calc(75px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 1020px) and (min-width: 761px) {
+  #tips {
+    gap: 11px;
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+}
+@media (min-width: 761px) and (min-height: 480px) {
+  #climbHint.gripping {
+    top: 14vh;
+    bottom: auto;
+  }
+  #climbHint.gripping:not([hidden]) ~ #toast {
+    top: calc(14vh + 58px);
+  }
+}
+@media (min-width: 531px) and (max-width: 630px) {
+  #tools {
+    gap: 6px;
+    transform: scale(0.66);
   }
 }

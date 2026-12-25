@@ -54,7 +54,7 @@ function visit(rescued) {
   const scene = new Scene(),
     camera = { aspect: 1.6 };
   const state = { x: 32, z: -6, yaw: 1.28, rescued };
-  const actor = () => ({ root: new Group(), update() {}, emote() {} });
+  const actor = () => ({ root: new Group(), update() {}, updatePlayer() {}, emote() {} });
   const bear = actor(),
     yier = actor();
   scene.add(bear.root, yier.root);
@@ -69,6 +69,24 @@ function visit(rescued) {
   const rooms = createRooms({ bear, renderer, camera }, state, yier);
   return { scene, state, renderer, rooms, p: bear.root, q: yier.root };
 }
+
+test('a mid-jump gamepad disconnect lets the indoor companion land before following', () => {
+  const { rooms, state, p, q } = visit(true);
+  state.p2 = true;
+  rooms.enter(houses[0]);
+  const still = { x: 0, y: 0 };
+  const tick = () => rooms.frame(1, 1 / 30, new Set(), still, still, still);
+  const floor = q.position.y;
+  rooms.jump(true);
+  for (let i = 0; i < 6; i++) tick();
+  assert.ok(q.position.y > floor + 0.3);
+  state.p2 = false;
+  rooms.setP2(false);
+  for (let i = 0; i < 40; i++) tick();
+  assert.equal(q.position.y, floor);
+  assert.ok(q.position.distanceTo(p.position) >= 1.23);
+  rooms.leave();
+});
 
 test('ten distinct rooms support walking, jumping, furniture, wall contacts and companion separation', () => {
   const { scene, state, rooms, p, q, renderer } = visit(true);

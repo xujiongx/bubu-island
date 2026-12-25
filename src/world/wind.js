@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { sin, cos, smooth } from '../shared/math.js';
 import { ground } from './land.js';
-import { keepInView } from '../render/sight.js';
 import { sprigTexture } from './canopy.js';
 
 // Use identical displacement for the colour pass and the moving shadows. Weather
@@ -24,8 +23,9 @@ export function plantWind() {
       float rustle = sin(clock*3.6 + p.x*2.7 + p.z + p.y*2.);
       float h = max(0., position.y);
       #ifdef CANOPY
-        float flex = smoothstep(.3,5.,h) + .25 * uv.y;
-        float flutter = uv.y;
+        // The woody base is also a handhold. Only bend the upper trunk and leaves.
+        float flutter = uv.y < .04 ? 0. : uv.y;
+        float flex = smoothstep(2.45,5.,h) + .25 * flutter;
       #else
         float flex = h*.91;
         float flutter = h;
@@ -53,7 +53,6 @@ export function plantWind() {
     if (map) mat.defines = depth.defines = { CANOPY: 1 };
     depth.onBeforeCompile = sway;
     mat.onBeforeCompile = (shader) => {
-      keepInView(shader);
       sway(shader);
       if (map) {
         // Thin twigs can cover just one MSAA sample. Clamp extrapolated colour

@@ -1,6 +1,5 @@
 import * as T from 'three';
 import { Sculpture } from '../../render/art.js';
-import { keepInView } from '../../render/sight.js';
 import { boutique } from '../../world/locations.js';
 import { cx, cz, plateau } from '../../world/isletGround.js';
 import { createTailor } from './tailor.js';
@@ -64,7 +63,6 @@ function shopSign() {
     emissive: 0xffffff,
     emissiveIntensity: 0.48,
   });
-  material.onBeforeCompile = keepInView;
   const sign = new T.Mesh(new T.PlaneGeometry(4.12, 0.9), material);
   sign.position.set(0, 3.67, 3.156);
   return sign;
@@ -76,7 +74,6 @@ function roof(root, b, lights) {
     .rotateX(-PI / 2)
     .scale(3.5, 2.47, 1);
   const mat = new T.MeshLambertMaterial({ color: 0xf38783 });
-  mat.onBeforeCompile = keepInView;
   const arch = new T.Mesh(vault, mat);
   arch.position.y = 3.34;
   arch.castShadow = arch.receiveShadow = true;
@@ -265,7 +262,6 @@ export function createBoutique(island, block, shadows) {
   shopFront(b, lamps);
   garden(b);
   const glow = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0xffae48 });
-  glow.onBeforeCompile = keepInView;
   root.add(b.mesh(), lamps.mesh(false, glow));
   island.add(root);
   // Separate low props from the building so the follow camera passes over them.

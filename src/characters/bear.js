@@ -1,4 +1,5 @@
 import { TAU, sat } from '../shared/math.js';
+import { addOcclusionBadge } from '../render/sight.js';
 import { makeBear } from './bears.js';
 import { group } from './geometry.js';
 import { defaultLooks } from './looks.js';
@@ -13,6 +14,7 @@ export function createBear(choices = defaultLooks.bubu) {
 // must never move the player, the follow camera or the companion's path.
 export function createWorldBear(index, choices) {
   const rig = makeBear(index, index ? 0.59 : 0.535);
+  const badge = addOcclusionBadge(rig);
   const root = group(null, 0, 0, 0, index ? '布布' : '一二宝');
   root.userData.actor = index;
   root.add(rig.root);
@@ -40,6 +42,7 @@ export function createWorldBear(index, choices) {
     trapped = false,
     climbing = false,
     night = false,
+    grip = null,
   ) {
     const walking = speed > 0.08 && !(airborne || swimming || trapped || climbing || actor.aboard);
     if (walking || airborne || swimming || trapped || climbing || actor.aboard || remaining <= 0) action = 0;
@@ -49,8 +52,10 @@ export function createWorldBear(index, choices) {
     travel.verticalSpeed = verticalSpeed;
     travel.swimming = swimming;
     travel.trapped = trapped;
+    badge.visible = !trapped;
     travel.aboard = actor.aboard;
     travel.climbing = climbing;
+    travel.grip = climbing && grip;
     travel.holdingLight = actor.holdingLight = Boolean(
       night && !action && !swimming && !climbing && !actor.aboard,
     );

@@ -2,6 +2,9 @@ import { createVoice } from '../audio/voice.js';
 import { createScene } from './scene.js';
 import { play } from './play.js';
 import { bindInput } from './input.js';
+import { bindGamepads } from './gamepads.js';
+import { gamepadHints } from '../ui/gamepadHints.js';
+import { bindFullscreen } from '../ui/fullscreen.js';
 import { loadState, saveState } from './save.js';
 import { interaction } from './progress.js';
 import { places, harbor, landing, mine, boutique } from '../world/locations.js';
@@ -82,7 +85,7 @@ export function startGame() {
         notify('先在陆地上站稳，再做动作吧', 'sprig');
         return;
       }
-      $('gestureTitle').textContent = state.rescued ? '和一二一起做动作' : '布布的动作';
+      $('gestureTitle').textContent = state.rescued && !state.p2 ? '和一二一起做动作' : '布布的动作';
     }
     if (dialog === atlas) map.show();
     if (dialog === settings) showWeather(game.weather.current);
@@ -91,10 +94,10 @@ export function startGame() {
     dialog.showModal();
     $('toast').classList.remove('shown');
   }
-  function act() {
+  function act(second = false) {
     if (panelOpen() || document.hidden || state.sailing) return;
     release();
-    const action = controls.interact();
+    const action = controls.interact(second === true);
     if (action === 'mine') {
       mineGame.talk();
       dirty = true;
@@ -106,7 +109,7 @@ export function startGame() {
     else {
       if (state.sailing) $('toast').classList.remove('shown');
       canvas.focus({ preventScroll: true });
-      updateHud(state);
+      updateHud(state, controls.partner);
     }
   }
   $('face').onclick = () => open(gestures);
@@ -121,7 +124,7 @@ export function startGame() {
     $('gestureList').append(button);
   }
   $('loot').onclick = () => open(mission);
-  $('interact').onclick = act;
+  $('interact').onclick = () => act(!interaction(state) && state.p2);
   function resize() {
     game.resize(state.quality ? 0.69 : 1);
     mineGame.resize();
@@ -169,8 +172,10 @@ export function startGame() {
     canvas.focus({ preventScroll: true });
   };
   window.addEventListener('resize', resize);
+  const fullscreen = bindFullscreen(resize);
 
   function shortcut(e) {
+    if (fullscreen(e)) return true;
     if (state.sailing) return true;
     if (shopRoom.open) {
       shop.key(e);
@@ -203,7 +208,23 @@ export function startGame() {
     return false;
   }
 
+  const hints = gamepadHints(state);
+  controls.interactP2 = () => act(true);
+  const pads = bindGamepads({
+    controls,
+    state,
+    shortcut,
+    setP2: controls.setP2,
+    onChange(info) {
+      hints(info);
+      dirty = true;
+    },
+    unlock: voice.unlock,
+  });
+  $('coop').onclick = () => pads.toggleP2();
+
   function tick(now) {
+    pads.poll(now);
     if (document.hidden) {
       last = 0;
       return;
@@ -220,6 +241,7 @@ export function startGame() {
     const paused = panelOpen() && !dialogue;
     voice.update(state, game.weather, {
       position: game.bear.root.position,
+      partner: controls.partner,
       indoor: !!state.room || fitting,
       mine: digging,
       paused: panelOpen(),
@@ -235,7 +257,7 @@ export function startGame() {
       controls.frame(dt, +state.night, speaker, dialogue);
       if (now - lastMap >= 65 || dirty) {
         map.refresh();
-        updateHud(state);
+        updateHud(state, controls.partner);
         lastMap = now;
       }
       dirty = false;

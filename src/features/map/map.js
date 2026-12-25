@@ -200,6 +200,9 @@ export function maps(blocks, state, travel, close) {
     } else if (state.onIsland && !state.rescued && !state.sailing && target !== clearing) {
       disk(ctx, friend.x, friend.z, 1.74 * k, '#f96835', '#fff6de', 0.58 * k);
     }
+    if (state.other && !state.sailing && !state.room) {
+      disk(ctx, state.other.x, state.other.z, 2.14 * k, '#f897a0', '#fff6de', 0.8 * k);
+    }
     ctx.save();
     ctx.translate(x, z);
     ctx.rotate(-yaw);

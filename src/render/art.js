@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { keepInView } from './sight.js';
 
 const cache = new Map();
 function shape(kind) {
@@ -32,7 +31,6 @@ function shape(kind) {
 }
 const up = new T.Vector3(0, 1, 0);
 const matte = new T.MeshLambertMaterial({ vertexColors: true });
-matte.onBeforeCompile = keepInView;
 export class Sculpture {
   pos = [];
   col = [];

@@ -17,6 +17,11 @@ dialog::backdrop {
   background: #2d2c2380;
   backdrop-filter: blur(5px);
 }
+dialog[open] :is(button, select)[data-pad-focus]:focus {
+  outline: 3px solid #b35822;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px #fff9dc;
+}
 .close {
   position: absolute;
   top: 15px;

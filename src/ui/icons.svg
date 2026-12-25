@@ -5,6 +5,12 @@
   style="position: absolute; width: 0; height: 0"
 >
   <defs>
+    <symbol id="expandView" viewBox="0 0 28 28">
+      <path d="M10 4H4v6m14-6h6v6M4 18v6h6m14-6v6h-6" fill="none" stroke="#734627" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
+    <symbol id="shrinkView" viewBox="0 0 28 28">
+      <path d="M4 10h6V4m14 6h-6V4M4 18h6v6m14-6h-6v6" fill="none" stroke="#734627" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+    </symbol>
     <linearGradient id="skyY" x2="0" y2="1">
       <stop stop-color="#ffd674" />
       <stop offset="1" stop-color="#ffad47" />

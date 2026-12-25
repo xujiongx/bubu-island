@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { focusPoint, mainView } from '../render/sight.js';
+import { mainView } from '../render/sight.js';
 import { glow } from '../world/hamlet.js';
 import { sky } from '../render/sky.js';
 import { weatherEffects } from '../render/weatherEffects.js';
@@ -65,7 +65,10 @@ export function createScene(canvas, state) {
     new T.PlaneGeometry(1.59, 1.16).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ map: new T.CanvasTexture(pad), transparent: true, depthWrite: false }),
   );
-  scene.add(spot);
+  const teammateSpot = spot.clone();
+  teammateSpot.material = spot.material.clone();
+  teammateSpot.scale.setScalar(0.91);
+  scene.add(spot, teammateSpot);
   function resize(mult = 1) {
     renderer.setPixelRatio(
       Math.min(devicePixelRatio, 1.65, Math.sqrt(3300000 / (innerWidth * innerHeight))) * mult,
@@ -77,18 +80,22 @@ export function createScene(canvas, state) {
   }
   resize();
   const tint = new T.Color();
-  function render(t, night) {
-    const { x, y, z } = bear.root.position;
-    focusPoint.value.set(x, y + 0.96, z);
+  function shadow(spot, { x, y, z }) {
     const h = Math.max(0, floor(x, z));
     spot.position.set(x, h + 0.019, z);
     spot.material.opacity = Math.max(0.12, 0.87 - (y - h) * 0.56);
-    spot.visible = !bear.swim && !bear.aboard;
     spot.rotation.set(
       Math.atan((floor(x, z - 0.25) - floor(x, z + 0.25)) * 2),
       0,
       Math.atan((floor(x + 0.25, z) - floor(x - 0.25, z)) * 2),
     );
+  }
+  function render(t, night) {
+    const { x, y, z } = bear.root.position;
+    spot.visible = !bear.swim && !bear.aboard;
+    if (spot.visible) shadow(spot, bear.root.position);
+    teammateSpot.visible = !!state.other && !state.other.swim && !state.sailing;
+    if (teammateSpot.visible) shadow(teammateSpot, state.other);
     const { cloud, fog, rain } = weather;
     const overcast = Math.min(1, cloud * 0.86 + fog * 0.26);
     glow.value = night;

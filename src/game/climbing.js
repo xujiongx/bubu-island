@@ -1,20 +1,24 @@
 import { floor } from '../world/land.js';
+import { firstBough, trunkAt } from '../world/trunk.js';
 import { playerRadius, resolveSolids } from './collision.js';
 
-export function createClimbing(s, blocks, ladder) {
-  const trees = blocks.filter((b) => b[4] >= 1.94 && b[5] - floor(b[0], b[1]) >= 2.03);
+export function createClimbing(s, blocks, ladder, rigScale = 0.59) {
+  const chest = rigScale * 0.93,
+    clearance = rigScale * 0.83;
+  const trees = blocks.filter((b) => b[7] && b[4] >= 1.94 && b[5] - floor(b[0], b[1]) >= 2.03);
+  const busy = (hold) => s.other?.climbing && s.other.climbAnchor === hold;
   let angle = 0,
     anchor = null,
     top = 0,
     mantle = false;
   function reset() {
-    anchor = null;
+    anchor = s.climbAnchor = s.grip = null;
     s.climbing = s.canClimb = s.canDescend = false;
     s.climbKind = null;
   }
   function find() {
     if (s.airborne || s.swim || s.sailing || s.energy < 0.12) return null;
-    if (ladder && Math.abs(s.x - ladder.x) < 0.57) {
+    if (ladder && !busy(ladder) && Math.abs(s.x - ladder.x) < 0.57) {
       const distance = s.z - ladder.z;
       if (s.y >= ladder.top - 0.01 ? distance > -0.74 && distance < 0.18 : distance > 0 && distance < 1.1)
         return ladder;
@@ -22,7 +26,7 @@ export function createClimbing(s, blocks, ladder) {
     for (const tree of trees) {
       if (Math.abs(s.x - tree[0]) > 2 || Math.abs(s.z - tree[1]) > 2) continue;
       const gap = Math.hypot(s.x - tree[0], s.z - tree[1]) - tree[2];
-      if (gap < playerRadius + 0.39 && tree[5] - s.y > 1.7) return tree;
+      if (gap < playerRadius + 0.39 && tree[5] - s.y > 1.7 && !busy(tree)) return tree;
     }
     return null;
   }
@@ -34,7 +38,7 @@ export function createClimbing(s, blocks, ladder) {
     return s.canClimb;
   }
   function grab() {
-    anchor = find();
+    anchor = s.climbAnchor = find();
     if (!anchor) return false;
     s.canClimb = s.canDescend = false;
     s.climbing = true;
@@ -50,13 +54,21 @@ export function createClimbing(s, blocks, ladder) {
       }
       s.x = ladder.x;
     } else {
-      angle = Math.atan2(s.x - anchor[0], s.z - anchor[1]);
-      top = anchor[5] - 0.87;
+      const stem = trunkAt(anchor, s.y + chest, 0);
+      angle = Math.atan2(s.x - stem.x, s.z - stem.z);
+      const { base, scale } = anchor[7];
+      // Leave the hat clear of the first woody fork even on smaller trees.
+      top = Math.min(anchor[5] - 0.87, base + (firstBough - 0.14) * scale - 3.23 * rigScale);
+      // On the downhill side of a steep slope, the last exposed wood can end
+      // above the ground. Drop from that last hold instead of gripping air.
+      const bottom = base + anchor[7].rows[0].y * scale;
+      s.grip = { tree: anchor, angle, radius: stem.radius + clearance, bottom };
     }
     return true;
   }
   // Input is relative to the handholds while climbing, independent of the orbit
-  // camera. The backpack and feet move around the stem on the same radius.
+  // camera. The torso follows a cross section at chest height. Each paw then
+  // has its own hold on the same trunk at its actual height and azimuth.
   function step(dt, x, z) {
     const oldX = s.x,
       oldY = s.y,
@@ -69,12 +81,27 @@ export function createClimbing(s, blocks, ladder) {
       s.z = mantle ? s.z - dt * 2.55 : ladder.z + playerRadius;
       if (s.z <= ladder.z - 0.47) done = true;
     } else {
-      const radius = anchor[2] + playerRadius - 0.07;
-      angle += (x * dt * 1.23) / radius;
-      s.x = anchor[0] + radius * Math.sin(angle);
-      s.z = anchor[1] + radius * Math.cos(angle);
-      s.y = y;
-      resolveSolids(s, blocks, playerRadius, anchor);
+      const next = angle + (x * dt * 1.23) / s.grip.radius;
+      const level = Math.max(y, s.grip.bottom);
+      if (y <= s.grip.bottom && z > 0) done = true;
+      const stem = trunkAt(anchor, level + chest, next);
+      const radius = stem.radius + clearance;
+      const px = stem.x + radius * Math.sin(next),
+        pz = stem.z + radius * Math.cos(next);
+      const test = { x: px, y: level, z: pz };
+      resolveSolids(test, blocks, playerRadius, anchor);
+      // Stop at an obstruction instead of projecting the bear off its hold.
+      if (test.x !== px || test.z !== pz) {
+        if (!s.grip.attached) reset();
+        s.speed = 0;
+        return angle + Math.PI;
+      }
+      s.x = px;
+      s.z = pz;
+      s.y = level;
+      angle = s.grip.angle = next;
+      s.grip.attached = true;
+      s.grip.radius = radius;
     }
     const ground = floor(s.x, s.z);
     if (s.y <= ground && z > 0) done = true;

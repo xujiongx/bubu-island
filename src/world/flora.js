@@ -169,20 +169,21 @@ export function flora(scene, blocks, shade, garden) {
     places.some((p) => Math.hypot(x - p.x, z - p.z) < r + 2);
   function plant(type, x, z, s) {
     const y = ground(x, z),
-      pine = type === 'pine';
-    put(
-      trees[type],
-      x,
-      y - 0.05,
-      z,
-      s,
-      rand() * TAU,
-      120,
-      true,
-      pick([0xffffff, 0xfff7de, 0xd8f5ed, 0xfeffdf]),
-    );
+      pine = type === 'pine',
+      yaw = rand() * TAU;
+    put(trees[type], x, y - 0.05, z, s, yaw, 120, true, pick([0xffffff, 0xfff7de, 0xd8f5ed, 0xfeffdf]));
     if (type === 'sakura') cherries.push([x, y, z, s]);
-    blocks.push([x, z, 0.45 * s, y + (pine ? 6.8 : 6) * s, pine ? 1.2 * s : 2.32 * s, y + (pine ? 1.2 : 2.14) * s]);
+    const bark = { rows: trees[type].userData.trunk, scale: s, yaw, base: y - 0.05 };
+    blocks.push([
+      x,
+      z,
+      0.45 * s,
+      y + (pine ? 6.8 : 6) * s,
+      pine ? 1.2 * s : 2.32 * s,
+      y + (pine ? 1.2 : 2.14) * s,
+      null,
+      bark,
+    ]);
     shade.push([x, z, (pine ? 2.6 : 3.4) * s, 0.44], [x, z, s, 0.52]);
   }
   const planted = [
@@ -238,10 +239,10 @@ export function flora(scene, blocks, shade, garden) {
         sakura
           ? 'sakura'
           : rand() < (z < -15 || x < -32 ? 0.74 : 0.33)
-          ? 'pine'
-          : rand() < 0.25
-          ? 'apple'
-          : 'oak',
+            ? 'pine'
+            : rand() < 0.25
+              ? 'apple'
+              : 'oak',
         x,
         z,
         0.65 + rand() * 1.05,

@@ -44,7 +44,20 @@ async function runInChrome(t, url) {
   const desktop = { viewport: { width: 1220, height: 760 } };
   async function scenario(name, options, play) {
     await t.test(name, async () => {
-      const p = await browser.newPage({ offline: true, ...options });
+      // Chrome can deny native fullscreen in a background context. Use a
+      // temporary foreground profile for this one scenario, leaving the
+      // user's profile and the other scenarios' isolated storage untouched.
+      const dedicated =
+        play === fullscreen
+          ? await chromium.launchPersistentContext('', {
+              channel: 'chrome',
+              headless: true,
+              args: ['--enable-unsafe-swiftshader'],
+              offline: true,
+              viewport: null,
+            })
+          : null;
+      const p = dedicated ? await dedicated.newPage() : await browser.newPage({ offline: true, ...options });
       const errors = [];
       try {
         p.on('pageerror', (e) => errors.push(e.message));
@@ -55,6 +68,10 @@ async function runInChrome(t, url) {
           if (r.url().startsWith('http')) errors.push(r.url());
         });
         p.setDefaultTimeout(35000);
+        // The host can have live controllers paired during keyboard and touch tests.
+        await p.addInitScript(() => {
+          Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [] });
+        });
         await p.goto(url);
         await p.waitForSelector('#splash', { state: 'detached' });
 
@@ -62,10 +79,17 @@ async function runInChrome(t, url) {
         assert.deepEqual(errors, []);
       } finally {
         await p.close();
+        await dedicated?.close();
       }
     });
   }
   try {
+    await scenario(
+      'fullscreen button, browser exit and F11 keep HUD and camera in sync',
+      desktop,
+      fullscreen,
+    );
+    await scenario('gamepad hotplug, local co-op, indoor controls and reconnect', desktop, controllers);
     await scenario('exploration, settings, pickups, legacy saves and rescue', desktop, explore);
     await scenario('mine dialogue, pause, retry, payouts and mixed-source voyage', desktop, mine);
     await scenario('touch input and responsive layouts', mobile, touchControls);
@@ -114,6 +138,139 @@ function listen() {
     const end = when + this.buffer.duration / this.playbackRate.value;
     window.played.push({ context: this.context, samples, when, end });
   };
+}
+
+async function fullscreen(p) {
+  await p.bringToFront();
+  const active = (full) =>
+    p.waitForFunction((value) => {
+      const button = document.getElementById('fullscreen');
+      return (
+        (document.fullscreenElement === document.documentElement) === value &&
+        button.getAttribute('aria-pressed') === String(value) &&
+        !button.disabled &&
+        Math.abs(window.__game.game.camera.aspect - innerWidth / innerHeight) < 0.001
+      );
+    }, full);
+  await p.click('#fullscreen');
+  await active(true);
+  await p.keyboard.press('Space');
+  await p.waitForFunction(() => window.__game.state.airborne);
+  await active(true);
+  await p.click('#config');
+  assert.ok(await p.isVisible('#settings'));
+  await p.keyboard.press('F11');
+  await active(false);
+  await p.keyboard.press('F11');
+  await active(true);
+  await p.click('#night');
+  assert.ok(await p.evaluate(() => window.__game.state.night));
+  await p.click('#resume');
+  await p.evaluate(() => document.exitFullscreen());
+  await active(false);
+}
+
+async function controllers(p) {
+  await p.evaluate(listen);
+  await p.click('#world');
+  await p.evaluate(() => {
+    window.connectPad = () => ({
+      id: 'Standard Gamepad',
+      connected: true,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false })),
+    });
+    window.pads = [window.connectPad()];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => window.pads });
+  });
+  const press = (button, pad = 0) =>
+    p.evaluate(
+      async ([i, j]) => {
+        const key = window.pads[j].buttons[i];
+        const tick = () => new Promise(requestAnimationFrame);
+        key.pressed = true;
+        await tick();
+        key.pressed = false;
+        await tick();
+      },
+      [button, pad],
+    );
+  await p.waitForFunction(() => window.__game.state.pad1);
+  assert.match(await p.textContent('#tips'), /Start/);
+  await p.evaluate(() => {
+    window.pads[0].axes[1] = -1;
+  });
+  await p.waitForFunction(() => window.__game.state.z < 31.45);
+  await p.evaluate(() => {
+    window.pads[0].axes[1] = 0;
+  });
+  await press(9);
+  await p.waitForSelector('#partnerProfile');
+  assert.ok(await p.evaluate(() => !window.__game.state.rescued && !window.__game.state.pad1));
+  await p.keyboard.down('a');
+  await p.evaluate(() => {
+    window.pads[0].axes[0] = 1;
+  });
+  await p.waitForFunction(() => window.__game.state.x < -0.4 && window.__game.controls.partner.x > 1.8);
+  await p.keyboard.up('a');
+  await p.evaluate(() => {
+    window.pads[0].axes[0] = 0;
+  });
+  await press(0);
+  assert.ok(await p.evaluate(() => window.__game.controls.partner.airborne && !window.__game.state.airborne));
+  await press(4);
+  await p.waitForSelector('#mission[open]');
+  await p.waitForFunction(() => !window.__game.controls.partner.airborne);
+  await press(1);
+  await p.waitForSelector('#mission', { state: 'hidden' });
+  await p.evaluate(() => {
+    window.pads.push(window.connectPad());
+  });
+  await p.waitForFunction(() => window.__game.state.pad1);
+  await press(0, 1);
+  assert.ok((await getState(p)).airborne);
+  await p.waitForFunction(() => !window.__game.state.airborne);
+  const { x, z } = houses[0];
+  await p.evaluate(
+    ({ x, y, z }) => {
+      const { controls, state } = window.__game;
+      controls.travel(0);
+      Object.assign(state, { x, y, z: z + 3.5 });
+      Object.assign(controls.partner, { x, y, z });
+    },
+    { x, y: floor(x, z), z },
+  );
+  await p.waitForFunction(() => document.querySelector('#actionText').textContent.includes('P2'));
+  await press(2);
+  await p.waitForFunction(() => !!window.__game.state.room);
+  await p.evaluate(() => {
+    window.pads[0].axes[1] = -1;
+  });
+  await p.waitForFunction(() => window.__game.controls.partner.z < 1.25);
+  await p.evaluate(() => {
+    window.pads[0].axes[1] = 0;
+  });
+  await press(0);
+  assert.ok(await p.evaluate(() => window.__game.controls.partner.airborne));
+  await press(2);
+  await p.waitForFunction(() => !window.__game.state.room);
+  await p.evaluate(() => {
+    window.pads[0] = null;
+  });
+  await p.waitForFunction(() => !window.__game.state.p2 && window.__game.state.pad1);
+  await press(1, 1);
+  await p.waitForSelector('#settings[open]');
+  await p.click('#coop');
+  await press(1, 1);
+  await p.waitForSelector('#partnerProfile');
+  await p.evaluate(() => {
+    window.pads = [];
+  });
+  await p.waitForFunction(() => !window.__game.state.p2 && !window.__game.state.pad1);
+  assert.match(await p.textContent('#tips'), /Shift/);
+  assert.ok(await p.evaluate(() => window.cues.some(([, cue]) => cue === 'jump')));
+  await reloadGame(p);
+  assert.ok(await p.evaluate(() => !window.__game.state.rescued && !window.__game.controls.partner));
 }
 
 async function weather(p) {

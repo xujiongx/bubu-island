@@ -3,20 +3,64 @@ import { floor, ground } from '../world/land.js';
 import { friend, boutique } from '../world/locations.js';
 import { sin, cos, PI, ease, wrap, smooth, lerp } from '../shared/math.js';
 import { near } from './progress.js';
+import { pairDistance } from './coop.js';
 
 const { clamp } = MathUtils;
 const defaultPitch = 0.167,
-  defaultDistance = 8.42;
+  defaultDistance = 8.42,
+  closeDistance = 3.65;
+
+// Intersect the camera arm with the actual wall planes. Using a cottage's
+// circumscribed circle would retract the camera even while walking beside it.
+function wallHit(x, z, bx, bz, { hx, hz, yaw }) {
+  const c = cos(yaw),
+    s = sin(yaw);
+  const u = x * c - z * s,
+    v = x * s + z * c;
+  const du = bx * c - bz * s || 1e-9,
+    dv = bx * s + bz * c || 1e-9;
+  const a = (u - hx - 0.18) / du,
+    b = (u + hx + 0.18) / du;
+  const d = (v - hz - 0.18) / dv,
+    e = (v + hz + 0.18) / dv;
+  const enter = Math.max(0, Math.min(a, b), Math.min(d, e));
+  return enter <= Math.min(1, Math.max(a, b), Math.max(d, e)) ? enter : 1;
+}
+
+// Slip the lens past nearby trunks instead of pulling it through the bark or
+// lifting it into the leaves. Retain the chosen side while crossing the centre.
+function treeOffset(blocks, lens, right, back, previous) {
+  let offset = 0;
+  for (const block of blocks) {
+    if (!block[4] || lens.y > block[3]) continue;
+    const dx = lens.x - block[0],
+      dz = lens.z - block[1];
+    if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue;
+    const ahead = dx * back + dz * right,
+      side = dx * right - dz * back;
+    const gap = block[2] + 0.58 - Math.abs(side);
+    if (gap <= 0) continue;
+    const size = gap * smooth(-0.95, -0.18, ahead) * smooth(2.9, 1.45, ahead);
+    if (size > Math.abs(offset)) offset = size * (Math.sign(side + 0.21 * previous) || 1);
+  }
+  return offset;
+}
 
 // Sweep the line from the bear's chest to the desired camera. Feather the
 // edges of obstacles so grazing a branch doesn't cause a full zoom-in.
-function clearDistance(blocks, s, y, bx, by, bz, distance) {
+function clearDistance(blocks, s, y, bx, by, bz, distance, minimum, wallsOnly = false) {
   const span = bx * bx + bz * bz;
   let limit = distance;
-  for (const [x, z, r, h, crown, bottom] of blocks) {
+  for (const [x, z, r, h, crown, bottom, box] of blocks) {
+    if (wallsOnly && (r < 1.5 || crown)) continue;
     const dx = x - s.x,
       dz = z - s.z;
     if (r < 0.14 || h < y - 0.4 || Math.abs(dx) > distance + 5 || Math.abs(dz) > distance + 5) continue;
+    if (box && r > 1.5) {
+      const hit = wallHit(dx, dz, bx, bz, box);
+      if (y + by * hit < h + 0.25) limit = Math.min(limit, distance * hit);
+      continue;
+    }
     const f = clamp((dx * bx + dz * bz) / span, 0, 1);
     if (f <= 0) continue;
     const height = y + by * f;
@@ -29,15 +73,18 @@ function clearDistance(blocks, s, y, bx, by, bz, distance) {
     if (!weight) continue;
     const inset = Math.sqrt(Math.max(0, (radius + 0.38) ** 2 - off ** 2));
     const hit = distance * Math.max(0, f - inset / Math.sqrt(span));
-    limit = Math.min(limit, lerp(distance, hit, weight * smooth(0, 0.1, f)));
+    // Keep the lens under a canopy. Folding straight up here would bury the
+    // camera in leaves. Towers and other large solids still need full clearance.
+    const min = crown || r < 1.5 ? minimum : 0;
+    limit = Math.min(limit, Math.max(min, lerp(distance, hit, weight * smooth(0, 0.1, f))));
   }
-  for (let i = 1; i <= 16; i++) {
+  for (let i = 1; !wallsOnly && i <= 16; i++) {
     const f = i / 16;
     const gap = y + by * f - ground(s.x + bx * f, s.z + bz * f);
-    limit = Math.min(limit, lerp(distance, distance * (f - 0.08), smooth(0.65, 0.18, gap)));
+    const hit = lerp(distance, distance * (f - 0.08), smooth(0.65, 0.18, gap));
+    limit = Math.min(limit, Math.max(minimum, hit));
   }
-  // For tighter spaces the existing sight shader fades the obstruction.
-  return clamp(limit, Math.min(distance, 3.65), distance);
+  return clamp(limit, 0.1, distance);
 }
 
 export function createCameraController({ camera, blocks, bear }, s, quest) {
@@ -50,10 +97,13 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
     zoom = defaultDistance,
     pendingZoom = 0,
     actual = defaultDistance,
+    pairZoom = 0,
+    pairTilt = 0,
     hold = 0,
     avoiding = false,
     followY = 0,
     shift = 0,
+    sidestep = 0,
     approach = 0,
     portrait = 0,
     posing = false,
@@ -105,7 +155,8 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
   }
   function place(index, yaw) {
     takeControl();
-    portrait = shift = approach = hold = pendingZoom = 0;
+    portrait = shift = sidestep = approach = hold = pendingZoom = 0;
+    pairZoom = pairTilt = 0;
     avoiding = false;
     followY = s.y;
     s.yaw = yawGoal = yaw;
@@ -115,6 +166,11 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
   }
   // Apply yaw before movement. Walking, compass and rendering share one heading.
   function steer(dt, turn, moving) {
+    if (s.p2 && posing) {
+      takeControl();
+      clearInput();
+      portrait = 0;
+    }
     if (turn || (moving && posing)) takeControl();
     if (pendingZoom) {
       zoom = clamp(zoom * Math.exp(pendingZoom), 3.55, 17.8);
@@ -149,12 +205,12 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
       back = sin(s.yaw);
     let shoulder = 0,
       reveal = 0;
-    if (s.onIsland && !s.rescued) {
+    if (s.onIsland && !s.rescued && !s.p2) {
       const d = near(s, friend);
       const facing = ((s.x - friend.x) * back + (s.z - friend.z) * right) / Math.max(0.01, d);
       reveal = smooth(7, 2, d) * smooth(0.63, 0.98, facing);
       shoulder = 0.75 * reveal;
-    } else if (s.rescued && camera.aspect < 0.86) {
+    } else if (s.rescued && !s.p2 && camera.aspect < 0.86) {
       const side = right * (quest.companion.x - s.x) - back * (quest.companion.z - s.z);
       shoulder = clamp(side * 0.3, -0.45, 0.45);
     }
@@ -162,43 +218,82 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
     // would steer the view away from the direction used by the controls.
     shift = ease(shift, shoulder, 7, dt);
     approach = ease(approach, reveal, 7, dt);
-    const tilt = pitch + 0.34 * approach * (1 - smooth(0.2, 0.9, pitch));
+    const q = s.p2 && quest.companion;
+    let liftPair = 0;
+    if (q) {
+      const side = Math.abs((q.x - s.x) * right - (q.z - s.z) * back);
+      const depth = Math.abs((q.x - s.x) * back + (q.z - s.z) * right);
+      const angle = Math.atan2(2.15, Math.max(1.1, depth - 1));
+      liftPair = smooth(1.85, 0.42, side) * Math.max(0, angle - pitch);
+    }
+    pairTilt = ease(pairTilt, liftPair, 6, dt);
+    const tilt = Math.min(1.23, pitch + pairTilt + 0.34 * approach * (1 - smooth(0.2, 0.9, pitch)));
     const c = cos(tilt);
     arm.set(back * c, sin(tilt), right * c);
     const lift = 0.197 * c * c;
     const offset = shift * Math.min(1, actual * camera.aspect * 0.4);
-    const limit = clearDistance(
+    if (q) {
+      const fit = pairDistance(camera, s, q, s.yaw, tilt);
+      pairZoom = Math.max(fit, ease(pairZoom, fit, 6, dt));
+      look.set((s.x + q.x) / 2, (followY + q.y) / 2 + 1.18, (s.z + q.z) / 2);
+    }
+    const minimum = q ? pairZoom : Math.min(distance, closeDistance);
+    const requested = Math.max(minimum, distance);
+    const bx = arm.x * requested + right * offset,
+      by = arm.y * requested + (q ? 0 : lift * requested - 0.14),
+      bz = arm.z * requested - back * offset;
+    let limit = clearDistance(
       blocks,
-      s,
-      followY + 0.98,
-      arm.x * distance + right * offset,
-      (arm.y + lift) * distance - 0.14,
-      arm.z * distance - back * offset,
-      distance,
+      q ? look : s,
+      q ? look.y : followY + 0.98,
+      bx,
+      by,
+      bz,
+      requested,
+      minimum,
     );
+    if (q) {
+      // The middle of a two-shot may clear a tower while either bear is hidden.
+      limit = Math.min(
+        limit,
+        clearDistance(blocks, s, followY + 0.98, bx, by, bz, requested, minimum, true),
+        clearDistance(blocks, q, q.y + 0.98, bx, by, bz, requested, minimum, true),
+      );
+    }
     // Keep manual zoom separate from the collision response. Hold briefly
     // across gaps in foliage and ease out more slowly than we pull in.
-    if (limit < distance) avoiding = true;
-    if (!avoiding) actual = distance;
+    if (limit < requested) avoiding = true;
+    if (!avoiding) actual = requested;
     else if (limit < actual) {
       hold = 0.13;
       actual = Math.max(actual - 17 * dt, ease(actual, limit, 19, dt));
     } else if (hold > 0) {
       hold = Math.max(0, hold - dt);
-    } else if (distance - actual < 0.01 && limit === distance) {
+    } else if (requested - actual < 0.01 && limit === requested) {
       avoiding = false;
-      actual = distance;
+      actual = requested;
     } else {
       actual = Math.min(actual + 9 * dt, ease(actual, limit, 6, dt));
     }
-    actual = Math.min(actual, distance);
-    look.set(
-      s.x + right * offset,
-      followY + 0.84 + lift * actual * Math.min(1, actual / 6.45),
-      s.z - back * offset,
-    );
-    let radius = actual;
-    if (portrait > 0) {
+    actual = Math.min(actual, requested);
+    // At arm's length, fold the boom upward to clear the wall while keeping
+    // the entire bear in frame. Never change the requested heading or zoom.
+    if (actual < minimum) {
+      const t = 1 - actual / minimum;
+      const fold = t * (1.55 - 0.55 * t) * (1 - portrait);
+      const angle = lerp(tilt, 1.54, fold);
+      arm.set(back * cos(angle), sin(angle), right * cos(angle));
+    }
+    if (!q) {
+      look.set(
+        s.x + right * offset,
+        followY + 0.84 + lift * actual * Math.min(1, actual / 6.45),
+        s.z - back * offset,
+      );
+    }
+    let radius = Math.max(minimum, actual);
+    if (q && actual < minimum) radius = Math.max(radius, pairDistance(camera, s, q, s.yaw, Math.asin(arm.y)));
+    if (!q && portrait > 0) {
       const length = Math.max(5.2, (near(s, friend) + 2.5) / Math.min(1.1, camera.aspect));
       look.x = lerp(look.x, (friend.x + s.x) / 2, portrait);
       look.z = lerp(look.z, (friend.z + s.z) / 2, portrait);
@@ -206,8 +301,20 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
       radius = lerp(radius, length, portrait);
     }
     camera.position.copy(look).addScaledVector(arm, radius);
-    camera.position.y = Math.max(ground(camera.position.x, camera.position.z) + 0.47, 0.52, camera.position.y);
-    quest.sight();
+    const dodge = treeOffset(blocks, camera.position, right, back, sidestep);
+    sidestep = ease(sidestep, dodge, 10, dt);
+    if (Math.abs(sidestep) > 0.001) {
+      const pan = sidestep * clamp(camera.aspect - 0.28, 0, 1) * (q ? 0.38 : 1);
+      camera.position.x += right * (q ? pan : sidestep);
+      camera.position.z -= back * (q ? pan : sidestep);
+      look.x += right * pan;
+      look.z -= back * pan;
+    }
+    camera.position.y = Math.max(
+      ground(camera.position.x, camera.position.z) + 0.47,
+      0.52,
+      camera.position.y,
+    );
     camera.lookAt(look);
   }
   // Cut to a two-shot above the dialogue, without changing the player's orbit settings.

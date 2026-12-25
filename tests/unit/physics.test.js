@@ -3,6 +3,9 @@ import test from 'node:test';
 import { Scene, Vector3 } from 'three';
 import { floor, bridges } from '../../src/world/land.js';
 import { createBear } from '../../src/characters/bear.js';
+import { createYier } from '../../src/characters/yier.js';
+import { flora } from '../../src/world/flora.js';
+import { trunkAt } from '../../src/world/trunk.js';
 import { createFlashlight } from '../../src/game/flashlight.js';
 import { createLookout } from '../../src/game/lookout.js';
 import { createRigidBodies } from '../../src/game/rigidBodies.js';
@@ -10,8 +13,8 @@ import { createPlayerBody } from '../../src/game/playerBody.js';
 import { moveWithinWorld, resolveSolids, playerRadius } from '../../src/game/collision.js';
 
 const point = (x, z) => ({ x, y: floor(x, z), z, yaw: 0 });
-function actor(s, blocks, ladder) {
-  const body = createPlayerBody(s, blocks, ladder, () => {});
+function actor(s, blocks, ladder, scale) {
+  const body = createPlayerBody(s, blocks, ladder, () => {}, scale);
   body.reset(0);
   function step(seconds, x = 0, z = 0, run = false) {
     for (let i = 0; i < Math.round(seconds * 120); i++) body.step(1 / 120, x, z, run);
@@ -74,22 +77,33 @@ test('dropping beside a low ledge clears its face in the same physics step', () 
   assert.deepEqual([s.x, s.y, s.airborne], [0.85, top, false]);
 });
 
+const forest = [];
+flora(new Scene(), forest, []);
+
 test('grab, ascend, traverse around a trunk, leap off, and release when stamina expires', () => {
   const x = 8.45,
     z = 31,
     y = floor(x, z);
   const s = point(x, z + 1.26);
-  const { body, step } = actor(s, [[x, z, 0.56, y + 7.5, 2.92, y + 2.69]]);
+  const { body, step } = actor(s, forest);
   step(0.02);
   assert.ok(s.canClimb && s.climbKind === 'tree');
   body.jump();
   step(1.5, 0, -1);
   assert.ok(s.climbing && s.y > y + 1.7 && s.energy < 1);
   step(1, 1, 0);
-  assert.ok(s.x > x + 0.7 && Math.hypot(s.x - x, s.z - z) > 1.1);
+  assert.ok(s.x > x + 0.6 && s.grip.angle > 1.4);
+  const other = point(x, z + 1.26);
+  other.other = s;
+  const partner = actor(other, forest);
+  partner.step(0.02);
+  assert.equal(other.canClimb, false);
   body.jump();
   step(0.1);
   assert.ok(!s.climbing && s.airborne && body.verticalSpeed > 0);
+  assert.equal(s.grip, null);
+  partner.step(0.02);
+  assert.equal(other.canClimb, true);
   step(1.1);
   assert.equal(s.y, floor(s.x, s.z));
   Object.assign(s, point(x, z + 1.26));
@@ -99,6 +113,80 @@ test('grab, ascend, traverse around a trunk, leap off, and release when stamina 
   s.energy = 0.00001;
   step(0.01);
   assert.ok(s.airborne && !s.climbing);
+});
+
+// Measure the rendered mesh vertices, not the collision cylinder or bone pivots.
+function barkGap(mesh, tree) {
+  const points = mesh.geometry.attributes.position;
+  const v = new Vector3();
+  let gap = Infinity;
+  for (let i = 0; i < points.count; i += 3) {
+    v.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld);
+    const { x, z } = trunkAt(tree, v.y, 0);
+    const { radius } = trunkAt(tree, v.y, Math.atan2(v.x - x, v.z - z));
+    gap = Math.min(gap, Math.hypot(v.x - x, v.z - z) - radius);
+  }
+  return gap;
+}
+
+test('both bears hold the curved bark with paws and toes on narrow and wide trees', () => {
+  for (const bear of [createBear(), createYier()]) {
+    const { root, rig } = bear;
+    const animate = bear.updatePlayer ?? bear.update;
+    for (const [x, z] of [
+      [8.45, 31],
+      [-7.92, 28.8],
+      [38, -45],
+    ]) {
+      const s = point(x, z + 1.4);
+      const { body, step } = actor(s, forest, null, rig.root.scale.x);
+      body.jump();
+      for (const [u, v] of [
+        [0, -1],
+        [0, -1],
+        [0, -1],
+        [1, 0],
+        [1, 0],
+        [0, 0],
+        [-1, 1],
+      ]) {
+        step(0.32, u, v);
+        assert.ok(s.climbing && s.grip);
+        root.position.set(s.x, s.y, s.z);
+        root.rotation.y = body.heading;
+        animate(1, 0.032, s.speed, false, 0, false, false, true, false, s.grip);
+        root.updateMatrixWorld();
+        const tree = s.grip.tree;
+        assert.ok(barkGap(rig.head.children[0], tree) > 0);
+        for (const j of [0, 1]) {
+          const { foot, thigh } = rig.legs[j];
+          assert.ok(foot.position.distanceTo(thigh.position) < 0.4);
+          for (const part of [rig.arms[j].paw, foot]) {
+            const gap = barkGap(part.children[0], tree);
+            assert.ok(gap < 0.012 && gap > -0.03, root.name + ' gap ' + gap);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('on a steep slope the last grip ends at the base of the visible bark', () => {
+  const tree = forest.find(
+    ([x, z, r, , crown, bottom, , bark]) =>
+      bark &&
+      crown >= 1.94 &&
+      bottom - floor(x, z) >= 2.03 &&
+      bark.base + bark.rows[0].y * bark.scale - floor(x, z + r + 0.65) > 0.25,
+  );
+  const [x, z, r, , , , , bark] = tree;
+  const s = point(x, z + r + 0.65);
+  const { body, step } = actor(s, [tree]);
+  body.jump();
+  step(0.15);
+  assert.ok(s.climbing && s.y >= bark.base + bark.rows[0].y * bark.scale);
+  step(0.9, 0, 1);
+  assert.ok(!s.climbing && !s.airborne && s.y === floor(s.x, s.z));
 });
 
 test('camp ladder leads onto a walkable deck with a return path', () => {

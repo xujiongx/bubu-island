@@ -1,6 +1,5 @@
 import * as T from 'three';
 import { seed, sin, cos, TAU } from '../shared/math.js';
-import { keepInView } from '../render/sight.js';
 
 // Red stores timber grain, green stores the irregular finish of plaster, sand and canvas.
 // Repeat all wave components at the tile edges. Mipmaps keep fine grain quiet at a distance.
@@ -37,7 +36,6 @@ function grainTile() {
 const grain = { value: grainTile() };
 export const dampness = { value: 0 };
 export function weatheredSurface(shader) {
-  keepInView(shader);
   shader.uniforms.grainTile = grain;
   shader.uniforms.dampness = dampness;
   shader.vertexShader =

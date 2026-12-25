@@ -1,6 +1,5 @@
 import * as T from 'three';
 import { Sculpture } from '../../render/art.js';
-import { keepInView } from '../../render/sight.js';
 import { ground } from '../../world/land.js';
 import { mine } from '../../world/locations.js';
 import { seed } from '../../shared/math.js';
@@ -68,7 +67,6 @@ function nameplate() {
     emissive: 0xffffff,
     emissiveIntensity: 0.4,
   });
-  material.onBeforeCompile = keepInView;
   const sign = new T.Mesh(new T.PlaneGeometry(3.25, 0.813), material);
   sign.position.set(0, 3.79, 1.708);
   return sign;
@@ -392,7 +390,6 @@ export function createMineExterior(scene, blocks, shade) {
     lit = new Sculpture();
   const light = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0xffbe40 });
   const amber = new T.MeshLambertMaterial({ vertexColors: true, emissive: 0xea5b08 });
-  light.onBeforeCompile = amber.onBeforeCompile = keepInView;
   root.add(railway(o));
   cart(o, gems);
   outcrop(o, gems);

@@ -81,7 +81,9 @@ export function createMixer(context) {
     stop,
     mouth,
     get busy() {
-      return channels.voice.playing.size > 0;
+      // A short exertion should never duck the music or mask the push-off.
+      for (const { source } of channels.voice.playing) if (source.bubuCue !== 'hop') return true;
+      return false;
     },
   };
 }
