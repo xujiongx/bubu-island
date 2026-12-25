@@ -1,0 +1,145 @@
+import * as T from 'three';
+import { focusPoint } from './sight.js';
+import { glow } from './hamlet.js';
+import { sky } from './art.js';
+import { terrain } from './terrain.js';
+import { flora } from './flora.js';
+import { decor, honey, wildlife } from './decor.js';
+import { createBear } from './bear.js';
+import { floor, ground, cos, sin } from './land.js';
+
+export function createScene(canvas) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true,
+  });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(49, innerWidth / innerHeight, 0.055, 450);
+  scene.fog = new T.FogExp2(0xfff9de, 0.0116);
+  const sun = new T.DirectionalLight(0xfff1d0, 2.0);
+  sun.castShadow = true;
+  const hemi = new T.HemisphereLight(0xfff9ee, 0xd2e4f8, 1.7);
+  scene.add(hemi, sun, sun.target);
+  Object.assign(sun.shadow.camera, { left: -29, right: 29, top: 29, bottom: -29, near: 1, far: 121 });
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = 0.028;
+  sun.shadow.bias = -0.0003;
+  sun.shadow.radius = 2;
+  const blocks = [],
+    shade = [];
+  const skyTick = sky(scene),
+    millTick = decor(scene, blocks, shade),
+    jars = honey(scene, shade),
+    cull = flora(scene, blocks, shade),
+    critters = wildlife(scene),
+    sea = terrain(scene, shade);
+  const bear = createBear();
+  scene.add(bear.root);
+  const lantern = new T.PointLight(0xffd589, 0, 5, 1.75);
+  scene.add(lantern);
+  const bugs = fireflies(scene);
+  const pad = document.createElement('canvas');
+  pad.width = pad.height = 64;
+  const ctx = pad.getContext('2d'),
+    g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, '#41230fd0');
+  g.addColorStop(0.48, '#49220396');
+  g.addColorStop(1, '#502b1400');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const spot = new T.Mesh(
+    new T.PlaneGeometry(1.59, 1.16).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ map: new T.CanvasTexture(pad), transparent: true, depthWrite: false }),
+  );
+  scene.add(spot);
+  function resize(mult = 1) {
+    renderer.setPixelRatio(
+      Math.min(devicePixelRatio, 1.65, Math.sqrt(3300000 / (innerWidth * innerHeight))) * mult,
+    );
+    renderer.setSize(innerWidth, innerHeight, false);
+    camera.aspect = innerWidth / innerHeight;
+    camera.fov = camera.aspect < 0.85 ? 59 : 49;
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  let oldNight = -1;
+  function render(t, night) {
+    const { x, y, z } = bear.root.position;
+    focusPoint.value.set(x, y + 0.96, z);
+    const h = Math.max(0, floor(x, z));
+    spot.position.set(x, h + 0.019, z);
+    spot.material.opacity = Math.max(0.12, 0.87 - (y - h) * 0.56);
+    spot.visible = !bear.swim;
+    spot.rotation.set(
+      Math.atan((floor(x, z - 0.25) - floor(x, z + 0.25)) * 2),
+      0,
+      Math.atan((floor(x + 0.25, z) - floor(x - 0.25, z)) * 2),
+    );
+    if (oldNight !== night) {
+      oldNight = night;
+      glow.value = night;
+      lantern.intensity = night * 4.6;
+      hemi.color.set(0xfff9ee).lerp(new T.Color(0x9caaff), night);
+      hemi.groundColor.set(0xd2e4f8).lerp(new T.Color(0xb590d7), night);
+      hemi.intensity = 1.7 - 0.45 * night;
+      sun.color.set(0xfff1d0).lerp(new T.Color(0x91caff), night);
+      sun.intensity = 2.05 - 1.2 * night;
+      scene.fog.color.set(0xa3ddff).lerp(new T.Color(0x51629f), night);
+    }
+    lantern.position.set(x - 0.25, y + 2.16, z + 1.56);
+    bugs(t, night, x, z);
+    sun.position.set(-31 + x, 50 + y, 24 + z);
+    sun.target.position.set(x, y, z);
+    skyTick(camera, t, night);
+    millTick(t);
+    cull(camera.position);
+    critters(t, bear.root.position);
+    sea(t, 1 - night * 0.84);
+    for (const jar of jars) if (jar.m.visible) jar.update(t, camera.position);
+    renderer.render(scene, camera);
+  }
+  return { renderer, camera, scene, bear, blocks, render, resize, jars };
+}
+function fireflies(scene) {
+  const positions = new T.BufferAttribute(new Float32Array(330 * 3), 3),
+    g = new T.BufferGeometry().setAttribute('position', positions);
+  const m = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: { t: { value: 0 } },
+    vertexShader: `varying float light;uniform float t;
+      void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;
+        light=(.56+.44*sin(t*2.4+float(gl_VertexID)*.8))*smoothstep(1.,6.,-v.z)*(1.-smoothstep(17.,31.,-v.z));
+        gl_PointSize=clamp(230./max(.15,-v.z),6.,48.);}
+    `,
+    fragmentShader: `varying float light;
+      void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(1.,.91,.36,(.44*pow(max(0.,1.-r),3.)+.86*(1.-smoothstep(.09,.19,r)))*light);}
+    `,
+  });
+  const dots = new T.Points(g, m);
+  dots.frustumCulled = false;
+  scene.add(dots);
+  return (t, night, x, z) => {
+    dots.visible = night > 0.5;
+    if (!dots.visible) return;
+    for (let i = 0; i < positions.count; i++) {
+      const u = sin(1.35 + i * 383) * 973 + 1.4 * cos(t * 0.51 + i),
+        v = cos(7 + i * 193) * 191 + 1.2 * sin(t * 0.61 + i * 2);
+      const px = u + Math.round((x - u) / 56) * 56,
+        pz = v + Math.round((z - v) / 56) * 56;
+      positions.setXYZ(
+        i,
+        px,
+        Math.max(0, ground(px, pz)) + 0.59 + 0.46 * sin(t * 1.43 + i) + (i % 7) * 0.35,
+        pz,
+      );
+    }
+    positions.needsUpdate = true;
+    m.uniforms.t.value = t;
+  };
+}

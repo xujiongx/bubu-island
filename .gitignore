@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Test artifacts
+.test.html
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db

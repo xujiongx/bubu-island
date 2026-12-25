@@ -1,0 +1,16 @@
+{
+  "name": "bubu-island",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node test.cjs",
+    "preview": "node preview.cjs"
+  },
+  "devDependencies": {
+    "three": "0.170.0",
+    "esbuild": "0.25.11",
+    "playwright-core": "1.56.1"
+  }
+}

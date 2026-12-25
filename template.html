@@ -1,0 +1,1198 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#88d7fc" />
+    <title>布布的风铃岛</title>
+    <style>
+      :root {
+        --cream: #fff9df;
+        --line: #71452c;
+        --ink: #623e28;
+        --honey: #ffbd39;
+        --mint: #4aa77d;
+        --pad: clamp(16px, 2.1vw, 36px);
+        --shadow: 0 3px 0 #74402350, 0 6px 13px #39261125;
+        --mapsize: clamp(142px, 12.8vw, 200px);
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      body,
+      button {
+        color: var(--ink);
+        font:
+          800 16px/1.3 'Arial Rounded MT Bold',
+          'PingFang SC',
+          'Microsoft Yahei',
+          sans-serif;
+      }
+      body {
+        background: #a0dffd;
+        margin: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      button {
+        border: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        padding: 0;
+        background: none;
+        transition:
+          transform 0.16s,
+          filter 0.16s;
+        flex-shrink: 0;
+      }
+      button:hover {
+        filter: brightness(1.045);
+        transform: translateY(-2px);
+      }
+      button:active {
+        transform: scale(0.94);
+      }
+      button:focus-visible {
+        outline: 4px solid #ffbd39;
+        outline-offset: 4px;
+      }
+      button:disabled {
+        opacity: 0.62;
+        pointer-events: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      svg {
+        display: block;
+        overflow: visible;
+        flex-shrink: 0;
+        width: 1.6em;
+        height: 1.6em;
+      }
+      #world,
+      #hud,
+      #splash,
+      #shade {
+        display: block;
+        width: 100%;
+        height: 100%;
+        position: fixed;
+        inset: 0;
+      }
+      #world {
+        cursor: grab;
+        outline: 0;
+      }
+      #world:active {
+        cursor: grabbing;
+      }
+      #splash {
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 15px;
+        background: radial-gradient(ellipse at center, #fffbe9, #ffe9ac);
+        transition: opacity 0.42s;
+        pointer-events: none;
+      }
+      #splash svg {
+        width: 108px;
+        height: 108px;
+        animation: float 1.15s infinite ease-in-out alternate;
+      }
+      #splash span {
+        text-align: center;
+        white-space: pre-line;
+        line-height: 1.85;
+      }
+      @keyframes float {
+        to {
+          transform: translateY(-9px) rotate(5deg);
+        }
+      }
+      #hud,
+      #shade {
+        pointer-events: none;
+      }
+      #hud button {
+        pointer-events: auto;
+      }
+      #shade {
+        background: linear-gradient(0deg, #462c1340, transparent 14%);
+      }
+      #identity {
+        position: fixed;
+        top: calc(var(--pad) + env(safe-area-inset-top));
+        left: calc(var(--pad) + env(safe-area-inset-left));
+        transform-origin: top left;
+      }
+      #profile {
+        display: flex;
+        align-items: center;
+        border-radius: 99px;
+        width: 226px;
+        padding: 6px 17px 8px 88px;
+        height: 69px;
+        margin: 6px 0 0 4px;
+        background: linear-gradient(#fffcf0, #fff2cf);
+        border: 3px solid #fffdf3;
+        box-shadow: var(--shadow);
+      }
+      #face {
+        position: absolute;
+        left: -3px;
+        top: -2px;
+        width: 85px;
+        height: 85px;
+        border-radius: 50%;
+        box-shadow:
+          0 3px 0 #75482847,
+          1px 3px 6px #59301a12;
+      }
+      #face svg {
+        width: 100%;
+        height: 100%;
+      }
+      #name {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 21px;
+        letter-spacing: 1px;
+        line-height: 28px;
+      }
+      #name svg {
+        width: 20px;
+        height: 20px;
+      }
+      #energy {
+        position: relative;
+        width: 119px;
+        height: 15px;
+        padding: 2px;
+        background: #826039;
+        border-radius: 18px;
+        margin-top: 4px;
+      }
+      #energy svg {
+        position: absolute;
+        width: 20px;
+        height: 25px;
+        left: -8px;
+        top: -5px;
+      }
+      #fill {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(#c5fa7c 0% 22%, #97db48 23% 60%, #74c640 60%);
+        border-radius: 10px;
+        transform-origin: left;
+        overflow: hidden;
+      }
+      #fill:after {
+        content: '';
+        display: block;
+        height: 100%;
+        background: repeating-linear-gradient(to right, transparent 0 21px, #fff6 21px 23px);
+      }
+      #loot {
+        background: linear-gradient(#fffbea, #ffefc7);
+        border: 3px solid #fffbed;
+        height: 43px;
+        border-radius: 30px;
+        position: relative;
+        margin: 18px 0 0 4px;
+        box-shadow: var(--shadow);
+        font-size: 20px;
+        letter-spacing: 0.3px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 16px 0 50px;
+        width: max-content;
+        font-variant-numeric: tabular-nums;
+      }
+      #loot svg {
+        position: absolute;
+        left: -5px;
+        width: 47px;
+        height: 49px;
+        top: -7px;
+        transform: rotate(-9deg);
+        filter: drop-shadow(0 2px 0 #9e5e2a40);
+      }
+      #loot small {
+        color: #946b40;
+        font-size: 16px;
+      }
+      #total {
+        font-size: 18px;
+      }
+      #tools {
+        position: fixed;
+        top: calc(var(--pad) + env(safe-area-inset-top));
+        right: calc(var(--pad) + env(safe-area-inset-right));
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        transform-origin: top right;
+      }
+      .round {
+        background: linear-gradient(#fffdf0, #ffefc8);
+        border-radius: 50%;
+        border: 3px solid #fffdf2;
+        box-shadow: var(--shadow);
+        width: 54px;
+        height: 54px;
+        margin-top: 3px;
+      }
+      .round svg {
+        width: 31px;
+        height: 31px;
+      }
+      #minimap {
+        margin-left: 7px;
+        width: var(--mapsize);
+        height: var(--mapsize);
+        background: #fff8db;
+        border-radius: 50%;
+        box-shadow:
+          var(--shadow),
+          inset 0 0 0 3px #fffef4;
+        padding: 7px;
+      }
+      #minimap canvas {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        border: 2.5px solid #ae8049;
+      }
+      #north {
+        position: absolute;
+        top: -9px;
+        font-size: 15px;
+        text-shadow: 0 1px 0 #fde799;
+        color: #734825;
+        background: #fff8dd;
+        box-shadow: 0 2px 0 #85522e50;
+        border: 2px solid #fff;
+        border-radius: 50%;
+        width: 28px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+      }
+      #place {
+        position: absolute;
+        bottom: -12px;
+        border-radius: 30px;
+        background: var(--cream);
+        border: 3px solid #fffef1;
+        box-shadow: 0 3px 0 #72412b44;
+        display: flex;
+        align-items: center;
+        padding: 6px 15px 6px 10px;
+        gap: 4px;
+        font-size: 16px;
+        white-space: nowrap;
+        letter-spacing: 0.7px;
+      }
+      #place svg {
+        width: 20px;
+        height: 20px;
+      }
+      #tips {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: clamp(18px, 3.1vh, 40px);
+        display: flex;
+        gap: 24px;
+        align-items: center;
+        justify-content: center;
+        white-space: nowrap;
+        background: #462f20a8;
+        box-shadow: 0 3px 9px #4e2a121a;
+        border: 1px solid #fff8cf47;
+        border-radius: 50px;
+        padding: 11px 23px;
+        backdrop-filter: blur(9px);
+        color: #fffdf2;
+        font-size: 15px;
+        letter-spacing: 0.5px;
+      }
+      #tips span {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        text-shadow: 0 1px 3px #462e2899;
+      }
+      kbd {
+        font:
+          800 13px/23px 'Arial Rounded MT Bold',
+          Arial,
+          sans-serif;
+        height: 23px;
+        text-align: center;
+        padding: 0 7px;
+        min-width: 24px;
+        background: #fffbed;
+        border-radius: 6px;
+        color: #67492f;
+        box-shadow: 0 2px 0 #c3aa88;
+        text-shadow: none;
+        margin-top: -2px;
+      }
+      #tips svg {
+        width: 19px;
+        height: 25px;
+      }
+      #toast {
+        position: fixed;
+        left: 50%;
+        top: 17%;
+        transform: translate(-50%, -8px);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #fff9e9f5;
+        border: 3px solid #fffdf2;
+        border-radius: 25px;
+        padding: 10px 21px;
+        opacity: 0;
+        transition:
+          opacity 0.22s,
+          transform 0.22s;
+        box-shadow: var(--shadow);
+        white-space: nowrap;
+      }
+      #toast.shown {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+      #pointer {
+        position: fixed;
+        top: 5%;
+        left: 50%;
+        color: #fff;
+        font-size: 16px;
+        text-shadow: 0 1px 3px #522400;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        transform: translateX(-50%);
+        background: #604225bf;
+        border-radius: 35px;
+        padding: 6px 14px 6px 9px;
+      }
+      #pointer svg {
+        width: 29px;
+        height: 29px;
+      }
+      #touch {
+        display: none;
+      }
+      #joystick {
+        position: fixed;
+        bottom: calc(32px + env(safe-area-inset-bottom));
+        left: calc(30px + env(safe-area-inset-left));
+        width: 123px;
+        height: 123px;
+        border: 3px solid #fff9dcbe;
+        box-shadow: 0 3px 0 #4e230b35;
+        border-radius: 50%;
+        background: #4a38213d;
+        pointer-events: auto;
+        display: grid;
+        place-items: center;
+      }
+      #stick {
+        border-radius: 50%;
+        width: 53px;
+        height: 53px;
+        background: #fff8dcd9;
+        border: 3px solid white;
+        box-shadow: var(--shadow);
+      }
+      #jump {
+        position: fixed;
+        right: calc(32px + env(safe-area-inset-right));
+        bottom: calc(40px + env(safe-area-inset-bottom));
+        width: 76px;
+        height: 76px;
+        border: 4px solid #fff;
+        background: #fff5d3eb;
+        box-shadow: var(--shadow);
+        border-radius: 50%;
+      }
+      #jump svg {
+        width: 41px;
+        height: 41px;
+      }
+      dialog {
+        overflow: visible;
+        border: 4px solid #fffdf1;
+        padding: 24px 30px 28px;
+        max-width: 95vw;
+        max-height: none;
+        margin: auto;
+        border-radius: 32px;
+        background: #fff7dd;
+        color: var(--ink);
+        box-shadow:
+          0 7px 0 #bc885a,
+          0 12px 38px #38260e36;
+        outline: none;
+      }
+      dialog::backdrop {
+        background: #2d2c2380;
+        backdrop-filter: blur(5px);
+      }
+      .close {
+        position: absolute;
+        top: 15px;
+        right: 16px;
+        background: #ffe5b5;
+        border-radius: 50%;
+        width: 37px;
+        height: 37px;
+        border: 2px solid #ebcd97;
+      }
+      .close svg {
+        width: 20px;
+        height: 20px;
+      }
+      h1 {
+        margin: 0 0 16px;
+        font-size: 24px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        letter-spacing: 1px;
+      }
+      h1 svg {
+        width: 31px;
+        height: 31px;
+      }
+      #atlas {
+        width: min(790px, 93vw);
+        padding: 22px 25px 24px;
+      }
+      #mapBody {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 213px;
+        align-items: center;
+        gap: 20px;
+      }
+      #mapbox {
+        position: relative;
+        width: 100%;
+        border-radius: 22px;
+        overflow: hidden;
+        box-shadow: 0 0 0 3px #eed19b;
+        align-self: center;
+      }
+      #chart {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1;
+        display: block;
+      }
+      #pins {
+        position: absolute;
+        inset: 0;
+        container-type: inline-size;
+      }
+      .pin {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        min-width: 42px;
+        flex-direction: column;
+        gap: 0;
+      }
+      .pin:hover {
+        transform: translate(-50%, -55%) scale(1.06);
+      }
+      .pin b {
+        font-size: clamp(11px, 1.4vw, 14px);
+        border-radius: 30px;
+        background: #fff8d9;
+        padding: 3px 7px;
+        box-shadow: 0 2px #83502a54;
+        white-space: nowrap;
+      }
+      .pin svg {
+        width: 19px;
+        height: 21px;
+        filter: drop-shadow(0 2px 1px #4837206e);
+      }
+      .pin.visited b {
+        background: #348668;
+        color: white;
+      }
+      .pin.chosen b {
+        background: #ab5226;
+        color: white;
+        box-shadow:
+          0 0 0 2px #fff6c0,
+          0 2px 5px #67401d61;
+      }
+      #summary {
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+      }
+      #scores {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-around;
+        background: #f4e8c8;
+        padding: 10px 8px;
+        border-radius: 17px;
+      }
+      #scores span {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      #summary h2 {
+        font-size: 21px;
+        margin: 8px 0 0;
+      }
+      #summary p {
+        font-size: 14px;
+        line-height: 1.65;
+        margin: 0;
+        color: #92704c;
+        font-weight: 600;
+        min-height: 48px;
+      }
+      .primary,
+      .soft {
+        font-size: 16px;
+        border-radius: 34px;
+        padding: 12px 16px;
+        letter-spacing: 1px;
+        background: var(--mint);
+        box-shadow: 0 4px 0 #33836b;
+        color: #fff;
+      }
+      .soft {
+        background: #f6e2b8;
+        box-shadow: 0 3px 0 #ddb980;
+        color: #784528;
+      }
+      #walk {
+        margin-top: 6px;
+      }
+      #settings {
+        width: min(430px, 92vw);
+      }
+      .option {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        line-height: 1.7;
+        margin: 13px 0;
+      }
+      .option i {
+        width: 46px;
+        height: 27px;
+        background: #d4c4a7;
+        border-radius: 20px;
+        padding: 4px;
+      }
+      .option i:after {
+        content: '';
+        display: block;
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        background: white;
+        box-shadow: 0 2px 1px #39291825;
+        transition: transform 0.2s;
+      }
+      .option[aria-pressed='true'] i {
+        background: #56b78a;
+      }
+      .option[aria-pressed='true'] i:after {
+        transform: translateX(19px);
+      }
+      #help {
+        font-size: 14px;
+        line-height: 1.75;
+        color: #836140;
+        font-weight: 600;
+        padding: 13px 15px;
+        border-radius: 18px;
+        background: #f5e8c7;
+      }
+      #actions {
+        display: flex;
+        gap: 12px;
+        margin-top: 20px;
+      }
+      #actions button {
+        flex: 1;
+        padding-inline: 5px;
+      }
+      @media (max-width: 1000px) {
+        #identity,
+        #tools {
+          transform: scale(0.88);
+        }
+        #tips {
+          font-size: 13px;
+          gap: 14px;
+          padding: 10px 18px;
+        }
+      }
+      @media (pointer: coarse), (max-width: 760px) {
+        #touch {
+          display: block;
+        }
+        #tips,
+        #tipsOpt {
+          display: none;
+        }
+        #shade {
+          display: none;
+        }
+      }
+      @media (max-width: 760px), (max-height: 530px) {
+        :root {
+          --pad: 14px;
+          --mapsize: 148px;
+        }
+        #tools,
+        #identity {
+          transform: scale(0.72);
+        }
+        #tools {
+          gap: 10px;
+        }
+        #pointer {
+          top: 31%;
+        }
+        #toast {
+          font-size: 14px;
+          top: 39%;
+        }
+        #joystick {
+          width: 104px;
+          height: 104px;
+        }
+        #jump {
+          width: 69px;
+          height: 69px;
+        }
+      }
+      @media (max-width: 530px) {
+        #tools,
+        #identity {
+          transform: scale(0.69);
+        }
+        #tools {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 14px;
+        }
+        #minimap {
+          grid-area: 1/1/2/3;
+          margin: 0;
+        }
+        #shot,
+        #config {
+          justify-self: center;
+          margin-top: 13px;
+          width: 59px;
+          height: 59px;
+        }
+        #toast {
+          top: 27%;
+        }
+        #pointer {
+          top: 21%;
+        }
+      }
+      @media (max-width: 650px) and (orientation: portrait) {
+        #mapBody {
+          grid-template-columns: 1fr;
+          gap: 13px;
+        }
+        #atlas {
+          width: min(93vw, 54dvh);
+          padding: 16px;
+        }
+        #summary {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 11px;
+          align-items: center;
+        }
+        #scores {
+          grid-area: 1/2;
+          padding: 5px 6px;
+          font-size: 13px;
+        }
+        #summary h2 {
+          font-size: 16px;
+          margin: 0;
+        }
+        #summary p {
+          grid-column: 1/3;
+          min-height: 0;
+        }
+        #summary button {
+          margin: 0;
+          font-size: 14px;
+        }
+        #atlas h1 {
+          font-size: 20px;
+        }
+        .pin b {
+          font-size: 11px;
+          padding: 2px 4px;
+        }
+        .pin svg {
+          width: 15px;
+          height: 17px;
+        }
+      }
+      @media (min-width: 651px), (orientation: landscape) {
+        #atlas {
+          width: min(790px, calc(100dvh + 155px), 94vw);
+        }
+      }
+      @media (max-height: 540px) {
+        #atlas {
+          padding: 14px;
+          width: min(95vw, calc(100dvh + 162px));
+        }
+        #atlas h1 {
+          font-size: 18px;
+          margin: 0 0 8px;
+        }
+        #mapBody {
+          gap: 16px;
+        }
+        #summary {
+          gap: 7px;
+        }
+        #summary h2 {
+          margin: 0;
+          font-size: 17px;
+        }
+        #summary button {
+          padding: 7px 10px;
+        }
+        #summary p {
+          min-height: 0;
+          font-size: 13px;
+        }
+        #scores {
+          padding: 4px 12px;
+          font-size: 14px;
+        }
+        .pin b {
+          font-size: 10px;
+          padding: 2px 3px;
+        }
+        .pin svg {
+          height: 12px;
+        }
+        #settings {
+          width: min(93vw, 560px);
+          padding: 12px 22px;
+        }
+        #settings h1 {
+          font-size: 18px;
+          margin-bottom: 6px;
+        }
+        #help {
+          padding: 7px;
+          margin: 4px 0;
+          font-size: 12px;
+        }
+        .option {
+          margin: 6px 0;
+          font-size: 14px;
+        }
+        #actions {
+          margin-top: 10px;
+        }
+        #actions button {
+          padding: 7px 12px;
+        }
+        #pointer {
+          top: 10%;
+        }
+        .close {
+          top: 9px;
+          right: 10px;
+          width: 31px;
+          height: 31px;
+        }
+      }
+      #pins b {
+        font-size: clamp(9px, 3.14cqw, 14px);
+        padding: 3px min(1.39cqw, 7px);
+      }
+      #pins b:before {
+        content: '';
+        display: inline-block;
+        width: 0.6em;
+        height: 0.6em;
+        vertical-align: 0.05em;
+        background: #fa7545;
+        border-radius: 50%;
+        margin-right: 0.24em;
+      }
+      .pin.visited b:before,
+      .pin.chosen b:before {
+        background: #ffe39a !important;
+      }
+      @media (max-width: 380px) {
+        #atlas {
+          width: min(95vw, 54dvh);
+          padding: 12px;
+        }
+        #summary {
+          gap: 8px;
+        }
+        #summary p {
+          line-height: 1.4;
+        }
+      }
+      @media (max-height: 380px) {
+        #pins b {
+          font-size: 8px;
+          padding: 2px 3px;
+        }
+        #summary {
+          gap: 6px;
+        }
+        #atlas {
+          padding: 10px;
+        }
+        #atlas h1 {
+          font-size: 16px;
+        }
+      }
+      @media (max-height: 640px) and (orientation: portrait) {
+        #atlas {
+          width: min(93vw, 51dvh);
+        }
+        #pins b {
+          font-size: 8px;
+          padding: 2px 3px;
+        }
+        #identity,
+        #tools {
+          transform: scale(0.61);
+        }
+        #summary p {
+          font-size: 12px;
+        }
+        #pointer {
+          top: 24%;
+        }
+        #toast {
+          top: 34%;
+        }
+      }
+      @media (max-width: 850px) and (orientation: portrait) {
+        #atlas {
+          max-width: 94vw;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width="0"
+      height="0"
+      style="position: absolute; width: 0; height: 0"
+    >
+      <defs>
+        <linearGradient id="skyY" x2="0" y2="1">
+          <stop stop-color="#ffd674" />
+          <stop offset="1" stop-color="#ffad47" />
+        </linearGradient>
+        <linearGradient id="fur" x2="0" y2="1">
+          <stop stop-color="#dd9856" />
+          <stop offset="1" stop-color="#b56431" />
+        </linearGradient>
+        <symbol id="portrait" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="49.5" fill="#fffdf3" />
+          <circle cx="50" cy="50" r="43.8" fill="url(#skyY)" stroke="#ffd47c" stroke-width="2" />
+          <path d="M23 81Q50 49 77 81Q52 105 23 81" fill="#e94729" stroke="#793d23" stroke-width="3" />
+          <path d="M26 81Q50 93 73 81" stroke="#ff8560" fill="none" stroke-width="3" />
+          <g stroke="#63351e" stroke-width="3.2">
+            <circle cx="26" cy="32" r="14" fill="url(#fur)" />
+            <circle cx="74" cy="32" r="14" fill="url(#fur)" />
+            <circle cx="26" cy="32" r="7.4" stroke="none" fill="#804227" />
+            <circle cx="74" cy="32" r="7.4" stroke="none" fill="#804227" />
+            <path
+              d="M15 56C15 37 30 25 46 25Q43 19 47 19Q53 18 55 24Q59 19 61 22L61 27C77 30 86 43 85 57Q85 81 50 81Q15 81 15 56"
+              fill="url(#fur)"
+            />
+          </g>
+          <g fill="#41271d">
+            <ellipse cx="33.5" cy="52" rx="4" ry="5.3" />
+            <ellipse cx="66.5" cy="52" rx="4" ry="5.3" />
+          </g>
+          <g fill="white">
+            <circle cx="32" cy="50" r="1.3" />
+            <circle cx="65" cy="50" r="1.3" />
+          </g>
+          <g fill="#ff987d">
+            <ellipse cx="26.5" cy="61" rx="6.1" ry="3.6" />
+            <ellipse cx="73.5" cy="61" rx="6.1" ry="3.6" />
+          </g>
+          <ellipse cx="50" cy="62" rx="15" ry="12.8" fill="#ffe2b1" />
+          <path d="M44 57Q44 53 50 53T56 57Q55 62 50 62Q45 62 44 57" fill="#432316" />
+          <path
+            d="M50 61V64M43 64Q46 69 50 64Q54 69 57 64"
+            stroke="#432316"
+            stroke-width="2.5"
+            fill="none"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="sprig" viewBox="0 0 24 24">
+          <path d="M11 20Q-1 19 2 6Q14 7 11 20" fill="#70b54e" />
+          <path d="M12 19Q9 4 23 2Q25 16 12 19" fill="#9bc63a" />
+          <path
+            d="M12 22Q11 17 17 10M11 20L7 13"
+            fill="none"
+            stroke="#589047"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="bolt" viewBox="0 0 24 28">
+          <path
+            d="M15 1L2 16H10L8 27L22 11H14Z"
+            fill="#ffce19"
+            stroke-linejoin="round"
+            stroke="#825128"
+            stroke-width="2.4"
+          />
+        </symbol>
+        <symbol id="jar" viewBox="0 0 48 48">
+          <g stroke="#774220" stroke-width="2.6" stroke-linejoin="round">
+            <path d="M13 15Q3 21 6 34Q8 44 24 44T42 33Q45 22 35 15" fill="#ffb415" />
+            <path d="M15 9L14 4Q24 1 34 4L33 10" fill="#c97e35" />
+            <path
+              d="M11 14Q7 17 9 20Q11 23 15 20Q17 18 18 22L18 25Q21 31 25 25L26 20Q27 17 31 20Q36 24 39 18L37 14"
+              fill="#ffdf52"
+              stroke-width="1.9"
+            />
+            <rect x="9" y="8" width="30" height="7" rx="3" fill="#ff6735" />
+          </g>
+          <path
+            d="M10 29Q11 37 16 38"
+            stroke="#fff5c7"
+            stroke-width="3.6"
+            fill="none"
+            stroke-linecap="round"
+          />
+          <path d="M29 25Q38 35 29 37Q20 36 29 25" fill="#fff7cc" />
+          <path d="M42 0L44 5L48 7L44 9L42 14L40 9L36 7L40 5Z" fill="#fffba1" stroke="#f59e28" />
+        </symbol>
+        <symbol id="pin" viewBox="0 0 24 27">
+          <path
+            d="M2 11A10 10 0 1 1 22 11Q22 17 12 26Q2 17 2 11"
+            fill="#f76b41"
+            stroke="#914522"
+            stroke-width="2"
+          />
+          <circle cx="12" cy="11" r="4.5" fill="#fff9d5" />
+        </symbol>
+        <symbol id="camera" viewBox="0 0 32 32">
+          <g stroke="#69412b" stroke-width="2.5" stroke-linejoin="round">
+            <path
+              d="M6 8H10L12 5H20L22 8H26Q30 8 30 12V23Q30 27 26 27H6Q2 27 2 23V12Q2 8 6 8Z"
+              fill="#ffbb4e"
+            />
+            <path d="M2 15H30V22H2" fill="#f18b2a" stroke-width="1.5" />
+            <circle cx="16" cy="17" r="7.5" fill="#fff8dd" />
+            <circle cx="16" cy="17" r="4.5" fill="#54bcb4" stroke-width="1.7" />
+          </g>
+          <circle cx="25.5" cy="11.5" r="1.7" fill="#fffbe8" />
+          <circle cx="14.6" cy="15.5" r="1.5" fill="white" />
+        </symbol>
+        <symbol id="gear" viewBox="0 0 32 32">
+          <path
+            d="M13 2H19L20 6L23 7L26 5L30 10L27 13L28 16L31 18L29 24H25L23 26L23 29L17 31L15 27L12 27L9 30L4 26L6 22L5 20L1 19L2 13L6 12L7 10L5 6L10 3L13 6Z"
+            fill="#bc9161"
+            stroke="#68432d"
+            stroke-linejoin="round"
+            stroke-width="2.5"
+          />
+          <circle cx="16" cy="16.5" r="5.3" fill="#fff7d9" stroke="#68432d" stroke-width="2.5" />
+        </symbol>
+        <symbol id="mouse" viewBox="0 0 20 26">
+          <rect
+            x="2"
+            y="1.5"
+            width="16"
+            height="23"
+            rx="8"
+            stroke="currentColor"
+            fill="none"
+            stroke-width="2.4"
+          />
+          <path d="M10 6V10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+        </symbol>
+        <symbol id="cross" viewBox="0 0 24 24">
+          <path d="M5 5L19 19M5 19L19 5" stroke="currentColor" stroke-linecap="round" stroke-width="4" />
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 32 32">
+          <path
+            d="M16 3L29 26L16 21L3 26Z"
+            fill="#fa7636"
+            stroke="#fff8db"
+            stroke-linejoin="round"
+            stroke-width="3"
+          />
+        </symbol>
+        <symbol id="up" viewBox="0 0 32 32">
+          <path
+            d="M4 17L16 6L28 17M8 25L16 18L24 25"
+            stroke="#80512d"
+            stroke-width="4.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <canvas
+      id="world"
+      tabindex="0"
+      aria-label="布布的风铃岛，使用方向键或 WASD 移动，空格跳跃，鼠标拖动视角，M 打开地图"
+    ></canvas>
+    <div id="hud">
+      <div id="shade"></div>
+      <div id="identity">
+        <div id="profile">
+          <div id="face">
+            <svg><use href="#portrait" /></svg>
+          </div>
+          <div>
+            <div id="name">
+              布布<svg><use href="#sprig" /></svg>
+            </div>
+            <div id="energy" aria-label="体力">
+              <i id="fill"></i><svg><use href="#bolt" /></svg>
+            </div>
+          </div>
+        </div>
+        <div id="loot" aria-label="已收集蜂蜜">
+          <svg><use href="#jar" /></svg><b id="count">0</b><small>/</small><b id="total">24</b>
+        </div>
+      </div>
+      <div id="tools">
+        <button id="shot" class="round" title="拍照保存 (P)" aria-label="拍照保存">
+          <svg><use href="#camera" /></svg>
+        </button>
+        <button id="config" class="round" title="游戏设置 (Esc)" aria-label="游戏设置">
+          <svg><use href="#gear" /></svg>
+        </button>
+        <button id="minimap" title="打开全岛地图 (M)" aria-label="打开全岛地图">
+          <canvas width="420" height="420" id="mini"></canvas><span id="north">N</span
+          ><span id="place"
+            ><svg><use href="#pin" /></svg><b id="region">风铃草甸</b></span
+          >
+        </button>
+      </div>
+      <div id="tips">
+        <span><kbd>W A S D</kbd> 移动</span><span><kbd>Shift</kbd> 奔跑</span><span><kbd>空格</kbd> 跳跃</span
+        ><span
+          ><svg><use href="#mouse" /></svg> 拖动视角</span
+        ><span><kbd>M</kbd> 地图</span>
+      </div>
+      <div id="touch">
+        <div id="joystick"><div id="stick"></div></div>
+        <button id="jump" aria-label="跳跃">
+          <svg><use href="#up" /></svg>
+        </button>
+      </div>
+      <div id="pointer" hidden>
+        <svg><use href="#arrow" /></svg><span></span>
+      </div>
+      <div id="toast" role="status" aria-live="polite">
+        <svg><use href="#jar" /></svg><span></span>
+      </div>
+    </div>
+    <dialog id="atlas" aria-labelledby="maptitle">
+      <button class="close" aria-label="关闭地图">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <h1 id="maptitle">
+        <svg><use href="#pin" /></svg>风铃岛地图
+      </h1>
+      <div id="mapBody">
+        <div id="mapbox">
+          <canvas id="chart" width="1152" height="1152"></canvas>
+          <div id="pins"></div>
+        </div>
+        <div id="summary">
+          <div id="scores">
+            <span
+              ><svg><use href="#pin" /></svg><b id="discovered"></b></span
+            ><span
+              ><svg><use href="#jar" /></svg><b id="collection"></b
+            ></span>
+          </div>
+          <h2 id="selected"></h2>
+          <p id="description"></p>
+          <button id="walk" class="primary">标记路线</button
+          ><button id="travel" class="soft">传送到这里</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="settings" aria-labelledby="title">
+      <button class="close" aria-label="关闭设置">
+        <svg><use href="#cross" /></svg>
+      </button>
+      <h1 id="title">
+        <svg><use href="#gear" /></svg>游戏设置
+      </h1>
+      <button id="night" class="option" aria-pressed="false">星月夜景<i></i></button
+      ><button id="quality" class="option" aria-pressed="false">省电模式<i></i></button
+      ><button id="tipsOpt" class="option" aria-pressed="true">操作提示<i></i></button>
+      <p id="help">
+        方向键或 WASD 移动，按住 Shift 奔跑，空格跳跃。拖动旋转视角，滚轮缩放。靠近蜂蜜就能收集。按 M
+        打开地图，可以传送到已发现的地点。
+      </p>
+      <div id="actions">
+        <button class="soft" id="home">回到草甸</button><button class="primary" id="resume">继续探索</button>
+      </div>
+    </dialog>
+    <div id="splash">
+      <svg><use href="#portrait" /></svg><span>布布正在整理背包…</span>
+    </div>
+    <!--bundle-->
+  </body>
+</html>
