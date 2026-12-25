@@ -30,7 +30,8 @@ function felt(color, knit = false) {
       `
       float grain=fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))))-.5;
       float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-      outgoingLight=outgoingLight*(1.+grain*.060)+(.055+.09*diffuseColor.rgb)*rim;
+      outgoingLight=mix(outgoingLight, diffuseColor.rgb, 0.13);
+      outgoingLight=outgoingLight*(1.+grain*.048)+(.046+.085*diffuseColor.rgb)*rim;
       #include <opaque_fragment>`,
     );
   };
@@ -43,6 +44,43 @@ function mesh(p, geometry, material, x = 0, y = 0, z = 0, shadow = true) {
   obj.position.set(x, y, z);
   obj.castShadow = shadow;
   obj.receiveShadow = true;
+  return obj;
+}
+// Extrude back faces in view space. Nonuniform scales on the paws and ears
+// therefore don't change the line width. No extra geometry or shadow pass.
+const outlines = new Map();
+function contour(obj, width = 0.017, chinBias = 0) {
+  // Match the scale of the entire bear, ignoring stretches of individual limbs.
+  let rig = obj;
+  while (rig.parent && rig.userData.actor === undefined) rig = rig.parent;
+  const unit = rig.scale.x;
+  const key = [width, chinBias, unit].join('/');
+  if (!outlines.has(key)) {
+    const m = new T.MeshBasicMaterial({ color: '#66372c', side: T.BackSide });
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.lineWidth = { value: width * unit };
+      shader.uniforms.chinBias = { value: chinBias * unit };
+      shader.uniforms.baseBias = { value: 0.032 * unit };
+      shader.vertexShader =
+        'uniform float lineWidth, chinBias, baseBias;\n' +
+        shader.vertexShader.replace(
+          '#include <project_vertex>',
+          `
+        vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+        vec3 n = normalMatrix * normal;
+        mvPosition.xyz += n * (lineWidth / max(length(n), 0.00001));
+        // A small depth bias keeps the chin line continuous above the collar.
+        float bias = baseBias + chinBias * (1.0 - smoothstep(0.045, 0.18, position.y));
+        mvPosition.xyz *= 1.0 - bias / max(-mvPosition.z, 0.1);
+        gl_Position = projectionMatrix * mvPosition;`,
+        );
+    };
+    outlines.set(key, m);
+  }
+  const edge = new T.Mesh(obj.geometry, outlines.get(key));
+  edge.name = '轮廓';
+  edge.raycast = () => {};
+  obj.add(edge);
   return obj;
 }
 const geos = new Map();
@@ -247,7 +285,7 @@ function batchDetails(parent) {
 function clear(g) {
   g.traverse((o) => {
     if (o.isInstancedMesh) o.dispose();
-    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    if (o.geometry && !o.geometry.userData.shared && o.geometry !== o.parent?.geometry) o.geometry.dispose();
   });
   g.clear();
 }
@@ -257,6 +295,7 @@ export {
   matte,
   felt,
   mesh,
+  contour,
   ball,
   box,
   tube,

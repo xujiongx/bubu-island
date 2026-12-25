@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {
   group,
+  contour,
   matte,
   felt,
   mesh,
@@ -63,7 +64,7 @@ function button(p, x, y, z, r = 0.052) {
 function sleeves(b, material, full = false, edging = material) {
   for (const arm of b.arms) {
     const l = full ? 0.434 : 0.198;
-    loft(
+    const sleeve = loft(
       arm.sleeve,
       material,
       [
@@ -79,6 +80,7 @@ function sleeves(b, material, full = false, edging = material) {
       32,
       22,
     );
+    contour(sleeve, 0.012);
     ring(arm.sleeve, edging, -l + 0.022, 0.193, 0.198, 0.016);
   }
 }
@@ -101,9 +103,9 @@ function dress(b, index, color) {
     trim = felt(shade(color, 0.76), true),
     white = felt(ivory, true);
   if (index === 0) return;
+  contour(loft(p, index <= 3 ? white : m, jacket, 2.15), 0.012);
   if (index === 1 || index === 2) {
     const skirt = index === 1;
-    loft(p, white, jacket, 2.15);
     sleeves(b, white, false, skirt ? m : white);
     // Separate fabric bib and straps wrap the shirt instead of a printed decal.
     const rows = skirt
@@ -131,7 +133,7 @@ function dress(b, index, color) {
       const t = 1 + Math.cos(a * 14) * 0.023 * clamp((0.7 - y) / 0.39);
       return [t * x, y, t * z];
     };
-    loft(p, m, rows, 2.16, 84, 32, skirt ? ripple : null);
+    contour(loft(p, m, rows, 2.16, 84, 32, skirt ? ripple : null), 0.013);
     const waist = skirt ? 0.76 : 0.706;
     ring(p, trim, waist, 0.699, 0.613, 0.022);
     ring(p, m, waist + 0.022, 0.697, 0.609, 0.022);
@@ -229,7 +231,6 @@ function dress(b, index, color) {
         ball(berry, ivory, ...a, 0.042, 0.008, 0.011, 0.005, 10);
     }
   } else if (index === 3) {
-    loft(p, white, jacket, 2.15);
     sleeves(b, white, false, m);
     for (let y of [0.434, 0.491]) ring(p, m, y, 0.687, 0.596, 0.019);
     for (let s of [-1, 1]) {
@@ -249,7 +250,6 @@ function dress(b, index, color) {
     }
     bow(p, 0, 0.891, 0.614, 0.74, '#f2534a');
   } else if (index === 4) {
-    loft(p, m, jacket, 2.15);
     sleeves(b, m, true, trim);
     ring(p, trim, 0.392, 0.66, 0.561, 0.029);
     ring(p, m, 0.422, 0.666, 0.571, 0.022);
@@ -265,7 +265,6 @@ function dress(b, index, color) {
     box(p, m, 0, 0.634, 0.599, 0.451, 0.19, 0.069, 0.057);
     heart(p, ivory, 0, 0.634, 0.633, 0.068);
   } else if (index === 5) {
-    loft(p, m, jacket, 2.15);
     sleeves(b, m, false, choco);
     for (let y of [0.513, 0.807])
       loft(
@@ -368,7 +367,7 @@ function extra(b, index, color) {
   if (index === 1 || index === 2) {
     const g = b.glasses;
     for (let s of [-1, 1]) {
-      const lens = group(g, s * 0.402, 0.64, 0.959);
+      const lens = group(g, s * 0.38, 0.655, 0.965);
       lens.rotation.y = s * 0.241;
       const rim = mesh(lens, new T.TorusGeometry(0.249, 0.022, 12, 50), frame);
       if (index === 2) {
@@ -389,7 +388,7 @@ function extra(b, index, color) {
         g,
         frame,
         [
-          [s * 0.635, 0.64, 0.893],
+          [s * 0.618, 0.655, 0.903],
           [s * 0.837, 0.64, 0.654],
           [s * 0.97, 0.6, 0.372],
           [s * 1.033, 0.568, 0.031],
@@ -402,14 +401,14 @@ function extra(b, index, color) {
       g,
       frame,
       [
-        [-0.161, 0.639, 1.018],
-        [0, 0.685, 1.04],
-        [0.161, 0.639, 1.018],
+        [-0.142, 0.668, 1.024],
+        [0, 0.716, 1.042],
+        [0.142, 0.668, 1.024],
       ],
       0.018,
     );
   } else if (index === 3) {
-    tube(
+    b.strap = tube(
       p,
       choco,
       [
@@ -423,6 +422,7 @@ function extra(b, index, color) {
       0.043,
     );
     const bag = group(p, 0.356, 0.519, 0.654);
+    b.bag = bag;
     bag.rotation.set(0.041, 0.413, -0.139);
     box(bag, frame, 0, 0, 0, 0.493, 0.366, 0.184, 0.072);
     box(bag, shade(color, 0.81), 0, 0.059, 0.08, 0.51, 0.202, 0.092, 0.044);
@@ -434,6 +434,36 @@ function extra(b, index, color) {
       ball(p, ivory, 0.172 + i * 0.052, 0.711 + i * 0.013, 0.624, 0.023, 0.061, 0.022, 14);
   } else if (index === 5) bow(p, 0, 1.004, 0.622, 0.928, color);
 }
+// Fit the paws around the hem and make room for the heart between the hands.
+// Apply after posing and immediately when changing clothes while seated.
+export function fitWardrobe(b) {
+  const seat = b.motion?.seated ?? 0;
+  const outfit = b.look?.[0][0] ?? 0;
+  const skirt = outfit === 1;
+  const tucked = outfit ? 0 : seat;
+  for (const arm of b.arms) {
+    arm.socket.scale.z = 1 - 0.233 * tucked;
+    arm.socket.position.z = seat * (skirt ? 0.15 : outfit ? 0.128 : 0.07);
+    arm.socket.position.x = arm.side * (outfit ? 0.026 : 0) * (1 - seat);
+    arm.sleeve.scale.y = 1 - 0.135 * seat;
+  }
+  const extension = seat * (skirt ? 0.471 : outfit ? 0.327 : 0.299);
+  for (const leg of b.legs) {
+    leg.hip.position.z = extension;
+    leg.thigh.position.z = -0.047 * tucked;
+    leg.thigh.position.x = -leg.side * seat * 0.054;
+  }
+  if (b.bag) {
+    const side = b.heart.visible ? 1 : seat;
+    b.extras.rotation.y = 0.067 + 0.43 * side;
+    b.bag.scale.setScalar(1 - 0.245 * side);
+    b.bag.position.z = 0.654 + 0.045 * side;
+    b.bag.position.y = 0.519 + 0.291 * side;
+    b.strap.scale.y = 1 - 0.38 * side;
+    b.strap.position.y = 0.458 * side;
+  }
+}
+
 // A new hat or colour should leave the other garments and all joints intact.
 export function wardrobe(b, choices) {
   b.look ??= [];
@@ -448,6 +478,8 @@ export function wardrobe(b, choices) {
       for (const leg of b.legs) clear(leg.cuff);
     } else if (make === hat) clear(b.hat);
     else {
+      b.bag = b.strap = null;
+      b.extras.rotation.y = 0;
       clear(b.extras);
       clear(b.glasses);
     }
@@ -455,4 +487,5 @@ export function wardrobe(b, choices) {
     if (make === dress) batchDetails(b.clothes);
     b.look[slot] = [item, color];
   });
+  fitWardrobe(b);
 }

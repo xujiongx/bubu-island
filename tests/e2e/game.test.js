@@ -304,10 +304,12 @@ async function wardrobe(p) {
   assert.equal(await button('slots', 0).getAttribute('aria-pressed'), 'true');
   assert.equal(await p.locator('#styles button').count(), 6);
   assert.equal(await p.locator('#swatches button').count(), 7);
-  assert.equal(await p.locator('#motions button').count(), 8);
+  assert.equal(await p.locator('#motions button').count(), 9);
+  await p.getByRole('button', { name: '坐好', exact: true }).click();
   const canvas = await p.locator('#previewBears').boundingBox();
   await p.mouse.click(canvas.x + canvas.width * 0.28, canvas.y + canvas.height * 0.45);
   assert.equal(await button('actors', 0).getAttribute('aria-pressed'), 'true');
+  assert.equal(await button('motions', 8).getAttribute('aria-pressed'), 'true');
   await button('styles', 5).click();
   assert.equal(await button('styles', 5).getAttribute('aria-pressed'), 'true');
   assert.deepEqual((await getState(p)).looks, original);
@@ -380,7 +382,8 @@ async function wardrobe(p) {
   await p.click('#interact');
   await p.waitForFunction(() => {
     const { game, state } = window.__game;
-    return state.rescued && game.scene.getObjectByName('一二宝').getObjectByName('微笑').visible;
+    const yier = game.scene.getObjectByName('一二宝');
+    return state.rescued && !yier.getObjectByName('求助').visible && yier.getObjectByName('开心吐舌').visible;
   });
   assert.deepEqual((await getState(p)).looks, expected);
   await p.keyboard.press('b');
@@ -392,6 +395,17 @@ async function wardrobe(p) {
   await p.keyboard.down('s');
   await p.waitForFunction(() => !window.__game.game.bear.rig.effects.visible);
   await p.keyboard.up('s');
+  await p.keyboard.press('b');
+  await p.getByRole('button', { name: '坐好', exact: true }).click();
+  await p.waitForFunction(() => {
+    const { bear, scene } = window.__game.game;
+    return (
+      bear.rig.motion.seated > 0.9 && scene.getObjectByName('一二宝').getObjectByName('髋').position.z > 0.25
+    );
+  });
+  await p.keyboard.down('w');
+  await p.waitForFunction(() => window.__game.game.bear.rig.motion.seated < 0.05);
+  await p.keyboard.up('w');
 }
 
 async function touchWardrobe(p) {
@@ -401,6 +415,9 @@ async function touchWardrobe(p) {
   await p.tap('#tailorLink');
   await p.tap('#interact');
   await p.tap('#enterShop');
+  const seated = p.getByRole('button', { name: '坐好', exact: true });
+  await seated.tap();
+  assert.equal(await seated.getAttribute('aria-pressed'), 'true');
   await p.locator('#styles button').nth(3).tap();
   await p.tap('#cancelLooks');
   assert.deepEqual((await getState(p)).looks, original);

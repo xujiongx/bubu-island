@@ -12,11 +12,10 @@ export function createBear(choices = defaultLooks.bubu) {
 // Movement owns this outer transform. Turning, jumping and posing on the rig
 // must never move the player, the follow camera or the companion's path.
 export function createWorldBear(index, choices) {
-  const rig = makeBear(index);
+  const rig = makeBear(index, index ? 0.59 : 0.535);
   const root = group(null, 0, 0, 0, index ? '布布' : '一二宝');
   root.userData.actor = index;
   root.add(rig.root);
-  rig.root.scale.setScalar(index ? 0.59 : 0.535);
   const actor = { root, rig, aboard: false, update, emote, dress };
   const travel = { stride: 0, landing: 0 };
   let action = 0,

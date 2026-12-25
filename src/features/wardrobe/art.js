@@ -1,4 +1,4 @@
-import { defaultLooks, palette } from '../../characters/looks.js';
+import { bearColors, defaultLooks, facePaths, palette } from '../../characters/looks.js';
 
 // Adapted from the supplied 12bb outfit and gesture illustrations.
 const iconPaths = {
@@ -30,49 +30,52 @@ function wrap(art, cls = 'illustration') {
   );
 }
 function face(brown = false, mode = -1) {
-  const fur = brown ? '#e5a57e' : '#fffdfa',
-    ear = brown ? fur : '#533127',
-    blush = brown ? '#ffcf7d' : '#ffa9aa';
+  const { bubu, yier, dark, ink, bubuBlush, yierBlush, tongue } = bearColors;
+  const fur = brown ? bubu : yier;
   let ears = '',
-    cheeks = '';
-  for (let x of [17, 55]) {
-    ears +=
-      '<circle cx="' +
-      x +
-      '" cy="16.5" r="7.8" fill="' +
-      ear +
-      '"/>' +
-      (brown ? '<circle cx="' + x + '" cy="17" r="4.3" stroke="none" fill="#764231"/>' : '');
-    cheeks += '<ellipse cx="' + x + '" cy="46" rx="5.55" ry="4.6" stroke="none" fill="' + blush + '"/>';
+    features = '';
+  for (const side of [-1, 1]) {
+    const ear = 36 + side * 19;
+    ears += dot(ear, 15.5, 6.8, brown ? fur : dark, dark);
+    if (brown) ears += dot(ear, 15.7, 4.15, ink);
+    features += dot(36 + side * 17.8, 47.1, 5.1, brown ? bubuBlush : yierBlush);
+    const x = 36 + side * 10;
+    let lid;
+    if (mode === 2) lid = facePaths.squeezeEye;
+    else if (mode === 6) lid = facePaths.sleepyEye;
+    else if (mode === 3 || mode === 4 || (mode === 1 && side < 0)) lid = facePaths.happyEye;
+    features += lid
+      ? `<g transform="translate(${x} 40) scale(${-side} 1)">${p(lid, 'none', ink, 1.65)}</g>`
+      : dot(x, 40, 2.5, ink);
   }
-  const closed = [3, 4, 6].includes(mode);
-  const eyes = closed
-    ? '<path d="M22 40.8q3-5.2 6 0m15.8 0q3-5.2 6 0"/>'
-    : '<path stroke-width="5.3" d="M25 39.3v.1m22-.1v.1"/>';
-  const mouth = [1, 2, 3, 4].includes(mode)
-    ? '<path d="M32.5 42q3.5 0 7 0c.6 9-7.3 8.6-7 0Z" fill="#fc8284" stroke-width="1.7"/>'
-    : mode === 6
-      ? '<ellipse cx="36" cy="43" rx="2.3" ry="2.8" fill="#f89c90"/>'
-      : '<path d="M33 41q.4 2.7 3 .6 2.6 2.1 3-.6" stroke-width="1.85"/>';
-  return (
-    ears +
-    '<path d="M8 39.7C5.8 21 18 10.8 36 10.8S66.4 21 64 39.7C69.3 56 56.4 57.3 36 57.3S2.8 56.1 8 39.7Z" fill="' +
-    fur +
-    '"/>' +
-    cheeks +
-    eyes +
-    (mode === 'mission'
-      ? '<path class="waiting" d="M22 32q3 .5 5-1.5M50 32q-3 .5-5-1.5M33 44q3-3.5 6 0" stroke-width="1.8"/>' +
-        '<g class="reunited">' +
-        mouth +
-        '</g>'
-      : mouth)
-  );
+  let mouth = p(facePaths.smile, 'none', ink, 1.5);
+  if ([1, 2, 3, 4, 5].includes(mode)) mouth = p(facePaths.open, tongue, ink, 1.4);
+  if (mode === 'mission') {
+    mouth =
+      '<path class="waiting" d="M23 33q3 .5 5-1.5M49 33q-3 .5-5-1.5M33.5 43q2.5-3.5 5 0" stroke-width="1.7"/>' +
+      '<g class="reunited">' +
+      mouth +
+      '</g>';
+  }
+  return ears + p(facePaths.outline, fur, dark, 2.05) + features + mouth;
 }
 export function portrait(brown) {
   return wrap(face(brown), 'portrait');
 }
 export function actionArt(i) {
+  if (i === 8) {
+    return wrap(
+      '<path d="M21 38Q17 45 17 58Q36 61 55 58Q55 46 51 38Z" fill="#fffdfb"/>' +
+        '<path d="M25 55c1 8 12 7 8-2m6 0c-4 9 7 10 8 2" fill="#fffdfb"/>' +
+        '<g fill="#502720"><ellipse cx="17" cy="55" rx="3.4" ry="4.8" transform="rotate(-20 17 55)"/>' +
+        '<ellipse cx="55" cy="55" rx="3.4" ry="4.8" transform="rotate(20 55 55)"/>' +
+        '<path d="M33 43q-3 7 3 3 6 4 3-3Z"/></g>' +
+        '<g transform="translate(5.4 -5) scale(.85)">' +
+        face(false) +
+        '</g>',
+      'action-art',
+    );
+  }
   if (i === 7) {
     return wrap(
       '<g transform="translate(33 20) scale(.545) rotate(-8 36 35)">' +
@@ -84,22 +87,20 @@ export function actionArt(i) {
     );
   }
   const brown = [2, 5].includes(i),
-    paint = brown ? '#e5a57e' : '#fffdfa';
-  let angle = [0, -10, 0, 11, 0, -16, 14][i],
+    paint = brown ? bearColors.bubu : bearColors.yier;
+  const angle = [0, -10, 0, 11, 0, -16, 14][i],
     f = face(brown, i);
-  let detail = '';
   const motion = [
-    '<path d="M13 52q-2 8 8 7h9m28-7q2 8-8 7h-9" fill="#fffdfa"/>',
-    '<path d="M51 52c1-4 4-13 10-12q9 3 2 13-4 5-8 4" fill="#fffdfa"/><path stroke="#fe8558" stroke-width="3" d="m57 19 3-6m2 10 6-3"/>',
+    '<path d="M19 49Q16 58 22 59H50Q56 58 53 49Q36 52 19 49Z" fill="#fffdfb"/><path d="M31 51q-1 6 5 2 6 4 5-2Z" fill="#502720"/>',
+    '<path d="M51 52c1-4 4-13 10-12q9 3 2 13-4 5-8 4" fill="#fffdfb"/><path stroke="#fe8558" stroke-width="3" d="m57 19 3-6m2 10 6-3"/>',
     '<path d="M13 35q-11-8-11 0t14 9M59 35q11-8 11 0T56 44M25 47q-6 12 5 8l6-5 6 5q11 4 5-8" fill="' +
       paint +
       '"/><path stroke="#f3954c" d="m14 52-2 6m46-6 2 6"/>',
-    '<path d="M5 34q-5-11 4-11l8 8m42 9q8 3 7 8t-12 1" fill="#fffdfa"/><path d="M55 15V5l9-2v10M55 13q-6-2-6 2.5t6-1m9-3q-6-2-6 2.5t6-1" stroke="#d27a51" stroke-width="2.8"/>',
-    '<path fill="#ff687f" stroke="#e34b69" d="M36 57C8 43 30 34 36 44c6-10 28-1 0 13Z"/><path d="M19 47q9-2 10 6t-13 1m37-7q-9-2-10 6t13 1" fill="#fffdfa"/>',
+    '<path d="M5 34q-5-11 4-11l8 8m42 9q8 3 7 8t-12 1" fill="#fffdfb"/><path d="M55 15V5l9-2v10M55 13q-6-2-6 2.5t6-1m9-3q-6-2-6 2.5t6-1" stroke="#d27a51" stroke-width="2.8"/>',
+    '<path fill="#ff687f" stroke="#e34b69" d="M36 57C8 43 30 34 36 44c6-10 28-1 0 13Z"/><path d="M19 47q9-2 10 6t-13 1m37-7q-9-2-10 6t13 1" fill="#fffdfb"/>',
     '<path stroke="#ef954c" stroke-width="3" d="M10 35Q-6 58 40 57c21 0 28-7 24-17m-6 2 6-4 5 5"/>',
-    '<path d="M16 51c0-7 10-7 11-1 1 8-11 8-11 1m15 3c0-7 10-7 11-1 1 8-11 8-11 1" fill="#fffdfa"/><path d="M48 14h7l-7 8h7m4-17h9l-9 10h9" stroke="#699aad" stroke-width="3"/>',
+    '<path d="M16 51c0-7 10-7 11-1 1 8-11 8-11 1m15 3c0-7 10-7 11-1 1 8-11 8-11 1" fill="#fffdfb"/><path d="M48 14h7l-7 8h7m4-17h9l-9 10h9" stroke="#699aad" stroke-width="3"/>',
   ];
-  detail = motion[i];
   return wrap(
     '<g transform="translate(6,' +
       (i === 2 ? '-3' : '2') +
@@ -108,7 +109,7 @@ export function actionArt(i) {
       ' 36 35)">' +
       f +
       '</g>' +
-      detail,
+      motion[i],
     'action-art',
   );
 }
@@ -129,7 +130,7 @@ export function lookArt(tab, i, c) {
   }
   return wrap(itemPaths(tab, i, c));
 }
-function itemPaths(tab, i, c, wearing = false) {
+function itemPaths(tab, i, c) {
   const W = '#fff9e3',
     D = '#633628',
     Z = 'none',
@@ -207,13 +208,7 @@ function itemPaths(tab, i, c, wearing = false) {
         [20, 52]
           .map(
             (x) =>
-              '<circle cx="' +
-              x +
-              '" cy="32" r="13" fill="' +
-              (wearing ? '#eefaff24' : '#eefaff') +
-              '" stroke="' +
-              c +
-              '" stroke-width="3.4"/>',
+              '<circle cx="' + x + '" cy="32" r="13" fill="#eefaff" stroke="' + c + '" stroke-width="3.4"/>',
           )
           .join('') +
         p('M13 31q1-5 6-6m26 6q1-5 6-6', Z, 'white', 3.6),
@@ -235,32 +230,36 @@ function itemPaths(tab, i, c, wearing = false) {
 // Centre the same wardrobe illustrations on the ears, eyes or collar.
 const hatFits = [
   null,
-  [19, 16, 0.44, -19],
-  [34, 12, 0.66],
-  [35, 9, 0.44, -10],
-  [54, 17, 0.42],
-  [36, 6, 0.43],
+  [20, 15, 0.44, -19],
+  [34, 11.5, 0.66, 0, 0.43],
+  [34, 9, 0.36, -10],
+  [53.4, 15.6, 0.32],
+  [36, 6, 0.34],
 ];
-const accessoryFits = [
-  null,
-  [36, 39.4, 0.69],
-  [36, 39.4, 0.71],
-  [45, 60, 0.24],
-  [36, 59, 0.4],
-  [36, 60, 0.29],
-];
+const accessoryFits = [null, null, null, [45, 60, 0.24], [36, 59, 0.4], [36, 60, 0.29]];
 function fitted(tab, [item, color]) {
   if (!item) return '';
-  const [x, y, scale, angle = 0] = (tab === 1 ? hatFits : accessoryFits)[item];
-  const transform =
-    'translate(' + x + ' ' + y + ') rotate(' + angle + ') scale(' + scale + ') translate(-36 -32)';
-  return '<g transform="' + transform + '">' + itemPaths(tab, item, palette[color], true) + '</g>';
+  const shade = palette[color];
+  if (tab === 2 && item <= 2) {
+    const dark = item === 2;
+    let frame = p(facePaths.glasses, 'none', shade, 1.4);
+    for (const x of [25.75, 46.25]) {
+      frame += `<ellipse cx="${x}" cy="39.5" rx="6.7" ry="${dark ? 5.4 : 6.7}" fill="${dark ? '#291c21' : '#eefaff24'}" stroke="${shade}" stroke-width="1.5"/>`;
+    }
+    return frame + (dark ? p(facePaths.glint, 'none', '#fffc', 1.1) : '');
+  }
+  const [x, y, width, angle = 0, height = width] = (tab === 1 ? hatFits : accessoryFits)[item];
+  const transform = `translate(${x} ${y}) rotate(${angle}) scale(${width} ${height}) translate(-36 -32)`;
+  return '<g transform="' + transform + '">' + itemPaths(tab, item, shade) + '</g>';
 }
 function dressedFace(brown, [[outfit, color], hat, extra]) {
-  const fur = brown ? '#e5a57e' : '#fffdfa';
+  const fur = brown ? bearColors.bubu : bearColors.yier;
   const shirt = outfit ? palette[color] : fur;
   const collar = p('M18 61Q18 48 36 48T54 61Q36 73 18 61Z', shirt, '#583529', 2);
   let trim = '';
+  if (!brown && !outfit && extra[0] < 4) {
+    trim = p('M31 60Q31 57 36 58Q41 57 41 60Q40 63 36 60Q32 63 31 60Z', bearColors.dark, 'none');
+  }
   if (outfit === 1 || outfit === 2) {
     trim = dot(26, 61, 1.8, '#ffdb6a') + dot(46, 61, 1.8, '#ffdb6a');
   } else if (outfit === 3) trim = p('M24 56 36 63 48 56', 'none', '#fffdf4', 2.5);

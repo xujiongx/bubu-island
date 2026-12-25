@@ -19,7 +19,7 @@ function contactShadow() {
     transparent: true,
     depthWrite: false,
   });
-  return new T.Mesh(new T.PlaneGeometry(2.05, 0.39), material);
+  return new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material);
 }
 
 // Independent poses let both friends try things on even while Yier is still in the bubble.
@@ -49,11 +49,18 @@ export function createPreview(canvas, select) {
   const shadow = contactShadow();
   const pair = actors.map((key, i) => {
     const rig = makeBear(i);
-    const footprint = i ? shadow.clone() : shadow;
-    if (i) footprint.material = shadow.material.clone();
-    footprint.quaternion.copy(camera.quaternion);
-    scene.add(footprint, rig.root);
-    return { key, rig, footprint, id: 0, phase: 0, yaw: 0 };
+    function shade(width, depth) {
+      const plane = shadow.clone();
+      plane.material = shadow.material.clone();
+      plane.scale.set(width, 1, depth);
+      plane.raycast = () => {};
+      rig.root.add(plane);
+      return plane;
+    }
+    const footprint = shade(2.5, 2.07);
+    const feet = rig.legs.map(() => shade(0.963, 1.19));
+    scene.add(rig.root);
+    return { key, rig, footprint, feet, id: 0, phase: 0, yaw: 0 };
   });
   let time = 0,
     last = 0,
@@ -91,8 +98,19 @@ export function createPreview(canvas, select) {
       pose(rig, id, time, item.phase, dt, item.yaw, false);
       const x = (i ? 1 : -1) * (id === 7 ? 1.134 : 1.225);
       rig.root.position.x = dt ? T.MathUtils.damp(rig.root.position.x, x, 12, dt) : x;
-      footprint.position.set(rig.root.position.x, 0.012, 0.13);
-      footprint.material.opacity = 0.83 - rig.bounce.position.y;
+      const { hop, seated } = rig.motion;
+      footprint.material.opacity = 0.49 - hop * 0.31 + seated * 0.1;
+      // Anchor the two contact shadows to the soles, including when sitting or spinning.
+      for (const [j, leg] of rig.legs.entries()) {
+        const pad = item.feet[j];
+        const { position, rotation } = leg.hip;
+        pad.position.set(
+          position.x + leg.side * 0.088 * seated,
+          0,
+          position.z + 0.11 - 0.156 * rotation.x + 0.219 * seated,
+        );
+        pad.material.opacity = Math.max(0, 0.73 - Math.abs(rotation.x) * 0.85 - hop * 1.25);
+      }
     }
     renderer.render(scene, camera);
   }

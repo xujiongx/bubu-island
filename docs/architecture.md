@@ -46,9 +46,13 @@ flowchart TD
 
 [角色骨架](../src/characters/bears.js)用同一套关节构造一二和布布。世界坐标、朝向、碰撞和同伴路线由 `play.js` 和 `quest.js` 管理。[动作模块](../src/characters/motion.js)只改变骨架内部的关节、表情和特效。行走、跳跃、游泳、乘船和被困会接管普通动作。获救后，点头像触发的动作也会传给一二。
 
+眼睛、圆腮红和嘴型按脸部曲面定位。眼睛在睁眼、笑眼、眯眼和睡眼中切换，求助表情会隐藏另两种嘴型。[几何工具](../src/characters/geometry.js)让描边复用原网格，按整只小熊的比例控制线宽。坐下时躯干变短，颈部抵消这次缩放，头和头饰保持原比例。
+
+[角色配置](../src/characters/looks.js)中的 `bearColors` 供三维模型、头像和井下布布共用。`facePaths` 提供[头像与动作图标](../src/features/wardrobe/art.js)和[井下矿工](../src/features/mining/miner.js)共用的二维脸部轮廓、表情与眼镜。
+
 1. [位置配置](../src/world/locations.js)中的 `boutique` 分别定义传送落点、店面中心和房主位置。地图和任务面板仅在星贝岛提供入口。救援交互优先，和房主交谈不会消耗蜂蜜或修改救援状态。
 2. 进屋时，[穿搭校验](../src/features/wardrobe/outfits.js)逐项复制 `state.looks`。预览用独立的三维角色，首次进入时创建并复用渲染器。双人动作共享起始时间，贴贴使用固定的左右站位。合照将室内 SVG 与当前渲染帧绘入同一张 PNG。
-3. [服饰模块](../src/characters/wardrobe.js)按变化部位重建几何体，衣袖和裤脚跟随关节。确认时 `controls.dress()` 同步两只世界角色，再刷新头像并保存。返回岛上或重新下井时，井下布布也读取已确认的搭配。取消试衣直接丢弃副本。
+3. [服饰模块](../src/characters/wardrobe.js)按变化部位重建几何体，每帧更新关节后和单独换装时都调用 `fitWardrobe()`，按坐姿调整衣袖和双脚的位置。坐下或比心时挎包移到身侧。确认时 `controls.dress()` 同步两只世界角色，再刷新头像并保存。返回岛上或重新下井时，井下布布也读取已确认的搭配。取消试衣直接丢弃副本。
 
 ## 矿场如何结算
 

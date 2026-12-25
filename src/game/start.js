@@ -108,7 +108,7 @@ export function startGame() {
   }
   $('face').onclick = () => open(gestures);
   // Paired nuzzling needs the fitting room's fixed side-by-side marks.
-  for (let id = 1; id <= 6; id++) {
+  for (const id of [1, 2, 3, 4, 5, 6, 8]) {
     const button = document.createElement('button');
     button.innerHTML = actionArt(id) + names[id];
     button.onclick = () => {

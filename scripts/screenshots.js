@@ -84,9 +84,22 @@ try {
   await capture('boutique.jpg');
   await page.click('#interact');
   await page.click('#enterShop');
-  await page.locator('#motions button').last().click();
+  await page.getByRole('button', { name: '贴贴', exact: true }).click();
   await page.waitForTimeout(1120);
   await capture('wardrobe.jpg');
+  await page.getByRole('button', { name: '坐好', exact: true }).click();
+  for (const actor of ['布布', '一二']) {
+    await page.getByRole('button', { name: actor, exact: true }).click();
+    for (const [slot, item] of [
+      ['头饰', '无头饰'],
+      ['服装', '经典原色'],
+    ]) {
+      await page.getByRole('button', { name: slot, exact: true }).click();
+      await page.getByRole('button', { name: item, exact: true }).click();
+    }
+  }
+  await page.waitForTimeout(510);
+  await capture('seated.jpg');
 } finally {
   await browser.close();
 }

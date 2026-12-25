@@ -1,173 +1,269 @@
-import { group, matte, felt, ball, tube, loft, surface, forward, heart } from './geometry.js';
+import { group, contour, matte, felt, ball, tube, ring, loft, surface, forward, heart } from './geometry.js';
+import { bearColors } from './looks.js';
 import { TAU } from '../shared/math.js';
 
+// Local y starts at the chin. The cheeks flare below the temples, while
+// the back of the skull continues in a single arc towards the nape.
 const faceProfile = [
   [0, 0, 0, 0.01],
-  [0.012, 0.42, 0.38, 0.02],
-  [0.043, 0.73, 0.63, 0.023],
-  [0.112, 0.916, 0.79, 0.025],
-  [0.211, 1.005, 0.87, 0.025],
-  [0.339, 1.047, 0.91, 0.024],
-  [0.46, 1.04, 0.925, 0.015],
-  [0.572, 1.017, 0.936, 0.009],
-  [0.743, 1.029, 0.943, 0],
-  [0.926, 1.015, 0.922, 0],
-  [1.109, 0.966, 0.872, 0],
-  [1.28, 0.881, 0.798, 0],
-  [1.441, 0.747, 0.679, 0],
-  [1.572, 0.58, 0.541, 0],
-  [1.673, 0.36, 0.344, 0],
-  [1.72, 0.17, 0.164, 0],
-  [1.732, 0, 0, 0],
+  [0.012, 0.38, 0.38, 0.035],
+  [0.044, 0.704, 0.655, 0.06],
+  [0.107, 0.895, 0.813, 0.065],
+  [0.206, 0.999, 0.889, 0.057],
+  [0.339, 1.043, 0.935, 0.036],
+  [0.449, 1.041, 0.949, 0.014],
+  [0.56, 1.022, 0.958, -0.009],
+  [0.746, 1.036, 0.976, -0.027],
+  [0.934, 1.021, 0.965, -0.036],
+  [1.12, 0.972, 0.915, -0.038],
+  [1.29, 0.887, 0.839, -0.037],
+  [1.444, 0.754, 0.723, -0.034],
+  [1.574, 0.581, 0.568, -0.031],
+  [1.672, 0.365, 0.36, -0.027],
+  [1.719, 0.17, 0.169, -0.025],
+  [1.732, 0, 0, -0.024],
 ];
-const depth = forward(faceProfile, 2.27);
+const roundness = 2.23;
+const depth = forward(faceProfile, roundness);
 const bodyProfile = [
   [0.19, 0, 0],
-  [0.207, 0.318, 0.31],
-  [0.268, 0.51, 0.444],
-  [0.389, 0.611, 0.513],
-  [0.601, 0.654, 0.567],
-  [0.768, 0.645, 0.556],
-  [0.99, 0.578, 0.509],
-  [1.17, 0.487, 0.432],
-  [1.31, 0.369, 0.32],
+  [0.205, 0.327, 0.321],
+  [0.254, 0.524, 0.447],
+  [0.389, 0.626, 0.521],
+  [0.58, 0.656, 0.568],
+  [0.765, 0.643, 0.557],
+  [0.99, 0.577, 0.505],
+  [1.17, 0.5, 0.441],
+  [1.31, 0.373, 0.32],
   [1.43, 0, 0],
 ];
-function makeFace(b) {
-  const h = b.head,
-    velour = b.fur,
-    cocoa = b.dark;
-  loft(h, velour, faceProfile, 2.27, 80, 72).name = '脸颊与额头';
-  b.eyes = [];
-  for (const side of [-1, 1]) {
-    const ear = group(h, 0.716 * side, 1.56, -0.018, '耳朵');
-    ear.rotation.z = -side * 0.3;
-    ear.rotation.y = side * 0.32;
-    ball(ear, b.white ? cocoa : velour, 0, 0, 0, 0.265, 0.28, 0.193, 40);
-    if (!b.white) ball(ear, matte('#663625'), 0, 0.004, 0.089, 0.173, 0.185, 0.123, 36);
-    const cheekMat = felt(b.white ? '#ff9297' : '#ffc26c');
-    // A projected round blush stays flush with the cheek on profile views.
-    const blush = surface(
-      h,
-      cheekMat,
-      40,
-      10,
-      (u, t) => {
-        const a = -u * TAU,
-          r = t * 0.181,
-          x = side * 0.697 + r * Math.cos(a),
-          y = 0.389 + r * Math.sin(a);
-        return [x, y, depth(x, y) + 0.005 + 0.007 * (1 - t * t)];
-      },
-      true,
+const ink = matte(bearColors.ink, 0.93);
+// Facial details follow the head surface, even when seen almost in profile.
+function patch(parent, material, cx, cy, rx, ry, lift, dome) {
+  const center = depth(cx, cy);
+  const shape = surface(
+    parent,
+    material,
+    48,
+    10,
+    (u, r) => {
+      const x = cx + rx * r * Math.cos(TAU * u),
+        y = cy - ry * r * Math.sin(TAU * u);
+      return [x - cx, y - cy, depth(x, y) - center + lift + dome * (1 - r * r)];
+    },
+    true,
+  );
+  shape.position.set(cx, cy, center);
+  shape.castShadow = false;
+  return shape;
+}
+function stroke(parent, path, radius) {
+  const points = path.map(([x, y]) => [x, y, depth(x, y) + 0.011]);
+  tube(parent, ink, points, radius, false, 32, 10).castShadow = false;
+  for (const p of [points[0], points[points.length - 1]])
+    ball(parent, ink, ...p, radius, radius, radius, 12).castShadow = false;
+}
+function makeEyes(b, side) {
+  const x = side * 0.368,
+    y = 0.635;
+  const opened = patch(b.head, ink, x, y, 0.091, 0.093, 0.006, 0.015);
+  opened.name = '豆豆眼';
+  const closed = group(b.head, 0, 0, 0, '笑眼');
+  const asleep = group(b.head, 0, 0, 0, '睡眼');
+  for (const lid of [closed, asleep]) {
+    const rise = lid === closed ? 0.047 : -0.018;
+    stroke(
+      lid,
+      [-1, -0.54, 0, 0.54, 1].map((t) => [x + t * 0.085, y + rise * (1 - t * t)]),
+      0.018,
     );
-    blush.castShadow = false;
-    const x = 0.391 * side,
-      y = 0.631,
-      z = depth(x, y),
-      g = group(h, x, y, z + 0.004, '眼睛');
-    g.rotation.y = 0.303 * side;
-    const opened = group(g),
-      closed = group(g);
-    ball(opened, matte('#321812', 0.28), 0, 0, 0, 0.099, 0.101, 0.056, 32);
-    ball(opened, matte('#fff9e9', 0.23), -0.024, 0.031, 0.051, 0.016, 0.016, 0.008, 12).castShadow = false;
-    const points = [
-      [-0.089, -0.012, 0],
-      [-0.051, 0.025, 0.005],
-      [0, 0.041, 0.01],
-      [0.049, 0.028, 0.005],
-      [0.09, -0.012, 0],
-    ];
-    tube(closed, cocoa, points, 0.018);
-    for (let i of [0, 4]) ball(closed, cocoa, ...points[i], 0.018, 0.018, 0.018, 12);
-    b.eyes.push({ opened, closed });
-    closed.visible = false;
+    lid.visible = false;
   }
-  const smile = (b.smile = group(h, 0, 0.573, depth(0, 0.573) + 0.012, '微笑'));
-  const line = [
-    [-0.101, 0.008, -0.006],
-    [-0.096, -0.026, -0.003],
-    [-0.063, -0.043, 0],
-    [-0.027, -0.035, 0],
-    [0, -0.007, 0],
-    [0.027, -0.035, 0],
-    [0.063, -0.043, 0],
-    [0.096, -0.026, -0.003],
-    [0.101, 0.008, -0.006],
-  ];
-  tube(smile, cocoa, line, 0.018, false, 36, 10);
-  for (let k of [0, 8]) ball(smile, cocoa, ...line[k], 0.018, 0.018, 0.018, 12);
-  b.mouth = group(smile, 0, -0.051, -0.011);
-  ball(b.mouth, cocoa, 0, 0, 0, 0.064, 0.077, 0.022);
-  ball(b.mouth, '#ff7780', 0, -0.039, 0.017, 0.042, 0.028, 0.013);
+  const squeeze = group(b.head, 0, 0, 0, '眯眼');
+  stroke(
+    squeeze,
+    [
+      [x + 0.056 * side, y + 0.062],
+      [x - 0.052 * side, y],
+      [x + 0.056 * side, y - 0.062],
+    ],
+    0.019,
+  );
+  squeeze.visible = false;
+  b.eyes.push({ opened, closed, asleep, squeeze });
+}
+function makeMouth(b) {
+  const h = b.head;
+  b.smile = group(h, 0, 0, 0, '小弯嘴');
+  stroke(
+    b.smile,
+    [
+      [-0.092, 0.606],
+      [-0.085, 0.577],
+      [-0.054, 0.568],
+      [-0.024, 0.575],
+      [0, 0.596],
+      [0.024, 0.575],
+      [0.054, 0.568],
+      [0.085, 0.577],
+      [0.092, 0.606],
+    ],
+    0.0175,
+  );
+  // A rounded U with a curled upper lip. The tongue has its own inset edge.
+  b.mouth = group(h, 0, 0, 0, '开心吐舌');
+  for (const tongue of [false, true]) {
+    const piece = surface(b.mouth, tongue ? matte(bearColors.tongue) : ink, 32, 14, (u, t) => {
+      const q = u * 2 - 1,
+        x = q * (tongue ? 0.068 : 0.096) * (0.92 + 0.08 * t),
+        base = (tongue ? 0.449 : 0.419) + 0.083 * (1 - Math.sqrt(Math.max(0, 1 - q * q))),
+        top = tongue ? 0.594 - 0.025 * q * q : 0.611 - 0.019 * Math.sin(Math.PI * q) ** 2,
+        y = base + (top - base) * t;
+      return [x, y, depth(x, y) + (tongue ? 0.014 : 0.007)];
+    });
+    piece.castShadow = false;
+  }
+  stroke(
+    b.mouth,
+    [
+      [-0.105, 0.633],
+      [-0.082, 0.605],
+      [-0.043, 0.597],
+      [0, 0.613],
+      [0.043, 0.597],
+      [0.082, 0.605],
+      [0.105, 0.633],
+    ],
+    0.016,
+  );
   b.mouth.visible = false;
+}
+function makeFace(b) {
+  const h = b.head;
+  contour(loft(h, b.fur, faceProfile, roundness, 80, 60), 0.022, 0.193).name = '脸颊与额头';
+  b.eyes = [];
+  b.ears = [];
+  for (const side of [-1, 1]) {
+    const ear = group(h, 0.701 * side, 1.546, -0.043, '耳朵');
+    ear.rotation.y = side * 0.22;
+    const outer = ball(ear, b.white ? b.dark : b.fur, 0, 0, 0, 0.251, 0.249, 0.158, 32);
+    if (!b.white) {
+      contour(outer, 0.02);
+      ball(ear, ink, 0, -0.008, 0.107, 0.154, 0.155, 0.069, 28);
+    }
+    b.ears.push(ear);
+    const blush = patch(
+      h,
+      felt(b.white ? bearColors.yierBlush : bearColors.bubuBlush),
+      side * 0.658,
+      0.375,
+      0.19,
+      0.188,
+      0.005,
+      0.003,
+    );
+    blush.name = '圆腮红';
+    makeEyes(b, side);
+  }
+  makeMouth(b);
   if (b.white) {
     b.worry = group(h, 0, 0, 0, '求助');
-    const frown = [
-      [-0.087, 0.5],
-      [0, 0.556],
-      [0.087, 0.5],
-    ].map(([x, y]) => [x, y, depth(x, y) + 0.014]);
-    tube(b.worry, cocoa, frown, 0.02);
+    stroke(
+      b.worry,
+      [
+        [-0.087, 0.528],
+        [0, 0.584],
+        [0.087, 0.528],
+      ],
+      0.019,
+    );
     for (const side of [-1, 1]) {
-      const brow = [
-        [0.31, 0.89],
-        [0.385, 0.864],
-        [0.46, 0.856],
-      ].map(([x, y]) => [x * side, y, depth(x, y) + 0.012]);
-      tube(b.worry, cocoa, brow, 0.018);
+      stroke(
+        b.worry,
+        [
+          [0.29 * side, 0.884],
+          [0.368 * side, 0.855],
+          [0.443 * side, 0.847],
+        ],
+        0.018,
+      );
     }
     b.worry.visible = false;
   }
   b.hat = group(h, 0, 0, 0, '头饰');
   b.glasses = group(h, 0, 0, 0, '面部配件');
 }
-export function makeBear(index) {
+export function makeBear(index, scale = 1) {
   const b = { index, white: index === 0 };
-  b.fur = felt(b.white ? '#fff9f2' : '#dea07c');
-  b.dark = felt('#482319');
+  b.fur = felt(b.white ? bearColors.yier : bearColors.bubu);
+  b.dark = felt(bearColors.dark);
   b.root = group(null, 0, 0, 0, b.white ? '一二' : '布布');
   b.root.userData.actor = index;
+  b.root.scale.setScalar(scale);
   b.bounce = group(b.root);
   b.spine = group(b.bounce, 0, 0.49, 0, '腰');
   b.body = group(b.spine, 0, -0.49, 0);
-  loft(b.body, b.fur, bodyProfile, 2.15, 56, 36);
+  contour(loft(b.body, b.fur, bodyProfile, 2.15, 56, 36));
   b.neck = group(b.body, 0, 1.4, 0, '颈部');
   b.head = group(b.neck, 0, -0.245, 0.03, '头');
   makeFace(b);
-  b.tail = ball(b.body, b.fur, 0, 0.492, -0.539, 0.18, 0.18, 0.184);
+  b.tail = contour(ball(b.body, b.fur, 0, 0.575, -0.588, 0.174, 0.203, 0.18));
   b.tail.name = '尾巴';
   b.arms = [];
   b.legs = [];
   for (let side of [-1, 1]) {
-    const pivot = group(b.body, 0.566 * side, 1.004, 0.002, '肩膀');
+    const socket = group(b.body);
+    const pivot = group(socket, 0.536 * side, 1.004, 0.002, '肩膀');
     const paw = group(pivot);
-    loft(
-      paw,
-      b.fur,
-      [
-        [-0.664, 0, 0],
-        [-0.646, 0.08, 0.085],
-        [-0.583, 0.145, 0.16],
-        [-0.5, 0.177, 0.187],
-        [-0.355, 0.171, 0.176],
-        [-0.175, 0.163, 0.164],
-        [0.012, 0.157, 0.162],
-        [0.105, 0.108, 0.107],
-        [0.145, 0, 0],
-      ],
-      2,
-      28,
-      24,
+    contour(
+      loft(
+        paw,
+        b.fur,
+        [
+          [-0.653, 0, 0],
+          [-0.638, 0.083, 0.086],
+          [-0.588, 0.146, 0.15],
+          [-0.512, 0.179, 0.183],
+          [-0.412, 0.179, 0.181],
+          [-0.253, 0.162, 0.166],
+          [-0.105, 0.158, 0.163],
+          [0.018, 0.149, 0.15],
+          [0.105, 0.098, 0.098],
+          [0.145, 0, 0],
+        ],
+        2.06,
+        32,
+        26,
+        ([x, y, z]) => [x, y, z + 0.044 * Math.max(0, -y / 0.65) ** 2],
+      ),
     );
     const sleeve = group(pivot, 0, 0, 0, '袖子');
-    b.arms.push({ side, pivot, paw, sleeve });
+    b.arms.push({ side, socket, pivot, paw, sleeve });
     const hip = group(b.bounce, 0.309 * side, 0.438, 0, '髋');
-    ball(hip, b.fur, 0, -0.139, 0, 0.222, 0.231, 0.226);
-    const foot = group(hip, 0, -0.226, 0.073, '脚');
-    ball(foot, b.white ? b.dark : b.fur, 0, 0, 0.036, 0.248, 0.211, 0.303, 34);
+    const thigh = ball(hip, b.fur, 0, -0.123, 0, 0.217, 0.209, 0.225);
+    const foot = group(hip, 0, -0.236, 0.039, '脚');
+    // A broad, slightly flattened sole instead of a sphere balancing on one point.
+    contour(
+      loft(
+        foot,
+        b.white ? b.dark : b.fur,
+        [
+          [-0.198, 0, 0, 0.018],
+          [-0.187, 0.128, 0.144, 0.021],
+          [-0.121, 0.193, 0.223, 0.028],
+          [-0.022, 0.214, 0.253, 0.031],
+          [0.066, 0.204, 0.224, 0.016],
+          [0.139, 0.159, 0.151, 0],
+          [0.193, 0, 0, 0],
+        ],
+        2.05,
+        36,
+        22,
+      ),
+      0.014,
+    );
     const cuff = group(hip, 0, 0, 0, '裤脚');
-    b.legs.push({ side, hip, cuff, foot });
+    b.legs.push({ side, hip, cuff, foot, thigh });
   }
   b.clothes = group(b.body, 0, 0, 0, '衣服');
   b.extras = group(b.body, 0, 0, 0, '配件');
@@ -176,8 +272,11 @@ export function makeBear(index) {
   for (let i = 0; i < 3; i++)
     b.hearts.push(heart(b.effects, matte(i === 1 ? '#ff828d' : '#ff405c', 0.38), 0, 0, 0, 0.1));
   b.effects.visible = false;
-  b.bib = group(b.body, 0, 1.1, 0.54, '小领结');
+  b.heart = contour(heart(b.body, felt('#ff5f72'), 0, 0.748, 0.776, 0.32), 0.012);
+  b.heart.visible = false;
+  b.bib = group(b.body, 0, 1.132, 0, '小领结');
+  ring(b.bib, b.dark, 0, 0.542, 0.474, 0.048);
   for (const s of [-1, 1])
-    ball(b.bib, b.dark, s * 0.069, -0.019, 0, 0.067, 0.085, 0.05).rotation.z = s * 0.48;
+    ball(b.bib, b.dark, s * 0.078, -0.072, 0.533, 0.087, 0.107, 0.064).rotation.z = s * 0.48;
   return b;
 }

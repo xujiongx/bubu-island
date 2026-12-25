@@ -1,7 +1,8 @@
 import { Vector3, Quaternion } from 'three';
 import { PI, TAU, lerp as mix, sat as clamp } from '../shared/math.js';
+import { fitWardrobe } from './wardrobe.js';
 
-export const names = ['待机', '挥手', '蹦跳', '跳舞', '比心', '转圈', '打盹', '贴贴'];
+export const names = ['待机', '挥手', '蹦跳', '跳舞', '比心', '转圈', '打盹', '贴贴', '坐好'];
 const { sin, cos, pow, abs, max } = Math;
 const smooth = (t) => {
   t = clamp(t);
@@ -18,9 +19,11 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     wave = phase * TAU;
   let nod = 0.016 + 0.016 * breath,
     tilt = -0.032 * s + 0.018 * breath,
-    yturn = -s * 0.088,
+    yturn = -s * 0.075,
     smile = false,
     blink = false;
+  let squeeze = false,
+    wink = -1;
   let hop = 0,
     roll = 0,
     tuck = 0,
@@ -30,16 +33,16 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     stretch = 1,
     rock = 0;
   const arms = [
-      [-0.469, -0.864, 0.28],
-      [0.469, -0.864, 0.28],
+      [-0.155, -0.94, 0.28],
+      [0.155, -0.94, 0.28],
     ],
     feet = [0, 0];
   const outer = b.index,
     inner = 1 - outer;
   if (id === 0) {
-    tilt = -s * 0.049 + 0.025 * breath;
-    nod = 0.008 + breath * 0.019;
-    arms[outer][0] = s * (0.472 + 0.045 * breath);
+    tilt = -s * 0.027 + 0.019 * breath;
+    nod = -0.028 + breath * 0.016;
+    arms[outer][0] = s * (0.176 + 0.029 * breath);
   }
   if (id === 1) {
     const k = sin(wave * 1.53),
@@ -49,6 +52,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     nod = -0.038 + 0.042 * l;
     arms[outer] = [s * (0.844 - 0.059 * k), 0.263 + 0.364 * k, 0.452 + 0.128 * l];
     hop = 0.028 * (1 + l);
+    if (l > 0.82 && k < -0.24) wink = outer;
     smile = true;
   }
   if (id === 2) {
@@ -63,6 +67,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     tilt = 0.08 * s * flight;
     nod = 0.105 * squash - 0.123 * flight;
     smile = flight > 0.04;
+    squeeze = flight > 0.83 || squash > 0.7;
     for (const j of [0, 1]) {
       arms[j] = [
         (j ? 1 : -1) * (0.515 + 0.453 * flight),
@@ -80,6 +85,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     roll = 0.067 * k;
     nod = 0.042 * l;
     rock = 0.258 * k;
+    blink = l < -0.62;
     smile = true;
     for (const j of [0, 1]) {
       const sign = j ? 1 : -1;
@@ -93,7 +99,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     nod = 0.028;
     smile = true;
     blink = k > 0.165;
-    for (let i = 0; i < 2; i++) arms[i] = [(i ? 1 : -1) * (-0.448 + 0.04 * k), -0.17 + 0.051 * k, 0.745];
+    for (let i = 0; i < 2; i++) arms[i] = [(i ? 1 : -1) * (-0.298 + 0.04 * k), -0.33 + 0.051 * k, 0.82];
   }
   if (id === 5) {
     const cycle = (phase * 0.3333) % 1,
@@ -123,15 +129,23 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
   let pair = 0;
   if (id === 7) {
     pair = 0.43 + 0.57 * smooth(0.5 - 0.5 * cos(wave * 0.429));
-    tilt = 0.084 * s * pair;
-    roll = 0.058 * s * pair;
+    tilt = 0.071 * s * pair;
+    roll = 0.046 * s * pair;
     nod = 0.012 + 0.012 * breath;
     smile = true;
     blink = pair > 0.66;
     yturn = -s * 0.16;
-    sway = -s * 0.009 * pair;
-    arms[inner] = [-s * 0.575, -0.622 + 0.111 * pair, 0.427];
+    sway = -s * 0.004 * pair;
+    arms[inner] = [-s * 0.635, -0.622 + 0.152 * pair, 0.397];
     arms[outer] = [s * (0.624 + 0.108 * pair), -0.736 + 0.22 * pair, 0.18];
+  }
+  if (id === 8) {
+    // Rest both paws between the splayed feet, as in the seated turnarounds.
+    nod = -0.038 + 0.016 * breath;
+    tilt = 0.017 * breath;
+    yturn = -s * 0.081;
+    arms[0] = [0.115, -0.87, 0.515];
+    arms[1] = [-0.115, -0.87, 0.515];
   }
   // Travel uses the same joints and interpolation as the dressing room.
   if (travel && !id) {
@@ -160,6 +174,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
       lean = -0.21 * Math.tanh(travel.verticalSpeed / 5);
       nod = -lean * 0.68;
       stretch = 1.034;
+      squeeze = abs(travel.verticalSpeed) < 1.55;
       smile = true;
       arms[0] = [-1, 0.28, 0.32];
       arms[1] = [1, 0.28, 0.32];
@@ -170,6 +185,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
       const pass = cos(stride) * gait;
       hop = (0.05 + 0.13 * run) * step * step;
       stretch = 1 - 0.14 * landing;
+      squeeze = landing > 0.45;
       lean = 0.16 * gait * run;
       roll = -0.064 * pass;
       rock = -0.19 * step;
@@ -182,10 +198,6 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
         feet[j] = swing * (0.68 + 0.5 * run);
       }
     }
-  }
-  if (b.worry) {
-    b.worry.visible = !!travel?.trapped;
-    b.smile.visible = !b.worry.visible;
   }
   const blend = force || !b.motion || paused ? 1 : 1 - Math.exp(-delta * 13);
   const target = b.motion || (b.motion = {});
@@ -200,6 +212,7 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
     nod,
     tilt,
     yturn,
+    seated: id === 8 ? 1 : 0,
   }))
     target[key] = mix(target[key] ?? val, val, blend);
   if (id === 5) target.spin = spin;
@@ -213,37 +226,67 @@ export function pose(b, id, time, phase, delta, yaw, paused, force = false, trav
   b.spine.rotation.set(target.lean, target.rock, target.roll, 'YXZ');
   b.bounce.position.set(target.sway, target.hop, 0);
   b.bounce.scale.y = target.stretch;
+  // Compress the torso around its base without distorting the face or headwear.
+  const seat = target.seated;
+  b.body.scale.set(1 + 0.104 * seat, 1 - 0.184 * seat, 1 + 0.17 * seat);
+  b.body.position.y = -0.49 - 0.15 * seat;
+  b.neck.scale.set(1, 1, 1).divide(b.body.scale);
   b.neck.position.y = 1.407 + 0.012 * breath;
   b.neck.rotation.set(target.nod, target.rock * -0.43, target.tilt, 'YXZ');
   const pt = (time + b.index * 1.39) % 4.241;
-  const close = blink || (pt > 3.963 && pt < 4.119);
-  for (let e of b.eyes) {
-    e.opened.visible = !close;
-    e.closed.visible = close;
+  const blinkAmount = smooth(1 - abs(pt - 4.03) / 0.114);
+  const close = blink || blinkAmount > 0.83;
+  for (const [j, e] of b.eyes.entries()) {
+    e.opened.visible = !close && !squeeze && wink !== j;
+    e.opened.scale.y = 1 - 0.9 * blinkAmount;
+    e.closed.visible = (close || wink === j) && !squeeze && id !== 6;
+    e.squeeze.visible = squeeze;
+    e.asleep.visible = id === 6;
   }
-  b.mouth.visible = smile;
+  const trapped = !!travel?.trapped;
+  if (b.worry) b.worry.visible = trapped;
+  b.mouth.visible = smile && !trapped;
+  b.smile.visible = !smile && !trapped;
+  b.heart.visible = id === 4;
+  b.heart.position.y = 0.758 + 0.024 * sin(wave * 0.923);
+  b.heart.scale.setScalar(0.314 + 0.016 * cos(wave * 1.846));
   for (let j = 0; j < 2; j++) {
     const arm = b.arms[j];
+    const raised = id === 1 && j === outer;
+    const length = id === 8 ? 1.3 : id === 0 || (id === 1 && !raised) ? 0.848 : 1;
+    arm.pivot.scale.y = mix(arm.pivot.scale.y, length, blend);
+    const flick = target.hop * 0.21 - target.tuck * 0.16 + 0.015 * breath;
+    b.ears[j].rotation.z = arm.side * flick;
+    b.ears[j].scale.y = 1 + flick * 0.58;
     dir.set(...arms[j]).normalize();
     rot.setFromUnitVectors(down, dir);
     arm.pivot.quaternion.slerp(rot, blend);
     // Bring the shoulders forward when the paws meet over the chest.
     arm.pivot.position.z = mix(
       arm.pivot.position.z,
-      id === 4 ? 0.35 : id === 6 ? 0.33 : id === 1 && j === outer ? 0.178 : 0.057,
+      id === 8 ? 0.275 : id === 4 ? 0.403 : id === 6 ? 0.33 : raised ? 0.172 : 0.153,
       blend,
     );
     arm.pivot.position.x = mix(
       arm.pivot.position.x,
-      arm.side * (id === 4 ? 0.39 : id === 6 ? 0.45 : id === 1 && j === outer ? 0.692 : 0.584),
+      arm.side * (id === 8 ? 0.296 : id === 4 ? 0.455 : id === 6 ? 0.45 : raised ? 0.658 : 0.563),
       blend,
     );
+    arm.pivot.position.y = 1.004 - 0.082 * seat;
     const leg = b.legs[j];
+    leg.hip.position.x = leg.side * (0.309 + 0.307 * seat);
     leg.hip.rotation.x = mix(leg.hip.rotation.x, feet[j] - target.tuck, blend);
     leg.foot.rotation.x = -leg.hip.rotation.x * 0.49;
-    leg.hip.rotation.z = leg.side * (0.041 + target.hop * 0.204);
-    leg.hip.position.y = 0.438 + 0.065 * abs(leg.hip.rotation.x);
+    leg.hip.rotation.z = leg.side * (0.041 + target.hop * 0.204 + 0.17 * seat);
+    leg.hip.position.y = 0.435 + 0.065 * abs(leg.hip.rotation.x) - 0.103 * seat;
+    leg.foot.position.set(leg.side * 0.066 * seat, -0.236 + 0.095 * seat, 0.039 + 0.219 * seat);
+    leg.foot.scale.set(1 - 0.18 * seat, 1, 1 - 0.16 * seat);
+    leg.thigh.scale.set(0.217 - 0.038 * seat, 0.209 - 0.036 * seat, 0.225 + 0.041 * seat);
+    leg.cuff.scale.setScalar(1 - 0.26 * seat);
+    leg.cuff.rotation.x = -1.25 * seat;
+    leg.cuff.position.y = -0.057 * seat;
   }
+  fitWardrobe(b);
   b.effects.visible = id === 4 || id === 7;
   if (id === 7) {
     b.effects.rotation.y = -target.yturn;

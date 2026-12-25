@@ -1,8 +1,8 @@
-import { defaultLooks, palette } from '../../characters/looks.js';
+import { bearColors, defaultLooks, facePaths, palette } from '../../characters/looks.js';
 
 const { PI, sin, cos } = Math;
 const cacao = '#572e24',
-  ink = '#321c1c',
+  bossInk = '#321c1c',
   iron = '#403138',
   sides = [-1, 1];
 // Curves are fixed in character space. Only the transforms of individual joints change.
@@ -47,10 +47,10 @@ function eyes(c, t, x, y, r) {
     c.save();
     c.translate(x * s, y);
     c.scale(r / 5, r / 5);
-    if (blink < 0.32) shape(c, 'M-4 0 Q0 1 4 0', null, ink, 2.9);
+    if (blink < 0.32) shape(c, 'M-4 0 Q0 1 4 0', null, bossInk, 2.9);
     else {
       c.scale(1, blink);
-      oval(c, 0, 0, 5, 6.45, ink);
+      oval(c, 0, 0, 5, 6.45, bossInk);
       oval(c, -1.65, -2, 1.86, 2.02, '#fffdfa');
       oval(c, 1.43, 3.1, 0.95, 1.06, '#ffca8d');
     }
@@ -107,10 +107,11 @@ function bow(c, x, y, scale, color) {
 }
 function hat(c, id, color) {
   c.save();
-  c.translate(0, -37);
+  c.translate(0, -38);
   if (id === 1) {
-    c.rotate(-0.3);
-    bow(c, -22, -3, 1.1, color);
+    c.translate(-29, -1);
+    c.rotate(-0.33);
+    bow(c, 0, 0, 1.1, color);
   } else if (id === 2) {
     c.rotate(-0.15);
     oval(c, -5, -10, 3.4, 4.7, color, cacao, 1.8);
@@ -123,7 +124,7 @@ function hat(c, id, color) {
     shape(c, 'M-17 -14L-7 -6L0 -18L7 -6L17 -14L13 2Q0 7 -13 2Z', color, cacao, 2);
     for (const i of [-1, 0, 1]) oval(c, i * 17, i ? -14 : -18, 2.4, 2.4, color, cacao, 1.3);
     shape(c, 'M0 0Q-7 -5 -4 -7Q-2 -9 0 -6Q2 -9 4 -7Q7 -5 0 0', '#ef4066');
-  } else if (id === 4) daisy(c, 29, 7, 13, color);
+  } else if (id === 4) daisy(c, 32, 4, 13, color);
   else if (id === 5) {
     line(c, 0, -2, 0, -10, '#517343', 3);
     shape(c, 'M0 -8Q-17 -5 -18 -17Q-5 -19 0 -9Q5 -19 18 -17Q17 -5 0 -8Z', color, cacao, 2);
@@ -132,47 +133,44 @@ function hat(c, id, color) {
 }
 function bearHead(c, t, gaze, joy, tired, look) {
   const [, [piece, hatColor], [extra, accent]] = look;
-  const fur = fade(c, -36, 44, '#efb38c', '#d3906c');
-  for (const s of sides) {
-    oval(c, 36 * s, -31, 13.7, 14.1, fur, cacao, 2.9);
-    oval(c, 36 * s, -31, 8.7, 9.1, '#6b3d2c');
-  }
-  shape(
-    c,
-    'M-51 7C-51 -23 -31 -41 0 -41C31 -41 51 -23 51 7 C51 14 55 26 45 34 C34 45 -34 45 -45 34 C-55 26 -51 14 -51 7Z',
-    fur,
-    cacao,
-    3,
-  );
+  const { bubu, ink, bubuBlush, tongue } = bearColors;
   c.save();
-  c.translate(gaze * 4, joy ? -1.5 : 0);
+  // Map the portrait's face into the space between the miner's hat and collar.
+  c.scale(1.84, 1.84);
+  c.translate(-36, -33.8);
+  const fur = fade(c, 10.4, 57.2, '#f0b599', '#cd9179');
+  fur.addColorStop(0.67, bubu);
   for (const s of sides) {
-    oval(c, 34 * s, 23, 9.1, 9.3, '#ffc16b');
-    const x = 19 * s;
-    if (joy || Math.abs((t % 4.1) - 2.8) < 0.074) {
-      c.save();
-      c.translate(x, 11);
-      shape(c, 'M-5 0Q0 -7 5 0', null, ink, 2.7);
-      c.restore();
-    } else {
-      oval(c, x, 11, 5.1, tired ? 3.9 : 5.2, ink);
-      oval(c, x - 1.2, 9.2, 1.1, 1.1, '#fffaf3');
-    }
+    const x = 36 + s * 19;
+    oval(c, x, 15.5, 6.8, 6.8, fur, cacao, 1.5);
+    oval(c, x, 15.7, 4.15, 4.15, ink);
   }
-  if (joy) {
-    oval(c, 0, 16, 4.2, 4.3, ink);
-    oval(c, 0, 18, 2.8, 1.7, '#ff7184');
+  shape(c, facePaths.outline, fur, cacao, 1.5);
+  c.translate(gaze * 2, joy ? -0.8 : 0);
+  const blink = Math.min(1, Math.abs((t % 4.241) - 4.03) / 0.114);
+  for (const s of sides) {
+    oval(c, 36 + s * 17.8, 47.1, 5.1, 5.1, bubuBlush);
+    c.save();
+    c.translate(36 + s * 10, 40);
+    if (joy) shape(c, facePaths.happyEye, null, ink, 1.4);
+    else if (tired) {
+      c.scale(-s, 1);
+      shape(c, facePaths.squeezeEye, null, ink, 1.4);
+    } else if (blink < 0.3) shape(c, facePaths.sleepyEye, null, ink, 1.4);
+    else oval(c, 0, 0, 2.5, 2.5 * blink, ink);
+    c.restore();
   }
-  if (tired) oval(c, 0, 15, 2.8, 3.3, ink);
-  else shape(c, 'M-5.9 12.6C-6 17 -1 17 0 13.4C1 17 6 17 5.9 12.6', null, ink, 2.45);
+  if (joy) shape(c, facePaths.open, tongue, ink, 1.15);
+  else if (tired) oval(c, 36, 42, 1.55, 1.95, ink);
+  else shape(c, facePaths.smile, null, ink, 1.25);
   if (extra === 1 || extra === 2) {
     const color = palette[accent];
-    shape(c, 'M-8 10Q0 6 8 10', null, color, 2.5);
+    shape(c, facePaths.glasses, null, color, 1.35);
     for (const s of sides) {
-      line(c, s * 31, 11, s * 46, 13, color, 2.6);
-      oval(c, s * 19, 11, 12, extra === 1 ? 12 : 10, extra === 1 ? '#ffffff10' : ink, color, 2.5);
-      if (extra === 2) line(c, s * 19 - 6, 10, s * 19 - 2, 6, '#fff9', 2);
+      const x = 36 + s * 10.25;
+      oval(c, x, 39.5, 6.7, extra === 1 ? 6.7 : 5.4, extra === 1 ? '#eefaff24' : '#291c21', color, 1.45);
     }
+    if (extra === 2) shape(c, facePaths.glint, null, '#fffc', 1.1);
   }
   c.restore();
   shape(c, 'M-49 -7Q0 -13 49 -7L47 -15Q0 -21 -47 -15Z', '#865038', cacao, 2.1);
@@ -212,12 +210,11 @@ function winch(c, spin) {
   shape(c, 'M-10 -5 Q0 -11 10 -5 V1 H-10Z', '#7b7079', iron, 2.6);
   oval(c, 0, -1, 5, 3.2, '#35202a');
 }
-const furColor = '#dfa07b';
 function arm(c, s, x, y, style, cloth) {
   const a = 22 * s,
     b = -47;
   line(c, a, b, x, y, cacao, 21);
-  line(c, a, b, x, y, furColor, 15.6);
+  line(c, a, b, x, y, bearColors.bubu, 15.6);
   if (!style) return;
   c.save();
   c.translate(a, b);
@@ -239,15 +236,17 @@ function body(c, look, leftX, leftY, rightX, rightY, t) {
   for (const s of sides) {
     if (style === 5) {
       c.save();
-      c.translate(22 * s, -48);
-      c.rotate(-s * 0.54);
-      oval(c, s * 15, 0, 18, 8.4, '#dbf8ff', '#5a4036', 2.2);
+      c.translate(24 * s, -47);
+      c.rotate(s * 0.42);
+      oval(c, s * 14, 0, 14.5, 7.5, '#c1e9ee', cacao, 2);
+      c.rotate(-s * 1.05);
+      oval(c, s * 15, 0, 18, 9, '#e6faff', cacao, 2.2);
       c.restore();
     }
     arm(c, s, s < 0 ? leftX : rightX, s < 0 ? leftY : rightY, style, cloth);
   }
-  const shirt = style === 0 ? furColor : style >= 4 ? cloth : milk;
-  oval(c, 0, -34, 30, 30, shirt, cacao, 2.6);
+  const shirt = style === 0 ? bearColors.bubu : style >= 4 ? cloth : milk;
+  shape(c, 'M-25 -64Q-34 -49 -32 -28Q-31 -13 0 -13T32 -28Q34 -49 25 -64Q0 -79 -25 -64Z', shirt, cacao);
   if (style === 1 || style === 2) {
     for (const s of sides) line(c, 17 * s, -60, 13 * s, -39, cloth, 6);
     shape(c, 'M-21 -45Q0 -42 21 -45L22 -37L29 -35L28 -22H-28L-29 -35L-22 -37Z', cloth, '#5c383750', 1.6);
@@ -277,16 +276,16 @@ function body(c, look, leftX, leftY, rightX, rightY, t) {
     daisy(c, 16, -35, 4.5);
   } else if (extra === 4) {
     c.save();
-    c.translate(-23, -50);
-    c.rotate(0.06 * sin(t * 4));
-    shape(c, 'M0 0Q-20 4 -39 -7L-37 6Q-16 17 0 9Z', accessory, cacao, 2.5);
-    line(c, -32, -2, -31, 6, milk, 2);
+    c.translate(9, -53);
+    c.rotate(-0.236 + 0.06 * sin(t * 4));
+    shape(c, 'M-5 0H6V19H-5Z', accessory, cacao, 1.7);
+    for (let x = -4; x <= 5; x += 3) line(c, x, 18, x, 21, milk, 1.7);
     c.restore();
-    shape(c, 'M-29 -56Q0 -49 29 -56L27 -45Q0 -36 -27 -45Z', accessory, cacao, 2.3);
+    shape(c, 'M-29 -60Q0 -54 29 -60L27 -49Q0 -40 -27 -49Z', accessory, cacao, 2.3);
   } else if (extra === 5) bow(c, 0, -47, 0.85, accessory);
 }
 function paw(c, x, y) {
-  oval(c, x, y, 10.3, 9.6, fade(c, y - 10, y + 10, '#efb38c', '#d3906c'), cacao, 2.5);
+  oval(c, x, y, 10.3, 9.6, fade(c, y - 10, y + 10, '#efb69b', '#cf937b'), cacao, 2.5);
 }
 // Keep the handle in place when the reel changes direction or stops.
 const cranks = new WeakMap();
@@ -360,7 +359,7 @@ export function drawBoss(c, t) {
   }
   eyes(c, t + 0.71, 19.5, 14, 3.65);
   oval(c, 0, 28, 22, 15, fade(c, 13, 43, '#ffe9c3', '#ffcd9d'));
-  shape(c, 'M-6 34 Q0 40 6 34', null, ink, 2.2);
+  shape(c, 'M-6 34 Q0 40 6 34', null, bossInk, 2.2);
   for (const s of sides) {
     c.save();
     c.scale(s, 1);
