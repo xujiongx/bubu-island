@@ -1,19 +1,35 @@
+import { Color } from 'three';
+import { timber, dampness } from './surfaces.js';
+import { hearths } from './hearths.js';
 import { windmill, cottage, lighthouse } from './hamlet.js';
 import { Sculpture } from '../render/art.js';
 import { ground, buildings, bridges, bridgeDeck } from './land.js';
 import { sin, cos, PI, TAU } from '../shared/math.js';
 
-const oak = 0xae6233,
-  bark = 0x774325,
-  wood = 0xe89740,
+const oak = 0x945d3b,
+  bark = 0x65412d,
+  wood = 0xc68948,
   cream = 0xffedc5;
+function chime() {
+  const bell = new Sculpture();
+  bell.part('stem', bark, 0, -0.085, 0, 0.012, 0.17, 0.012);
+  bell.part('orb', 0xc59746, 0, -0.177, 0, 0.093, 0.078, 0.093);
+  bell.part('beam', 0x418079, 0, -0.237, 0, 0.128, 0.14, 0.128);
+  bell.part('disc', 0xe8af58, 0, -0.304, 0, 0.142, 0.035, 0.142);
+  bell.part('orb', 0xa76733, 0, -0.346, 0, 0.048);
+  bell.part('box', 0xb64438, 0, -0.469, 0, 0.078, 0.211, 0.017);
+  bell.part('box', cream, 0, -0.537, 0, 0.081, 0.022, 0.019);
+  const m = bell.mesh();
+  m.position.set(0.68, 1.29, 0.145);
+  return m;
+}
 function sign() {
   const o = new Sculpture();
   o.part('beam', bark, 0, 1.16, 0, 0.145, 2.66, 0.145, 0, 0, -0.04);
   o.part('disc', wood, 0.05, 2.48, 0, 0.143, 0.082, 0.143);
   for (const [side, y, c] of [
-    [-1, 2.06, 0xd4792c],
-    [1, 1.49, 0xaf5b26],
+    [-1, 2.06, 0xbd733b],
+    [1, 1.49, 0x975331],
   ]) {
     const p = 0.18 * side;
     o.part('box', c, p, y, 0.14, 1.51, 0.468, 0.185, 0, 0, 0.035 * side);
@@ -38,7 +54,15 @@ function sign() {
   }
   for (let j = -1; j <= 1; j += 2)
     o.part('ball', 0x73bc29, 0.09 + j * 0.124, 2.62, 0.01, 0.196, 0.064, 0.093, 0, 0, j * 0.52);
-  return o.mesh();
+  const m = o.mesh(true, timber),
+    bell = chime();
+  m.add(bell);
+  m.userData.update = (t, { wind, breeze }) => {
+    const phase = t * 3.4 + breeze * 3 + m.position.z;
+    bell.rotation.z = wind * 0.26 + sin(phase) * (0.08 + wind * 0.45);
+    bell.rotation.x = wind * 0.21 * cos(phase * 1.27);
+  };
+  return m;
 }
 function bridge(b, shade) {
   const o = new Sculpture(),
@@ -50,7 +74,7 @@ function bridge(b, shade) {
       rx = -Math.atan((bridgeDeck(b, u + 0.2) - bridgeDeck(b, u - 0.2)) / 0.4);
     o.part(
       'box',
-      [0xd59650, 0xc48241, 0xc9823e, 0xd69855][i % 4],
+      [0xb1845a, 0x9e6f49, 0xab744b, 0xb8865a][i % 4],
       x,
       y - 0.095,
       u,
@@ -67,8 +91,8 @@ function bridge(b, shade) {
         y = bridgeDeck(b, u),
         cx = x + s * (w - 0.13);
       o.part('box', bark, cx, y - 0.34, u, 0.229, 2.86, 0.258);
-      o.part('box', 0xc68342, cx, y + 1.075, u, 0.32, 0.14, 0.32);
-      o.part('box', 0xffcb81, cx, y + 1.153, u, 0.297, 0.045, 0.298);
+      o.part('box', 0xa3724b, cx, y + 1.075, u, 0.32, 0.14, 0.32);
+      o.part('box', 0xe4b77c, cx, y + 1.153, u, 0.297, 0.045, 0.298);
       for (let j = 0; j < 3; j++) o.part('box', 0xedc68f, cx, y + 0.72 + j * 0.054, u, 0.259, 0.048, 0.28);
       shade.push([cx, u, 0.46, 0.42]);
       if (i) {
@@ -84,7 +108,7 @@ function bridge(b, shade) {
           );
       }
     }
-  return o.mesh();
+  return o.mesh(true, timber);
 }
 function fence(points, blocks, shade) {
   const o = new Sculpture();
@@ -95,7 +119,7 @@ function fence(points, blocks, shade) {
     o.part('box', oak, x, y + 0.51, z, 0.245, 1.27 + j * 0.13, 0.234, 0, 0.14 * j, j * 0.085);
     o.part(
       'box',
-      0xe9a65d,
+      0xc5945c,
       x - j * 0.047,
       y + 1.145 + 0.065 * j,
       z,
@@ -106,38 +130,74 @@ function fence(points, blocks, shade) {
       0.14 * j,
       j * 0.085,
     );
+    for (const h of [0.39, 0.83])
+      for (const side of [-1, 1])
+        o.part(
+          'disc',
+          0x544c40,
+          x - j * (h - 0.51) * 0.085,
+          y + h,
+          z + 0.119 * side,
+          0.036,
+          0.029,
+          0.036,
+          PI / 2,
+        );
     shade.push([x, z, 0.58, 0.41]);
     if (last) {
       for (const h of [0.39, 0.83])
-        o.beam('box', 0xbe793e, [x, y + h, z], [last.x, last.y + h, last.z], 0.146, 0.178);
+        o.beam('box', 0x9e6743, [x, y + h, z], [last.x, last.y + h, last.z], 0.146, 0.178);
       const steps = Math.ceil(Math.hypot(x - last.x, z - last.z) / 0.55);
       for (let j = 0; j <= steps; j++)
         blocks.push([x + ((last.x - x) * j) / steps, z + ((last.z - z) * j) / steps, 0.097, y + 1]);
     }
     last = { x, y, z };
   }
-  return o.mesh();
+  return o.mesh(true, timber);
 }
 function camp(scene, blocks, shade) {
   const o = new Sculpture(),
     x = -47,
     z = 30,
+    yaw = 0.84,
     y = ground(x, z);
-  for (let i of [-1, 1]) {
-    o.part('box', 0xed9a32, i * 1.04, 1.22, 0, 3.54, 0.16, 4.57, 0, 0, -i * 0.903);
-    o.part('box', cream, i * 1.04, 1.22, 2.22, 3.58, 0.19, 0.16, 0, 0, -i * 0.903);
-    o.beam('disc', bark, [i * 2, -0.15, 2.36], [-i * 0.37, 3.06, 2.36], 0.098);
-    for (let j = 0; j < 22; j++) {
-      const w = 1.91 * (1 - j / 22),
-        b = w * 0.46;
-      o.part('box', cream, (w - b * 0.6) * i, 0.115 * j, 2.064, b * 1.22, 0.15, 0.1);
-      if (i === 1) o.part('box', oak, 0, 0.115 * j, -2.08, w * 2, 0.15, 0.1);
+  function flap(left, right, z, tint) {
+    const index = o.pos.length / 3;
+    const color = new Color(tint);
+    const normal = Math.sign(right - left);
+    o.pos.push(left, 0, z, right, 0, z, 0, 2.58, z);
+    for (let i = 0; i < 3; i++) {
+      o.col.push(color.r, color.g, color.b);
+      o.norm.push(0, 0, normal);
     }
+    o.idx.push(index, index + 1, index + 2);
   }
-  o.part('box', 0x844623, 0, 0, 0, 4, 0.25, 4.6);
-  const tent = o.mesh();
+  flap(-2.06, 2.06, -2.08, oak);
+  flap(2.06, -2.06, -2.08, oak);
+  flap(-2.06, -1.01, 2.08, cream);
+  flap(1.01, 2.06, 2.08, cream);
+  flap(-1.01, -2.06, 2.08, cream);
+  flap(2.06, 1.01, 2.08, cream);
+  for (const i of [-1, 1]) {
+    o.part('box', 0xc38945, i * 1.04, 1.22, 0, 3.54, 0.16, 4.57, 0, 0, -i * 0.903);
+    o.part('box', cream, i * 1.04, 1.22, 2.22, 3.58, 0.19, 0.16, 0, 0, -i * 0.903);
+    for (const u of [-1.97, 0, 1.97]) {
+      o.beam('disc', 0xe1c399, [0, 2.66, u], [i * 2.14, 0.02, u], 0.03);
+      if (u) {
+        const stake = i * 2.92;
+        const base = ground(x + stake * cos(yaw) + u * sin(yaw), z - stake * sin(yaw) + u * cos(yaw)) - y;
+        o.beam('disc', 0xd3be97, [i * 1.06, 1.41, u], [stake, base + 0.13, u], 0.017);
+        o.part('disc', bark, stake, base + 0.04, u, 0.062, 0.43, 0.062, 0, 0, -i * 0.34);
+      }
+    }
+    o.beam('disc', bark, [i * 2, -0.15, 2.36], [-i * 0.37, 3.06, 2.36], 0.098);
+    o.beam('disc', 0xe2c292, [i * 1.01, 0, 2.08], [0, 2.58, 2.08], 0.028);
+    for (const u of [0.16, 0.49, 0.84]) o.part('orb', bark, i * 1.01 * (1 - u), 2.58 * u, 2.102, 0.04);
+  }
+  o.part('box', 0x78472a, 0, 0, 0, 4, 0.25, 4.6);
+  const tent = o.mesh(true, timber);
   tent.position.set(x, y, z);
-  tent.rotation.y = 0.84;
+  tent.rotation.y = yaw;
   scene.add(tent);
   blocks.push([x, z, 1.96, y + 3]);
   shade.push([x, z, 3.95, 0.5]);
@@ -155,23 +215,17 @@ function camp(scene, blocks, shade) {
     );
   for (let j = 0; j < 4; j++)
     fire.part('disc', bark, 0, 0.12 + 0.054 * j, 0, 0.13, 1.48, 0.13, PI / 2, j * 0.8);
-  for (let j = 0; j < 5; j++)
-    fire.part(
-      'cap',
-      j % 2 ? 0xffd545 : 0xff6734,
-      0.25 * sin(j * 1.8),
-      0.65,
-      0.25 * cos(j * 1.8),
-      0.31,
-      0.6 + j * 0.17,
-      0.34,
-    );
-  const flame = fire.mesh();
-  flame.position.set(-44, ground(-44, 34), 34);
-  scene.add(flame);
+  const pit = fire.mesh(true, timber);
+  pit.position.set(-44, ground(-44, 34), 34);
+  scene.add(pit);
+  shade.push([-44, 34, 1.43, 0.5]);
+  const source = pit.position.clone();
+  source.y += 0.33;
+  return source;
 }
 export function decor(scene, blocks, shade) {
-  const anim = [];
+  const anim = [],
+    chimneys = [];
   for (const [type, x, z, yaw, r, variant, y] of buildings) {
     const m = type === 'mill' ? windmill() : type === 'light' ? lighthouse() : cottage(variant);
     m.rotation.y = yaw;
@@ -180,6 +234,7 @@ export function decor(scene, blocks, shade) {
     blocks.push([x, z, type === 'house' ? 2.86 : r - 0.2, y + (type === 'house' ? 5 : 12)]);
     shade.push([x, z, r * 1.67, 0.58]);
     if (m.userData.update) anim.push(m.userData.update);
+    if (m.userData.chimney) chimneys.push(m.localToWorld(m.userData.chimney));
   }
   for (const b of bridges) scene.add(bridge(b, shade));
   for (const [x, z, a, s] of [
@@ -196,6 +251,7 @@ export function decor(scene, blocks, shade) {
     m.position.set(x, y, z);
     m.rotation.y = a;
     m.scale.setScalar(s);
+    anim.push(m.userData.update);
     scene.add(m);
     blocks.push([x, z, 0.17, y + 2.6]);
     shade.push([x, z, 0.82, 0.52]);
@@ -251,8 +307,9 @@ export function decor(scene, blocks, shade) {
     ],
   ])
     scene.add(fence(pts, blocks, shade));
-  camp(scene, blocks, shade);
-  return (t) => {
-    for (const f of anim) f(t);
+  anim.push(hearths(scene, chimneys, camp(scene, blocks, shade)));
+  return (t, weather, player) => {
+    dampness.value = weather.wet;
+    for (const f of anim) f(t, weather, player);
   };
 }

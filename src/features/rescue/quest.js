@@ -4,7 +4,6 @@ import { floor } from '../../world/land.js';
 import { sin, cos, PI, lerp, smooth } from '../../shared/math.js';
 import { interaction, near } from '../../game/progress.js';
 import { createShip, createDock } from './ship.js';
-import { createIslet } from '../../world/islet.js';
 import { createYier } from '../../characters/yier.js';
 
 function magicBubble(scene) {
@@ -139,7 +138,6 @@ function follower(root, blocks) {
 
 export function createQuest(game, s, save, notify, fx) {
   const { scene, blocks, camera, bear } = game;
-  const islandTick = createIslet(scene, blocks);
   const ship = createShip();
   scene.add(ship);
   const docks = [harbor, landing].map((p) => {
@@ -214,14 +212,15 @@ export function createQuest(game, s, save, notify, fx) {
     return action;
   }
   function update(t, dt, night, arrive, posing) {
-    islandTick(t, night, s);
     docks.forEach((d) => d.userData.update(t, night));
     if (s.sailing && t - start >= 5.2) arrive();
     const dir = s.onIsland ? -1 : 1,
       progress = s.sailing ? smooth(0, 5.2, t - start) : 0;
-    ship.position.set(93 + dir * (progress - 0.5) * 28, 0.04 + 0.051 * sin(t * 2.72), harbor.z);
+    const swell = 0.028 + game.weather.wind * 0.074;
+    ship.position.set(93 + dir * (progress - 0.5) * 28, 0.04 + swell * sin(t * 2.72), harbor.z);
+    ship.rotation.z = swell * 0.24 * sin(t * 1.76);
     ship.rotation.y = (dir * PI) / 2;
-    ship.userData.update(t, night);
+    ship.userData.update(t, game.weather);
     bear.aboard = s.sailing;
     foam.visible = s.sailing;
     if (s.sailing) {

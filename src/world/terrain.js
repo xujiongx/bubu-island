@@ -1,9 +1,11 @@
 import * as T from 'three';
+import { water } from './water.js';
+import { soil } from '../render/soil.js';
 import { half, N, step, ground, road } from './land.js';
 import { seed, lerp, sat, smooth, sin, cos, TAU } from '../shared/math.js';
 
 // Paint the landscape once in world coordinates. All the shading below is procedural.
-export function terrain(scene, ambientShadows) {
+export function terrain(scene, ambientShadows, atmosphere) {
   const size = 2048,
     canvas = document.createElement('canvas'),
     scale = size / (2 * half);
@@ -31,9 +33,9 @@ export function terrain(scene, ambientShadows) {
       );
       const hill = smooth(3, 9, h),
         gold = smooth(39, 60, z) * smooth(1, 20, x) * smooth(50, 32, x);
-      let r = lerp(111, 176, p) - hill * 32 + gold * 32,
-        g = lerp(181, 210, p) - hill * 24,
-        b = lerp(69, 86, p) + hill * 10;
+      let r = lerp(88, 162, p) - hill * 25 + gold * 36,
+        g = lerp(140, 190, p) - hill * 19,
+        b = lerp(55, 89, p) + hill * 9;
       const beach = smooth(
         0.77,
         0.19,
@@ -41,10 +43,10 @@ export function terrain(scene, ambientShadows) {
       );
       const path = smooth(0.32, -0.38, road(x, z) + rough * 0.52 + noise * 0.19) * smooth(0.2, 0.85, h);
       const d = Math.max(path, beach),
-        grit = noise * 12 + rough * 19 + 4 * cos(x * 0.85 + z * 1.2);
-      r = lerp(r, 237 + grit + beach * 10, d);
-      g = lerp(g, 194 + grit + beach * 23, d);
-      b = lerp(b, 124 + grit + beach * 40, d);
+        grit = noise * 22 + rough * 32 + 4 * cos(x * 0.85 + z * 1.2);
+      r = lerp(r, 206 + grit + beach * 30, d);
+      g = lerp(g, 162 + grit + beach * 49, d);
+      b = lerp(b, 109 + grit + beach * 56, d);
       const wet = smooth(0.12, -0.16, h);
       data[i] = lerp(r, 93, wet);
       data[i + 1] = lerp(g, 188, wet);
@@ -63,7 +65,7 @@ export function terrain(scene, ambientShadows) {
     const path = road(x, z) < 0.04;
     ctx.fillStyle = path ? flecks[i % 4] : i % 2 ? '#537b231c' : '#ffff991e';
     ctx.beginPath();
-    ctx.ellipse(x, z, 0.045 + rand() * 0.16, 0.03 + rand() * 0.068, rand() * 1.5 - 0.7, 0, TAU);
+    ctx.ellipse(x, z, 0.028 + rand() * 0.092, 0.018 + rand() * 0.047, rand() * 1.5 - 0.7, 0, TAU);
     ctx.fill();
   }
   for (const [x, z, r, k = 0.44, rz = r] of ambientShadows) {
@@ -82,7 +84,7 @@ export function terrain(scene, ambientShadows) {
   tex.colorSpace = T.SRGBColorSpace;
   tex.flipY = false;
   tex.anisotropy = 4;
-  const mat = new T.MeshLambertMaterial({ map: tex });
+  const mat = soil(tex, atmosphere);
   const surface = new T.PlaneGeometry(half * 2, half * 2, N, N).rotateX(-Math.PI / 2);
   const { position, uv } = surface.attributes;
   const depths = new Uint8Array((N + 1) ** 2);
@@ -126,50 +128,5 @@ export function terrain(scene, ambientShadows) {
   const map = new T.DataTexture(ocean, width, N + 1, T.RedFormat);
   map.needsUpdate = true;
   map.minFilter = map.magFilter = T.LinearFilter;
-  const waterMat = new T.ShaderMaterial({
-    uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, { now: { value: 0 }, tide: { value: 1 } }]),
-    fog: true,
-    vertexShader: `
-    varying vec2 pos;
-    #include <fog_pars_vertex>
-    void main(){
-      pos=position.xz;
-      vec4 mvPosition=modelViewMatrix*vec4(position,1.);
-      gl_Position=projectionMatrix*mvPosition;
-      #include <fog_vertex>
-    }`,
-    fragmentShader: `
-    varying vec2 pos;
-    uniform sampler2D depths;
-    uniform float now,tide;
-    #include <fog_pars_fragment>
-    float hash(vec2 p){return fract(sin(dot(p,vec2(41.37,73.83)))*14857.96);}
-    float noise(vec2 p){
-      vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);
-      return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);
-    }
-    void main(){
-      float d=3.-texture2D(depths,(pos*2.+212.5)/vec2(513.,425.)).r*4.;
-      vec2 p=pos*vec2(.94,3.2)+vec2(now*.36,now*.58);
-      float w=noise(p+sin(p.yx*.78+now)*.25);
-      float v=noise(vec2(p.x*.65,p.y*.39)-now*.7);
-      vec3 c=mix(vec3(.27,.89,.78),vec3(.019,.51,.65),smoothstep(.0,2.45,d+.42*v));
-      c+=vec3(.055,.075,.082)*v+vec3(.039,.044,.045)*smoothstep(.54,.6,w);
-      float ripples=smoothstep(.884,.944,w+v*.055);
-      c=mix(c,vec3(.91,1.,.99),.79*ripples);
-      float wave=.046*sin(4.*pos.x-now*1.3+pos.y)+.03*sin(pos.y*9.+now);
-      c=mix(c,vec3(.88,1.,.94),.9*(1.-smoothstep(.03,.08,d+wave)));
-      c=mix(c,vec3(.77,.97,1.),.58*smoothstep(.12,.16,d+wave)*(1.-smoothstep(.17,.195,d+wave)));
-      gl_FragColor=vec4(c*vec3(tide,tide,.4+.6*tide),1.);
-      #include <colorspace_fragment>
-      #include <fog_fragment>
-    }`,
-  });
-  waterMat.uniforms.depths = { value: map };
-  const sea = new T.Mesh(new T.PlaneGeometry(570, 570, 1, 1).rotateX(-Math.PI / 2), waterMat);
-  scene.add(sea);
-  return (t, light) => {
-    waterMat.uniforms.now.value = t;
-    waterMat.uniforms.tide.value = light;
-  };
+  return water(scene, map, atmosphere);
 }

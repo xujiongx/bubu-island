@@ -1,9 +1,12 @@
 import * as T from 'three';
-import { focusPoint } from '../render/sight.js';
+import { focusPoint, mainView } from '../render/sight.js';
 import { glow } from '../world/hamlet.js';
 import { sky } from '../render/sky.js';
+import { weatherEffects } from '../render/weatherEffects.js';
+import { createWeather } from '../world/weather.js';
 import { terrain } from '../world/terrain.js';
 import { flora } from '../world/flora.js';
+import { createIslet } from '../world/islet.js';
 import { decor } from '../world/decor.js';
 import { honey } from '../world/honey.js';
 import { wildlife } from '../world/animals.js';
@@ -12,7 +15,8 @@ import { createBear } from '../characters/bear.js';
 import { floor, ground } from '../world/land.js';
 import { cos, sin } from '../shared/math.js';
 
-export function createScene(canvas, looks) {
+export function createScene(canvas, state) {
+  const { state: weather, advance: advanceWeather } = createWeather(state.weather);
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -23,6 +27,7 @@ export function createScene(canvas, looks) {
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(49, innerWidth / innerHeight, 0.055, 450);
+  camera.layers.enable(mainView);
   scene.fog = new T.FogExp2(0xfff9de, 0.0116);
   const sun = new T.DirectionalLight(0xfff1d0, 2.0);
   sun.castShadow = true;
@@ -35,18 +40,20 @@ export function createScene(canvas, looks) {
   sun.shadow.radius = 2;
   const blocks = [],
     shade = [];
-  const skyTick = sky(scene),
-    millTick = decor(scene, blocks, shade),
+  const atmosphere = sky(scene),
+    decorTick = decor(scene, blocks, shade),
     jars = honey(scene, shade),
-    cull = flora(scene, blocks, shade),
-    critters = wildlife(scene),
+    island = createIslet(scene, blocks, atmosphere.uniforms),
+    plants = flora(scene, blocks, shade, island.garden),
     mineTick = createMineExterior(scene, blocks, shade),
-    sea = terrain(scene, shade);
-  const bear = createBear(looks.bubu);
+    critters = wildlife(scene, blocks, plants.flowers),
+    sea = terrain(scene, shade, atmosphere.uniforms);
+  const bear = createBear(state.looks.bubu);
   scene.add(bear.root);
   const lantern = new T.PointLight(0xffd589, 0, 5, 1.75);
   scene.add(lantern);
   const bugs = fireflies(scene);
+  const effects = weatherEffects(scene, camera, blocks, atmosphere.uniforms);
   const pad = document.createElement('canvas');
   pad.width = pad.height = 64;
   const ctx = pad.getContext('2d'),
@@ -71,7 +78,7 @@ export function createScene(canvas, looks) {
     camera.updateProjectionMatrix();
   }
   resize();
-  let oldNight = -1;
+  const tint = new T.Color();
   function render(t, night) {
     const { x, y, z } = bear.root.position;
     focusPoint.value.set(x, y + 0.96, z);
@@ -84,31 +91,37 @@ export function createScene(canvas, looks) {
       0,
       Math.atan((floor(x + 0.25, z) - floor(x - 0.25, z)) * 2),
     );
-    if (oldNight !== night) {
-      oldNight = night;
-      glow.value = night;
-      lantern.intensity = night * 4.6;
-      hemi.color.set(0xfff9ee).lerp(new T.Color(0x9caaff), night);
-      hemi.groundColor.set(0xd2e4f8).lerp(new T.Color(0xb590d7), night);
-      hemi.intensity = 1.7 - 0.45 * night;
-      sun.color.set(0xfff1d0).lerp(new T.Color(0x91caff), night);
-      sun.intensity = 2.05 - 1.2 * night;
-      scene.fog.color.set(0xa3ddff).lerp(new T.Color(0x51629f), night);
-    }
+    const { cloud, fog, rain } = weather;
+    const overcast = Math.min(1, cloud * 0.86 + fog * 0.26);
+    glow.value = night;
+    lantern.intensity = night * 4.9;
+    hemi.color.set(0xfff8eb).lerp(tint.set(0xd1e4fa), overcast).lerp(tint.set(0x9caaff), night);
+    hemi.groundColor.set(0xc4d4df).lerp(tint.set(0xa69cce), night);
+    hemi.intensity = 1.39 + overcast * 0.93 - rain * 0.51 - night * (0.24 + overcast * 0.74);
+    sun.color.set(0xffedc7).lerp(tint.set(0xe9f7ff), overcast).lerp(tint.set(0x91caff), night);
+    sun.intensity = (2.62 - 1.57 * night) * (1 - overcast * 0.9);
+    scene.fog.color
+      .set(0xc5e2ed)
+      .lerp(tint.set(0x90a7bb), rain)
+      .lerp(tint.set(0xe6ebdf), fog * fog)
+      .lerp(tint.set(0x475988), night);
+    scene.fog.density = 0.011 + fog * 0.03 + 0.002 * rain;
     lantern.position.set(x - 0.25, y + 2.16, z + 1.56);
-    bugs(t, night, x, z);
-    sun.position.set(-31 + x, 50 + y, 24 + z);
+    bugs(t, night, rain, x, z);
+    sun.position.copy(bear.root.position).addScaledVector(atmosphere.uniforms.uSun.value, 62);
     sun.target.position.set(x, y, z);
-    skyTick(camera, t, night);
-    millTick(t);
+    atmosphere.update(camera, t, weather);
+    effects(state.quality);
+    decorTick(t, weather, bear.root.position);
     mineTick(t, night, bear.root.position);
-    cull(camera.position);
-    critters(t, bear.root.position);
-    sea(t, 1 - night * 0.84);
+    island.update(t, weather, bear.root.position);
+    plants.update(camera.position, t, weather, bear.root.position, state.quality);
+    critters(t, bear.root.position, weather);
+    sea(bear.root.position, state.quality);
     for (const jar of jars) if (jar.m.visible) jar.update(t, camera.position);
     renderer.render(scene, camera);
   }
-  return { renderer, camera, scene, bear, blocks, render, resize, jars };
+  return { renderer, camera, scene, bear, blocks, render, resize, jars, advanceWeather, weather };
 }
 function fireflies(scene) {
   const positions = new T.BufferAttribute(new Float32Array(330 * 3), 3),
@@ -117,10 +130,10 @@ function fireflies(scene) {
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    uniforms: { t: { value: 0 } },
-    vertexShader: `varying float light;uniform float t;
+    uniforms: { t: { value: 0 }, activity: { value: 0 } },
+    vertexShader: `varying float light;uniform float t,activity;
       void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;
-        light=(.56+.44*sin(t*2.4+float(gl_VertexID)*.8))*smoothstep(1.,6.,-v.z)*(1.-smoothstep(17.,31.,-v.z));
+        light=activity*(.56+.44*sin(t*2.4+float(gl_VertexID)*.8))*smoothstep(1.,6.,-v.z)*(1.-smoothstep(17.,31.,-v.z));
         gl_PointSize=clamp(230./max(.15,-v.z),6.,48.);}
     `,
     fragmentShader: `varying float light;
@@ -130,8 +143,9 @@ function fireflies(scene) {
   const dots = new T.Points(g, m);
   dots.frustumCulled = false;
   scene.add(dots);
-  return (t, night, x, z) => {
-    dots.visible = night > 0.5;
+  return (t, night, rain, x, z) => {
+    m.uniforms.activity.value = night * (1 - rain);
+    dots.visible = m.uniforms.activity.value > 0.01;
     if (!dots.visible) return;
     for (let i = 0; i < positions.count; i++) {
       const u = sin(1.35 + i * 383) * 973 + 1.4 * cos(t * 0.51 + i),

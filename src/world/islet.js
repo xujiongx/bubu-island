@@ -2,18 +2,20 @@ import * as T from 'three';
 import { Sculpture } from '../render/art.js';
 import { seed, smooth } from '../shared/math.js';
 import { keepInView } from '../render/sight.js';
+import { soil } from '../render/soil.js';
+import { timber } from './surfaces.js';
 import { cx, cz, half, count, plateau, samples, isletGround, terrace, shopPath } from './isletGround.js';
 import { createBoutique } from '../features/wardrobe/house.js';
 
 const { sin, cos, hypot, PI } = Math;
 
-function groundMesh(rand, shadows) {
+function groundMesh(rand, shadows, atmosphere) {
   const geo = new T.PlaneGeometry(2 * half, 2 * half, count, count).rotateX(-PI / 2);
   const pos = geo.attributes.position,
     colors = new Float32Array(pos.count * 3);
-  const grass = new T.Color(0x82c03a),
-    sand = new T.Color(0xffce7d),
-    wet = new T.Color(0xeaa96b);
+  const grass = new T.Color(0x849d54),
+    sand = new T.Color(0xead3a6),
+    wet = new T.Color(0xbba582);
   const col = new T.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i),
@@ -55,7 +57,7 @@ function groundMesh(rand, shadows) {
     if (Math.max(samples[a], samples[b], samples[c]) >= 0) cells.push(a, b, c);
   }
   geo.setIndex(cells);
-  const m = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true }));
+  const m = new T.Mesh(geo, soil(null, atmosphere));
   m.receiveShadow = true;
   return m;
 }
@@ -93,12 +95,12 @@ function star(x, y, z, r, tilt, flat = false) {
   return mesh;
 }
 
-function palms(b, leaves, rand, block, x, y, z, h, bend) {
+function palms(b, leaves, flex, rand, block, x, y, z, h, bend) {
   const trunk = (t) => [x + 0.38 * sin(t * PI), y - 0.16 + h * t, z + bend * (0.63 * t + 0.37 * t * t)];
   const n = Math.round(h * 2.3);
   for (let i = 0; i < n; i++) {
     const t = i / n;
-    b.beam('beam', [0xad6036, 0xbf7846, 0xce824b][i % 3], trunk(t), trunk((i + 1.44) / n), 0.35 - 0.16 * t);
+    b.beam('beam', [0x845536, 0x9d6a48, 0xaa7757][i % 3], trunk(t), trunk((i + 1.44) / n), 0.35 - 0.16 * t);
   }
   b.part('ball', 0x9d592d, x, y + 0.12, z, 0.48, 0.43, 0.47);
   block(x, z, 0.35, y + h + 1.4, 1.45, y + h - 1.3);
@@ -108,26 +110,32 @@ function palms(b, leaves, rand, block, x, y, z, h, bend) {
       p = k > 6 ? 1 : 0;
     const length = (p ? 2.24 : 3.08) * (0.96 + rand() * 0.24);
     const pitch = 0.85 + p * 0.4 + rand() * 0.38;
-    const hue = [0x247e4d, 0x369a45, 0x52ad3f, 0x4aab43, 0x84c73c, 0x9bd941][Math.floor(rand() * 3) + p * 3];
-    const start = leaves.pos.length / 3;
-    for (let j = 0; j <= 9; j++) {
-      const t = j / 9,
-        s = length * t,
-        width = 0.23 * length * Math.sin(t * PI) ** 0.7 * (j % 2 ? 0.89 : 1);
-      const mid = v + 0.18 + pitch * sin(t * 2.91) + t * t * (p ? 0.23 : -0.97),
-        light = 1.28 - 0.55 * t;
-      for (const side of [-1, 0, 1]) {
-        const extent = s + Math.abs(side) * width * 0.42;
-        leaves.pos.push(
-          u + sin(a) * extent + cos(a) * width * side,
-          mid - 0.46 * width * Math.abs(side),
-          w + cos(a) * extent - sin(a) * width * side,
-        );
-        leaves.col.push(...new T.Color(hue).multiplyScalar(light * (side ? 0.75 : 1.36)).toArray());
+    const hue = [0x24644c, 0x39805a, 0x468746, 0x599353, 0x87aa54, 0xa7bb51][Math.floor(rand() * 3) + p * 3];
+    // A curved spine carries paired, tapering leaflets. Their tips flex more than the spine.
+    const color = new T.Color(hue);
+    function point(t, side, tip) {
+      const width = 0.21 * length * sin(t * PI) ** 0.7 * side;
+      const extent = length * t + Math.abs(width) * 0.38;
+      const mid = v + 0.18 + pitch * sin(t * 2.91) + t * t * (p ? 0.23 : -0.97);
+      leaves.pos.push(
+        u + sin(a) * extent + cos(a) * width,
+        mid - 0.51 * Math.abs(width) - 0.06 * tip,
+        w + cos(a) * extent - sin(a) * width,
+      );
+      const light = (1.24 - 0.42 * t) * (tip ? 0.83 : 1.09);
+      leaves.col.push(color.r * light, color.g * light, color.b * light);
+      flex.push(t * t + 0.45 * Math.abs(width));
+    }
+    for (let i = 0; i < 16; i++) {
+      for (const side of [-1, 1]) {
+        const base = leaves.pos.length / 3;
+        point(i / 16, 0, 0);
+        point((i + 1) / 16, 0, 0);
+        point((i + 0.95) / 16, side, 1);
+        point((i + 0.44) / 16, side * (0.92 + 0.09 * sin(i * 9 + a)), 1);
+        if (side > 0) leaves.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        else leaves.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       }
-      if (j === 0) continue;
-      const f = start + j * 3;
-      leaves.idx.push(f - 3, f, f + 1, f - 3, f + 1, f - 2, f - 2, f + 1, f + 2, f - 2, f + 2, f - 1);
     }
   }
   for (let k = 0; k < 5; k++) {
@@ -226,45 +234,15 @@ function gate(b, root, block, shadows) {
   return charm;
 }
 
-function hibiscus(b, rand, x, y, z, size) {
-  const tint = [0xff5361, 0xff7743, 0xffecbc, 0xffdf91, 0xff75ae][Math.floor(rand() * 5)];
-  const h = 0.56 * size;
-  for (let i = 0; i < 5; i++) {
-    const a = i * PI * 0.4;
-    b.part(
-      'peb',
-      i % 2 ? 0x5dbf49 : 0x359b56,
-      x + h * 0.42 * sin(a),
-      y + h * 0.31,
-      z + h * 0.42 * cos(a),
-      h * 0.23,
-      h * 0.19,
-      h * 0.67,
-      -0.69,
-      a,
-    );
-    b.part(
-      'peb',
-      tint,
-      x + h * 0.31 * sin(a),
-      y + h,
-      z + h * 0.31 * cos(a),
-      0.238 * h,
-      0.17 * h,
-      0.425 * h,
-      -0.43,
-      a,
-    );
-  }
-  b.part('ball', 0xffbd17, x, y + h * 1.08, z, 0.18 * h, 0.24 * h, 0.18 * h);
-}
-
-export function createIslet(scene, blocks) {
+export function createIslet(scene, blocks, atmosphere) {
+  // Use world coordinates for planting so both islands share wind, light and pollinators.
+  const garden = { shrubs: [], blooms: [], grass: [] };
   const rand = seed(61438),
     root = new T.Group(),
     shadows = [];
   const b = new Sculpture(),
     leaves = new Sculpture(),
+    flex = [],
     small = new Sculpture();
   const at = (x, z) => isletGround(x + cx, z + cz);
   const block = (x, z, ...data) => blocks.push([x + cx, z + cz, ...data]);
@@ -281,14 +259,32 @@ export function createIslet(scene, blocks) {
     [6.5, 7.78, 5.34, 1.21],
     [10.67, -5.83, 4.37, 1.12],
   ]) {
-    palms(b, leaves, rand, block, x, at(x, z), z, h, bend);
+    palms(b, leaves, flex, rand, block, x, at(x, z), z, h, bend);
     shadows.push([x, z, 1.6, 0.44]);
   }
   const leafGeo = leaves.geo().deleteAttribute('normal');
   leafGeo.computeVertexNormals();
+  leafGeo.setAttribute('flex', new T.Float32BufferAttribute(flex, 1));
+  const gust = { value: new T.Vector3() };
+  function rustle(shader) {
+    shader.uniforms.gust = gust;
+    shader.vertexShader =
+      'attribute float flex; uniform vec3 gust;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+      float wave=sin(dot(position.xz,vec2(1.4,.65))-gust.x);
+      transformed+=flex*vec3(gust.y*(.19+.13*wave),.085*gust.y*wave-.16*gust.z,gust.y*.067);`,
+      );
+  }
   const leafMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  leafMat.onBeforeCompile = keepInView;
+  leafMat.onBeforeCompile = (shader) => {
+    keepInView(shader);
+    rustle(shader);
+  };
   const canopy = new T.Mesh(leafGeo, leafMat);
+  canopy.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+  canopy.customDepthMaterial.onBeforeCompile = rustle;
   canopy.receiveShadow = canopy.castShadow = true;
   root.add(canopy);
   for (const [x, z, r] of [
@@ -322,17 +318,7 @@ export function createIslet(scene, blocks) {
       r = 0.49 + rand() * 0.62;
     const h = at(x, z);
     if (h < 0.66 || hypot(x - 3, z) < 4.72 || terrace(x, z) < r || shopPath(x, z) < r) continue;
-    b.part('ball', i % 2 ? 0x58b942 : 0x379957, x, h + 0.26 * r, z, r, 0.72 * r, r);
-    b.part(
-      'ball',
-      i % 2 ? 0x86ce32 : 0x70c144,
-      x - 0.39 * r,
-      h + 0.54 * r,
-      z - 0.16 * r,
-      r * 0.68,
-      0.58 * r,
-      0.74 * r,
-    );
+    garden.shrubs.push([x + cx, h - 0.04, z + cz, r]);
     shadows.push([x, z, r * 1.53, 0.34]);
   }
   for (let j = 0; j < 123; j++) {
@@ -345,7 +331,7 @@ export function createIslet(scene, blocks) {
       rand(); // Keep the seeded layout beyond the shop garden unchanged.
       continue;
     }
-    hibiscus(small, rand, x, h, z, size);
+    garden.blooms.push([x + cx, h, z + cz, size, Math.floor(rand() * 5)]);
     shadows.push([x, z, 0.58, 0.26]);
   }
   for (let i = 0; i < 21; i++) {
@@ -358,7 +344,8 @@ export function createIslet(scene, blocks) {
     shell(small, x, y + 0.055, z, 0.54 + rand() * 0.38, rand() * 2 * PI, 0.16);
     shadows.push([x, z, 0.79, 0.23]);
   }
-  const fish = star(0, 0, 0, 0.38, 0, true);
+  const fish = star(0, 0, 0, 0.38, 0, true),
+    starfish = [];
   for (const [x, z] of [
     [-10.75, -2.73],
     [-9.76, 3.18],
@@ -368,9 +355,11 @@ export function createIslet(scene, blocks) {
     [6.4, 11.1],
   ]) {
     const a = fish.clone();
+    a.name = '海星';
     a.position.set(x, at(x, z) + 0.08, z);
     a.rotation.z = rand() * PI;
     root.add(a);
+    starfish.push({ mesh: a, x, z });
     shadows.push([x, z, 0.51, 0.37]);
   }
   for (let i = 0; i < 440; i++) {
@@ -383,6 +372,15 @@ export function createIslet(scene, blocks) {
     const s = 0.043 + 0.076 * rand();
     if (terrace(x, z) < 0.21 || shopPath(x, z) < 0.034) continue;
     small.part('peb', i % 3 === 1 ? 0xe2a75e : 0xffeabb, x, y + 0.009, z, s, s * 0.26, s * 0.75, 0, a);
+  }
+  const grass = seed(38071);
+  for (let i = 0; i < 1900; i++) {
+    const x = grass() * 26 - 13,
+      z = grass() * 24 - 12,
+      y = at(x, z);
+    if (y < 0.76 || Math.abs(z) < 2.15 || hypot(x - 3, z) < 4.05) continue;
+    if (terrace(x, z) < 0.56 || shopPath(x, z) < 0.38) continue;
+    garden.grass.push([x + cx, y, z + cz, 0.6 + grass() * 0.49]);
   }
   const pearls = new Sculpture();
   for (let i = 0; i < 44; i++) {
@@ -398,11 +396,29 @@ export function createIslet(scene, blocks) {
       i % 4 === 0 ? 0.138 : 0.094,
     );
   }
-  root.add(groundMesh(rand, shadows), b.mesh(), small.mesh(false), pearls.mesh(false));
+  root.add(
+    groundMesh(rand, shadows, atmosphere),
+    b.mesh(true, timber),
+    small.mesh(false),
+    pearls.mesh(false),
+  );
   scene.add(root);
-  return (t, night, player) => {
+  function update(t, weather, player) {
+    const { night } = weather;
+    gust.value.set(t * 1.6 + weather.breeze * 3.4, weather.wind, weather.rain);
+    if (player.x > cx - 38) {
+      for (const { mesh, x, z } of starfish) {
+        const phase = t * 0.084 + x;
+        const u = x + 0.19 * sin(phase),
+          w = z + 0.15 * cos(phase * 1.32);
+        mesh.position.set(u, at(u, w) + 0.07, w);
+        mesh.rotation.x = -PI / 2 + Math.atan((at(u, w - 0.2) - at(u, w + 0.2)) / 0.4);
+        mesh.rotation.y = -Math.atan((at(u + 0.2, w) - at(u - 0.2, w)) / 0.4);
+      }
+    }
     shopTick(t, night, player);
     charm.rotation.z = 0.08 * sin(1.65 * t);
     charm.material.emissiveIntensity = 0.25 + 0.12 * sin(2.6 * t) + 0.58 * night;
-  };
+  }
+  return { garden, update };
 }

@@ -1,82 +1,13 @@
 import * as T from 'three';
 import { Sculpture, batches } from '../render/art.js';
+import { mainView } from '../render/sight.js';
 import { ground, road, buildings } from './land.js';
 import { mine, honeySpots, places } from './locations.js';
+import { petalDrift, plantWind } from './wind.js';
+import { tree, shrub } from './canopy.js';
+import { timber } from './surfaces.js';
 import { seed, sin, cos, TAU } from '../shared/math.js';
 
-const rand = seed(201097),
-  pick = (a) => a[Math.floor(a.length * rand())];
-function tree(style) {
-  const obj = new Sculpture(),
-    bark = 0x87522f;
-  obj.part('beam', bark, 0, 1.42, 0, 0.38, 3.58, 0.36, 0, 0, 0.05);
-  for (let i = 0; i < 5; i++) {
-    const a = (i * TAU) / 5;
-    obj.beam('beam', bark, [0, 0.68, 0], [0.67 * sin(a), -0.07, 0.67 * cos(a)], 0.17);
-  }
-  if (style === 'pine') {
-    for (let i = 0; i < 4; i++) {
-      const r = 1.85 - 0.29 * i;
-      obj.part(
-        'cap',
-        [0x23755c, 0x30855d, 0x409a61, 0x56ab5c][i],
-        0,
-        2.48 + 1.14 * i,
-        0,
-        r,
-        2.95,
-        r,
-        0,
-        i * 2,
-      );
-    }
-  } else {
-    const pink = style === 'sakura',
-      fruit = style === 'apple';
-    const colors = pink
-      ? [0xdf7299, 0xffabc3, 0xffcede, 0xfa86a8]
-      : fruit
-        ? [0x42882e, 0x64aa2e, 0x97c931, 0x7ab730]
-        : [0x2d8a42, 0x68b934, 0xa6d442, 0x55a535];
-    for (let i = 0; i < 5; i++) {
-      const a = (i * TAU) / 5,
-        v = sin(a),
-        w = cos(a),
-        y = 2.93 + rand() * 0.62;
-      obj.beam('beam', bark, [0, 1.18 + rand() * 0.58, 0], [v * 1.45, y, w * 1.45], 0.18);
-      obj.part('leaf', colors[i % 2 ? 0 : 3], v * 1.07, y, w * 1.07, 1.41, 1.23, 1.43, 0, a);
-      obj.part('leaf', colors[i % 2 ? 1 : 3], v * 1.4, y + 0.52, w * 1.4, 1.27, 1.15, 1.26, 0, a);
-      obj.part('ball', colors[1], v * 2.1, y + 0.26, w * 2.1, 0.77, 0.72, 0.76, 0, a + 0.5);
-      if (fruit)
-        for (let j = 0; j < 3; j++) {
-          const b = a + rand() * 0.85 - 0.42,
-            x = sin(b) * 2.47,
-            z = cos(b) * 2.47,
-            fy = y - 0.6 + rand() * 0.62;
-          obj.part('orb', 0xf44621, x, fy, z, 0.177, 0.18, 0.177);
-          obj.part('ball', 0x519421, x + 0.065, fy + 0.18, z, 0.12, 0.05, 0.069, 0, 0, 0.5);
-        }
-    }
-    obj.part('leaf', colors[1], -0.15, 4.3, 0, 1.95, 1.67, 1.96);
-    for (let i = 0; i < 5; i++) {
-      const a = (i * TAU) / 5 + 0.55;
-      obj.part(
-        'leaf',
-        colors[i % 2 ? 1 : 2],
-        sin(a) * 1.05,
-        4.7 + rand() * 0.23,
-        cos(a) * 1.05,
-        1.25,
-        1.1,
-        1.37,
-        0,
-        a,
-      );
-    }
-    obj.part('leaf', colors[2], -0.18, 5.35, 0.03, 1.28, 1.02, 1.2);
-  }
-  return obj.geo();
-}
 function mushroom() {
   const o = new Sculpture();
   o.part('beam', 0xffe8bc, 0, 0.44, 0, 0.26, 1, 0.26);
@@ -89,14 +20,16 @@ function mushroom() {
   }
   return o.geo();
 }
-function flower(color, sunflower = false) {
+function flower(color, type = 'wild') {
+  const sunflower = type === 'sunflower',
+    island = type === 'hibiscus';
   const o = new Sculpture(),
-    h = sunflower ? 1.52 : 0.42;
-  o.part('stem', 0x51872e, 0, h * 0.49, 0, sunflower ? 0.04 : 0.014, h, sunflower ? 0.04 : 0.014);
+    h = sunflower ? 1.52 : island ? 0.56 : 0.42;
+  o.part('stem', 0x4d782f, 0, h * 0.49, 0, sunflower ? 0.04 : 0.014, h, sunflower ? 0.04 : 0.014);
   for (const s of [-1, 1])
     o.part(
       'peb',
-      0x75ad26,
+      0x61903b,
       0.072 * s * h * 2.3,
       0.44 * h + s * 0.049,
       0,
@@ -107,52 +40,104 @@ function flower(color, sunflower = false) {
       0.36,
       s * 0.56,
     );
-  const n = sunflower ? 12 : 6,
-    tilt = sunflower ? 1.23 : 0.79,
-    r = sunflower ? 0.27 : 0.093;
+  const n = sunflower ? 16 : island ? 5 : 8,
+    tilt = sunflower ? 1.23 : 0.57,
+    r = sunflower ? 0.27 : island ? 0.175 : 0.093,
+    width = sunflower ? 0.29 : island ? 0.97 : 0.46;
+  // Build each flower face-up, then lean the whole bloom toward the light.
+  const tint = new T.Color();
+  function point(x, y, z, rgb, light = 1) {
+    o.pos.push(r * x, h + r * (y * cos(tilt) + z * sin(tilt)), r * (z * cos(tilt) - y * sin(tilt)));
+    tint.set(rgb).multiplyScalar(light);
+    o.col.push(tint.r, tint.g, tint.b);
+  }
+  // Six triangles form a cupped petal, with a darker fold running down its middle.
   for (let i = 0; i < n; i++) {
     const a = (i * TAU) / n,
-      x = r * sin(a),
-      z = r * cos(a),
-      q = new T.Quaternion().setFromEuler(new T.Euler(-tilt, a, 0, 'XYZ'));
-    o.part(
-      'peb',
-      color,
-      x,
-      h + z * sin(tilt),
-      z * cos(tilt),
-      r * (sunflower ? 0.327 : 0.64),
-      r * 0.35,
-      r * 0.92,
-      q,
-    );
+      k = o.pos.length / 3,
+      curl = 0.15 + 0.19 * sin(2.3 * i);
+    function petal(x, rise, z, light) {
+      point(z * sin(a) + width * x * cos(a), rise, z * cos(a) - width * x * sin(a), color, light);
+    }
+    petal(0, 0.01, 1.19, 0.85);
+    petal(0, 0, 0.38, 0.49);
+    petal(-1, 0.14, 1.16, 1.12);
+    petal(-0.74, curl, 1.64, 1.2);
+    petal(0, curl, 1.84 + 0.09 * cos(i * 3.4), 1.3);
+    petal(0.74, curl, 1.64, 1.16);
+    petal(1, 0.14, 1.16, 1.04);
+    for (let j = 0; j < 6; j++) o.idx.push(k, k + 1 + j, k + 1 + ((j + 1) % 6));
   }
-  o.part(
-    'ball',
-    sunflower ? 0x9f5525 : 0xffb218,
-    0,
-    h + 0.021,
-    0.032,
-    r * (sunflower ? 0.85 : 0.68),
-    r * 0.46,
-    r * (sunflower ? 0.85 : 0.68),
-    -tilt,
-  );
+  const core = o.pos.length / 3;
+  point(0, 0.32, 0, sunflower ? 0x5e2b18 : 0xffeb5d);
+  for (let i = 0; i < n; i++) {
+    const a = (i * TAU) / n,
+      p = core + 1 + i * 2,
+      q = core + 1 + ((i + 1) % n) * 2;
+    point(0.54 * sin(a), 0.28, 0.54 * cos(a), sunflower ? 0x9b4e1a : 0xffba26, i % 2 ? 0.76 : 1.08);
+    point(0.8 * sin(a), -0.08, 0.8 * cos(a), sunflower ? 0xd07c18 : 0xe08709);
+    o.idx.push(core, p, q, p, p + 1, q, q, p + 1, q + 1);
+  }
+  const geometry = o.geo().deleteAttribute('normal');
+  geometry.computeVertexNormals();
+  return geometry;
+}
+function stone() {
+  const o = new Sculpture().part('leaf', 0xffffff, 0, -0.03, 0, 0.97, 0.82, 0.82);
+  for (let i = 0; i < o.pos.length; i += 3) {
+    const x = o.pos[i],
+      y = o.pos[i + 1],
+      z = o.pos[i + 2],
+      facet = sin(5 * x - 3 * z) * cos(6 * y + 3 * z);
+    o.pos[i] += 0.14 * y + 0.12 * facet;
+    o.pos[i + 1] = Math.min(0.63, y + 0.09 * facet) - 0.12 * z;
+    const light = 0.84 + 0.45 * y + facet * 0.17;
+    o.col[i] = o.col[i + 1] = o.col[i + 2] = light;
+  }
   return o.geo();
 }
-function grass() {
+
+function cattails() {
+  const o = new Sculpture();
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4,
+      x = 0.26 * sin(a),
+      z = 0.26 * cos(a),
+      h = 0.97 + 0.24 * cos(5 * a);
+    o.part('stem', 0x929640, x, h / 2 - 0.08, z, 0.014, h + 0.16, 0.014);
+    o.part('beam', 0x87552e, x, h, z, 0.034, 0.22, 0.034);
+    for (const sign of [-1, 1]) {
+      o.part(
+        'peb',
+        sign < 0 ? 0x879f45 : 0x68833c,
+        x + sign * 0.16 * cos(a),
+        h * 0.31,
+        z - sign * 0.16 * sin(a),
+        0.034,
+        h * 0.54,
+        0.018,
+        0,
+        a,
+        -sign * 0.46,
+      );
+    }
+  }
+  return o.geo();
+}
+
+function grass(rand) {
   const pos = [],
     color = [];
   for (let i = 0; i < 9; i++) {
     const a = rand() * TAU,
-      x = rand() * 0.42 - 0.21,
-      z = rand() * 0.42 - 0.21,
-      s = 0.021 + rand() * 0.032,
+      x = rand() * 0.65 - 0.325,
+      z = rand() * 0.65 - 0.325,
+      s = 0.012 + rand() * 0.016,
       dx = s * cos(a),
       dz = s * sin(a),
-      h = 0.08 + rand() * 0.24;
-    pos.push(x + dx, -0.044, z + dz, x + dz * 2, h, z - dx * 2, x - dx, -0.044, z - dz);
-    color.push(0.116, 0.313, 0.03, 0.59, 0.79, 0.121, 0.116, 0.313, 0.03);
+      h = 0.09 + rand() * 0.25;
+    pos.push(x + dx, -0.044, z + dz, x + dz * 4.1, h, z - dx * 4.1, x - dx, -0.044, z - dz);
+    color.push(0.085, 0.19, 0.04, 0.51, 0.69, 0.19, 0.085, 0.19, 0.04);
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -162,30 +147,20 @@ function grass() {
   g.setAttribute('normal', new T.BufferAttribute(n, 3));
   return g;
 }
-function shrub() {
-  const o = new Sculpture();
-  for (let j = 0; j < 5; j++)
-    o.part(
-      'ball',
-      [0x4d9c2a, 0x80bb2b, 0x6ab62a, 0x479b39, 0x88c734][j],
-      0.52 * sin(j * 2),
-      0.32 + rand() * 0.24,
-      0.43 * cos(j * 2),
-      0.74,
-      0.52 + rand() * 0.45,
-      0.69,
-      0,
-      j,
-    );
-  return o.geo();
-}
-export function flora(scene, blocks, shade) {
-  const { put, finish } = batches(scene);
+export function flora(scene, blocks, shade, garden) {
+  // Original RNG state at the first planting, independent of the new canopy models.
+  const rand = seed(3440391000),
+    pick = (a) => a[Math.floor(a.length * rand())],
+    wind = plantWind(),
+    perches = [],
+    cherries = [],
+    { put, finish } = batches(scene);
   const trees = {};
   for (const type of ['pine', 'apple', 'oak', 'sakura']) trees[type] = tree(type);
   const mush = mushroom(),
     bush = shrub(),
-    rock = new Sculpture().part('ball', 0xffffff, 0, -0.03, 0, 0.97, 0.82, 0.82, 0.21, 0.04, 0.27).geo();
+    rock = stone();
+  const tent = (x, z) => Math.abs(x + 47) < 2.6 && Math.abs(z - 30) < 2.6;
   const blocked = (x, z, r) =>
     Math.hypot(x - mine.mouth.x, z - mine.mouth.z) < 6.8 + r ||
     (x > 57 && Math.abs(z + 48) < 2.1 + r) ||
@@ -206,6 +181,7 @@ export function flora(scene, blocks, shade) {
       true,
       pick([0xffffff, 0xfff7de, 0xd8f5ed, 0xfeffdf]),
     );
+    if (type === 'sakura') cherries.push([x, y, z, s]);
     blocks.push([x, z, 0.35 * s, y + 6 * s, pine ? 1.2 * s : 2.32 * s, y + (pine ? 1.2 : 2.14) * s]);
     shade.push([x, z, (pine ? 2.6 : 3.4) * s, 0.44], [x, z, s, 0.52]);
   }
@@ -261,10 +237,10 @@ export function flora(scene, blocks, shade) {
         sakura
           ? 'sakura'
           : rand() < (z < -15 || x < -32 ? 0.74 : 0.33)
-            ? 'pine'
-            : rand() < 0.25
-              ? 'apple'
-              : 'oak',
+          ? 'pine'
+          : rand() < 0.25
+          ? 'apple'
+          : 'oak',
         x,
         z,
         0.65 + rand() * 1.05,
@@ -289,9 +265,9 @@ export function flora(scene, blocks, shade) {
     [3.5, 19.3, 0.58],
   ])
     clump(...a);
-  const flowers = [0xfffef3, 0xffc500, 0xff7069, 0xc68aff].map((c) => flower(c)),
-    sun = flower(0xffb007, true),
-    blades = grass();
+  const flowers = [0xfffef0, 0xffc234, 0xed796e, 0xbf9bea].map((c) => flower(c)),
+    sun = flower(0xffb007, 'sunflower'),
+    blades = grass(rand);
   for (let i = 0; i < 2400; i++) {
     let x = rand() * 186 - 93,
       z = rand() * 186 - 93,
@@ -340,7 +316,9 @@ export function flora(scene, blocks, shade) {
         Math.hypot(u - mine.mouth.x, v - mine.mouth.z) < 3
       )
         continue;
+      if (tent(u, v)) continue;
       put(flowers[k], u, h - 0.024, v, size, angle, 31, false);
+      if (j < 2) perches.push([u, h - 0.024 + 0.42 * size, v]);
     }
   }
   for (let i = 0; i < 1310; i++) {
@@ -373,12 +351,12 @@ export function flora(scene, blocks, shade) {
       y = ground(x, z);
     if (y > 1 && road(x, z) > 0.4) put(sun, x, y, z, 0.7 + rand() * 0.56, rand() * 1.4 - 0.7, 54, true);
   }
-  for (let i = 0; i < 52000; i++) {
+  for (let i = 0; i < 118000; i++) {
     const x = rand() * 180 - 90,
       z = rand() * 180 - 90,
       y = ground(x, z);
-    if (y < 0.68 || road(x, z) < -0.17) continue;
-    put(blades, x, y, z, 0.6 + rand() * 0.77, rand() * TAU, 24, false, pick([0xffeed2, 0xc7e86e, 0xfaffdc]));
+    if (y < 0.68 || road(x, z) < -0.18 || tent(x, z)) continue;
+    put(blades, x, y, z, 0.6 + rand() * 0.77, rand() * TAU, 18, false, pick([0xffeed2, 0xc7e86e, 0xfaffdc]));
   }
   for (let i = 0; i < 3300; i++) {
     const x = rand() * 120 - 60,
@@ -388,5 +366,45 @@ export function flora(scene, blocks, shade) {
     const s = 0.05 + rand() * 0.119;
     put(rock, x, y, z, s, rand() * TAU, 22, false, 0xffedbe, s * 0.32, s * 0.68);
   }
-  return finish();
+  // Irregular groups along the shallow rim of the lake, clear of the bridge.
+  const reeds = cattails();
+  for (let j = 0; j < 450; j++) {
+    const a = rand() * TAU,
+      r = 13.96 + rand() * 1.35,
+      x = 19 + r * sin(a),
+      z = 11.7 + (r * cos(a)) / 1.04,
+      h = ground(x, z);
+    if (h < -0.09 || h > 0.24 || sin(a * 13) < 0.24) continue;
+    if (honeySpots.some(([u, v]) => Math.hypot(u - x, v - z) < 1.85)) continue;
+    put(reeds, x, h, z, 0.64 + rand() * 0.45, rand() * TAU, 46, false);
+  }
+  if (garden) {
+    const hibiscus = [0xff5361, 0xff7743, 0xffecbc, 0xffdf91, 0xff75ae].map((c) => flower(c, 'hibiscus'));
+    for (const [x, y, z, size] of garden.shrubs) put(bush, x, y, z, size, rand() * TAU, 65, true, 0xa9ede0);
+    for (const [x, y, z, size] of garden.grass) put(blades, x, y, z, size, rand() * TAU, 18, false, 0xfff2ce);
+    for (const [x, y, z, size, hue] of garden.blooms) {
+      put(hibiscus[hue], x, y, z, size, rand() * TAU, 33, false);
+      perches.push([x, y + size * 0.56, z]);
+    }
+  }
+  const petals = petalDrift(scene, cherries);
+  const sunflowers = [];
+  const cull = finish((m, geo) => {
+    if (!m.castShadow && geo !== reeds) m.layers.set(mainView);
+    if (geo === sun) sunflowers.push(m);
+    if (geo === trees.pine) wind.conifer(m);
+    else if (geo.attributes.uv) wind.broadleaf(m);
+    else if (geo === rock) m.material = timber;
+    else if (geo !== mush) wind.herb(m);
+  });
+  function tick(camera, t, weather, player, lowPower) {
+    cull(camera, lowPower);
+    for (const patch of sunflowers) {
+      const { center, radius } = patch.boundingSphere;
+      patch.castShadow = !lowPower && player.distanceToSquared(center) < (radius + 12) ** 2;
+    }
+    wind.update(t, weather, player);
+    petals(camera, t, weather);
+  }
+  return { update: tick, flowers: perches };
 }

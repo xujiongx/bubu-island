@@ -1,23 +1,23 @@
 import * as THREE from 'three';
+import { weatheredSurface } from './surfaces.js';
 
-import { keepInView } from '../render/sight.js';
 const { sin, cos, PI, atan2, hypot } = Math;
 const turn = 2 * PI;
-const beam = 0x74442e,
-  oak = 0xab6039,
+const beam = 0x664332,
+  oak = 0x945c3b,
   dark = 0x512f29,
-  ivory = 0xffebbd,
-  brass = 0xffb338;
+  ivory = 0xf1e5ca,
+  brass = 0xd9a14e;
 const glass = 0x367086,
   slate = 0x344a53,
-  vermilion = 0xcd392d;
+  vermilion = 0xae3d32;
 const cube = new THREE.BoxGeometry();
 const pebble = new THREE.IcosahedronGeometry(1, 0);
 const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 export const glow = { value: 0 };
 paint.onBeforeCompile = (shader) => {
-  keepInView(shader);
+  weatheredSurface(shader);
   shader.uniforms.uLight = glow;
   shader.vertexShader =
     'attribute float lit; varying float glow;\n' +
@@ -275,7 +275,7 @@ function sails() {
 export function windmill() {
   const b = new Builder();
   roundFoundation(b, 2.65);
-  b.taper(0xffe7b9, 0.75, 2.593, 7.86, 1.756, 24);
+  b.taper(0xf1deb8, 0.75, 2.593, 7.86, 1.756, 24);
   b.taper(beam, 0.995, 2.63, 1.057, 2.63, 24);
   b.at(0, 0, 2.608, () => door(b, 0xc05936));
   for (const side of [-1, 1]) {
@@ -308,28 +308,48 @@ export function windmill() {
   for (let j = 0; j < profile.length - 1; j++) {
     const y = 8 + j * 0.349;
     b.taper(0xa03729, y - 0.047, profile[j], y + 0.041, profile[j], 24);
-    b.taper(j % 2 ? 0xe55234 : 0xde452d, y + 0.04, profile[j], y + 0.399, profile[j + 1] - 0.087, 24);
+    b.taper(j % 2 ? 0xc45a40 : 0xaf4433, y + 0.04, profile[j], y + 0.399, profile[j + 1] - 0.087, 24);
   }
   b.taper(brass, 10.764, 0.125, 11.917, 0.041, 8);
   b.orb(brass, 0, 10.943, 0, 0.227);
-  b.box(vermilion, 0.504, 11.535, 0, 1.004, 0.474, 0.054, -0.067);
-  for (const sign of [-1, 1])
-    b.box(vermilion, 1.075, 11.51 + sign * 0.153, 0, 0.426, 0.179, 0.053, sign * 0.338);
   const root = new THREE.Group();
   const rotor = sails();
+  rotor.name = '风车叶轮';
   rotor.position.set(0, 7.39, 3.039);
-  root.add(b.mesh(), rotor);
-  root.userData.update = (time) => {
-    rotor.rotation.z = 0.518 - time * 0.305;
+  rotor.rotation.z = 0.518;
+  const flag = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.3, 0.49, 12, 2),
+    new THREE.MeshLambertMaterial({ color: vermilion, side: THREE.DoubleSide }),
+  );
+  flag.position.y = 11.53;
+  root.add(b.mesh(), rotor, flag);
+  // Pin the hoist to the finial. The fly ripples faster and lifts as the breeze rises.
+  const { position, uv } = flag.geometry.attributes;
+  root.userData.update = (t, { breeze, wind }) => {
+    rotor.rotation.z = 0.518 - 0.088 * t - breeze * 0.76;
+    flag.rotation.y = -root.rotation.y - 0.337;
+    for (let i = 0; i < position.count; i++) {
+      const v = uv.getY(i) - 0.5,
+        u = uv.getX(i) * (v ? 1 : 0.82);
+      const wave = sin(6 * u - 2 * t - 8 * breeze);
+      position.setXYZ(
+        i,
+        u * 1.32,
+        v * 0.51 + u * (0.06 * wave - 0.24 * (1 - wind)),
+        u * wave * (0.09 + 0.19 * wind),
+      );
+    }
+    position.needsUpdate = true;
+    flag.geometry.computeVertexNormals();
   };
-  root.userData.update(0);
   return root;
 }
 
+const chimney = new THREE.Vector3(-1.456, 5.06, -0.908);
 const cottages = [
-  { wall: 0xffdfa3, doors: 0x307f79, tiles: [0xd04a2b, 0xe3562c, 0xd55233, 0xe6633e], flower: 0xf54f47 },
-  { wall: 0xffebc4, doors: 0xb54e34, tiles: [0x357884, 0x40898d, 0x498985, 0x518e91], flower: 0xffb229 },
-  { wall: 0xf7d3a1, doors: 0x4c7195, tiles: [0xe08a31, 0xd77527, 0xe97d30, 0xdb782b], flower: 0xef6c8b },
+  { wall: 0xe6c99a, doors: 0x307f79, tiles: [0xac4935, 0xb35137, 0xb95440, 0xc36a4f], flower: 0xf54f47 },
+  { wall: 0xf0e3cd, doors: 0xb54e34, tiles: [0x357884, 0x40898d, 0x498985, 0x518e91], flower: 0xffb229 },
+  { wall: 0xe8c498, doors: 0x4c7195, tiles: [0xbd6e36, 0xb26133, 0xc56e3b, 0xc27345], flower: 0xef6c8b },
 ];
 
 function cottageRoof(b, c) {
@@ -366,7 +386,7 @@ function cottageRoof(b, c) {
     b.box(beam, sign * 2.856, 2.551, 0, 0.148, 0.223, 4.781);
   }
   for (let i = -5; i <= 5; i++) b.disc(c.tiles[(i + 5) % 3], 0, 4.752, i * 0.465, 0.168, 0.461, 8);
-  b.at(-1.456, 0, -0.908, () => {
+  b.at(chimney.x, 0, chimney.z, () => {
     b.box(0xb95d40, 0, 4.129, 0, 0.579, 1.615, 0.642);
     for (let i = 0; i < 4; i++) {
       b.box(0xef9963, i % 2 ? 0.113 : -0.111, 3.959 + 0.209 * i, 0.322, 0.268, 0.136, 0.018);
@@ -425,6 +445,7 @@ export function cottage(variant = 0) {
   }
   cottageRoof(b, c);
   const root = new THREE.Group();
+  root.userData.chimney = chimney.clone();
   root.add(b.mesh());
   return root;
 }
@@ -435,7 +456,7 @@ export function lighthouse() {
   const radius = (y) => 2.452 - (y - 1) * 0.115;
   for (let j = 0; j < 5; j++) {
     const y = 0.979 + 1.787 * j;
-    b.taper(j % 2 ? 0xe74939 : 0xfff4da, y, radius(y), y + 1.787, radius(y + 1.787), 24);
+    b.taper(j % 2 ? 0xc4493e : 0xf2ecdc, y, radius(y), y + 1.787, radius(y + 1.787), 24);
   }
   b.at(0, 0, 2.47, () => door(b, 0x307486, slate));
   for (const sign of [-1, 1]) {
@@ -471,6 +492,45 @@ export function lighthouse() {
   b.taper(brass, 13.317, 0.184, 14.321, 0.032, 8);
   b.orb(brass, 0, 13.533, 0, 0.246);
   const root = new THREE.Group();
-  root.add(b.mesh());
+  // A softly edged rotating cone through the mist, fading before the far end.
+  const lens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.43, 3.7, 42, 24, 1, true).translate(0, -21, 0).rotateX(-PI / 2),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { power: { value: 0 } },
+      vertexShader: `varying vec3 n, eye;
+        varying float along;
+        void main(){
+          vec4 mv=modelViewMatrix*vec4(position,1.);
+          along=position.z/42.;
+          n=normalMatrix*normal;
+          eye=-mv.xyz;
+          gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader: `varying vec3 n, eye;
+        varying float along;
+        uniform float power;
+        void main(){
+          float edge=smoothstep(0.,.76,dot(normalize(n),normalize(eye)));
+          float fade=1.-smoothstep(0.,1.,along);
+          gl_FragColor=vec4(1.,.84,.52,power*edge*fade*fade);
+        }`,
+    }),
+  );
+  lens.name = '灯塔光束';
+  lens.position.y = 11.54;
+  lens.rotation.order = 'YXZ';
+  lens.rotation.x = 0.11;
+  root.add(b.mesh(), lens);
+  root.userData.update = (t, { fog, night, rain }, player) => {
+    const visibility = Math.max(fog, night, rain * 0.8);
+    const distance = hypot(player.x - root.position.x, player.z - root.position.z);
+    lens.visible = visibility > 0.02 && distance < 96;
+    lens.rotation.y = t * 0.63;
+    lens.material.uniforms.power.value =
+      visibility * 0.57 * Math.exp(-((distance * (0.01 + fog * 0.023)) ** 2));
+  };
   return root;
 }

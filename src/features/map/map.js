@@ -1,7 +1,7 @@
 import { region } from '../../world/land.js';
 import { honeySpots, places, harbor, mine, landing, friend, boutique } from '../../world/locations.js';
 import { near, ready, interaction, honeyTotal } from '../../game/progress.js';
-import { mainland, island, disk, poly, landscape, voyage } from './cartography.js';
+import { mainland, island, seaInk, legend, disk, poly, landscape, voyage } from './cartography.js';
 
 const $ = (id) => document.getElementById(id);
 const mainPins = places.map((p, id) => ({ ...p, id }));
@@ -67,7 +67,7 @@ export function maps(blocks, state, travel, close) {
       scale = size / (2 * range),
       k = range / (small ? 28 : 108);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#57bfd8';
+    ctx.fillStyle = seaInk;
     ctx.fillRect(0, 0, size, size);
     ctx.setTransform(
       scale,
@@ -90,6 +90,7 @@ export function maps(blocks, state, travel, close) {
       );
     }
     voyage(ctx);
+    if (!small) legend(ctx, view);
     if (!state.onIsland) {
       ctx.save();
       ctx.translate(mine.mouth.x, mine.mouth.z);

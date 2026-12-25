@@ -2,6 +2,7 @@ import { honeySpots, places } from '../world/locations.js';
 import { floors } from '../features/mining/levels.js';
 import { copyLooks } from '../features/wardrobe/outfits.js';
 import { ready } from './progress.js';
+import { weatherNames } from '../world/weather.js';
 
 const storageKey = 'bubu-windbell-v1';
 
@@ -19,6 +20,7 @@ export function loadState(storage) {
     seen: new Set([0]),
     target: null,
     night: false,
+    weather: 'auto',
     quality: false,
     tipsOpt: true,
     voices: true,
@@ -31,6 +33,8 @@ export function loadState(storage) {
   }
   if (!save || typeof save !== 'object') return state;
   state.looks = copyLooks(save.looks);
+  if (typeof save.weather === 'string' && Object.hasOwn(weatherNames, save.weather))
+    state.weather = save.weather;
   if (Array.isArray(save.got)) {
     for (const i of save.got) if (Number.isInteger(i) && honeySpots[i]) state.got.add(i);
   }
@@ -60,6 +64,7 @@ export function saveState(state, storage) {
         looks: state.looks,
         seen: [...seen],
         night,
+        weather: state.weather,
         quality,
         tipsOpt,
         voices,

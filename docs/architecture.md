@@ -19,6 +19,9 @@ flowchart TD
   Start --> Mine["矿场对话与结算 · mine.js"]
   Start --> UI["地图、任务面板与界面提示"]
   Play --> Quest["航行、救援与跟随 · quest.js"]
+  Play -->|每帧推进一次| Weather["天气 · weather.js"]
+  Weather -->|风力、降水、雾和湿度| Scene
+  Weather -->|船体起伏与风帆| Quest
   Play -->|拾取| Rules["进度与交互规则 · progress.js"]
   Mine -->|通关奖励| Rules
   Quest -->|判断互动| Rules
@@ -38,6 +41,7 @@ flowchart TD
 | 要改的内容 | 主要入口 | 需要一起检查的地方 |
 | --- | --- | --- |
 | 地点、蜂蜜和地形 | [locations.js](../src/world/locations.js)、[land.js](../src/world/land.js) | [地表绘制](../src/world/terrain.js)、[碰撞](../src/game/collision.js)、[蜂蜜模型](../src/world/honey.js) |
+| 天气、光影与水面 | [天气状态](../src/world/weather.js)、[场景更新](../src/game/scene.js) | [设置](../src/ui/settings.js)、[天空](../src/render/sky.js)、[雨滴与光束](../src/render/weatherEffects.js)、[水面](../src/world/water.js)、[地表](../src/render/soil.js) |
 | 布布、同伴、动物和镜头 | [角色模型与动作](../src/characters/)、[镜头](../src/game/camera.js) | [动物分布](../src/world/animals.js)、[遮挡与特效](../src/render/) |
 | 地图、指引和传送 | [map.js](../src/features/map/map.js) | [底图绘制](../src/features/map/cartography.js) 与 `play.js` 的 `travel()` |
 | 主线和交互 | [进度判断](../src/game/progress.js)、[救援流程](../src/features/rescue/quest.js) | [任务面板](../src/features/rescue/mission.js)、[状态栏与按钮](../src/ui/hud.js)、[帆船和码头](../src/features/rescue/ship.js) |
@@ -45,6 +49,16 @@ flowchart TD
 | 星贝岛换装屋 | [店面与碰撞](../src/features/wardrobe/house.js)、[绒绒](../src/features/wardrobe/tailor.js)、[交谈与穿搭](../src/features/wardrobe/shop.js) | [试衣镜](../src/features/wardrobe/preview.js)、[地图目标](../src/world/locations.js)、[图标与头像](../src/features/wardrobe/art.js)、[样式](../src/styles/wardrobe.css) |
 | 角色声音 | [音色和音节](../src/audio/synthesis.js)、[事件和播放](../src/audio/voice.js) | [设置与试听](../src/ui/settings.js)、[动作顺序](../src/characters/motion.js)、[合成测试](../tests/unit/voice.test.js) |
 | 界面、图标和设置 | [页面结构](../index.html)、[界面逻辑](../src/ui/)、[样式入口](../src/styles/index.css) | 按钮与对话框通过元素 ID 绑定，改名时检查事件监听、样式和浏览器测试 |
+
+## 天气如何影响两座岛
+
+[天气模块](../src/world/weather.js)将玩家的选择 `state.weather` 和当前天气 `game.weather` 分开。每帧移动结束后，`play.js` 调用一次 `advanceWeather(dt, choice, night)`，再更新航行、动物和场景。「自动」每段持续 48 至 98 秒，最后 15 秒逐渐过渡。手动切换立即改变天空，地面湿度另行缓动，雨停后逐渐变干。暂停重绘时 `dt` 为零，天气时钟、累计风量和湿度不前进。
+
+- **天空、地面和近岸**共用[天空模块](../src/render/sky.js)生成的噪声纹理和着色器参数。太阳方向同时决定树影和林间光束。[雨滴与光尘](../src/render/weatherEffects.js)在两座岛的树冠都注册后创建。雨滴和涟漪共用落点，高度取自 `floor()` 与水面中较高的一方。
+- **水面**按[两岛地形](../src/world/land.js)生成的水深图绘制泡沫和浅滩。靠岸时用 Three.js 的 `Reflector` 更新 448×256 的倒影。主相机额外启用 `mainView` 图层，镜面相机跳过雨滴、光束、草花与碎石。缺少浮点渲染支持或开启省电模式时，保留波纹和水色，跳过实时倒影。
+- **植物和建筑**读取同一份风力和湿度。[树冠](../src/world/canopy.js)与[花草](../src/world/flora.js)按区域批量绘制，顶点和阴影共用[风摆代码](../src/world/wind.js)。[村落](../src/world/decor.js)更新风车、风铃、[营火和炊烟](../src/world/hearths.js)，[星贝岛](../src/world/islet.js)更新椰叶和海星。省电模式减少雨量特效、缩短小型植被的绘制距离，并关闭光束和向日葵投影。
+- **动物**由[行为模块](../src/world/animals.js)根据角色距离、碰撞体、花朵位置、昼夜和天气选择行动，再由[动物模型](../src/characters/wildlife.js)驱动关节。蝴蝶共享花朵占用记录，小鸭跟随前一只鸭，兔子检查落点和跳跃路径，海鸥在水域内起落。远离玩家的动物暂停自身时钟，重新进入范围后继续行动。
+- **地图**由[底图绘制模块](../src/features/map/cartography.js)沿三维地形的网格和三角形对角线采样，缓存地形晕渲、海岸和地标。星贝岛底图按需创建。[地图控制](../src/features/map/map.js)在底图上叠加玩家、蜂蜜和目的地，全岛地图另绘指北针和比例尺。
 
 ## 探索镜头如何跟随布布
 
@@ -102,6 +116,7 @@ flowchart TD
 | `onIsland`、`rescued` | 分别表示身处星贝岛和已救出一二宝。只有蜂蜜达标才恢复这两个标记。航行途中刷新会回到出发岛。 |
 | `looks.bubu`、`looks.yier` | 每只按服装、头饰、配饰保存三组 `[款式下标, 颜色下标]`。旧存档采用[默认造型](../src/characters/looks.js)，损坏的款式或颜色单独回退。试穿、动作和旋转角度不保存。 |
 | `night`、`quality`、`tipsOpt` | 分别控制夜景、省电模式和操作提示。 |
+| `weather` | 仅保存 `auto`、`sunny`、`cloudy`、`rain` 或 `mist`。缺失或无效时回退到自动。自动模式重载后从晴天开始，不保存阶段时长、风量、湿度或动物位置。 |
 | `voices` | 控制角色声音和试听按钮。仅接受布尔值，旧档缺少字段或值无效时默认开启。 |
 | 位置、体力、`sailing`、`target`、`tracking`、本次抓钩状态 | 不写入存档。加载时依所在岛屿确定出生位置，并根据主线进度重新计算指引。 |
 

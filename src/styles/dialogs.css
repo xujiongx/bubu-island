@@ -69,6 +69,34 @@ h1 svg {
 #settings * {
   touch-action: pan-y;
 }
+.skyLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+#forecast {
+  font-size: 12px;
+  color: #806143;
+}
+#weather {
+  display: flex;
+  border-radius: 22px;
+  padding: 4px;
+  margin-bottom: 14px;
+  background: #f3e4bf;
+}
+#weather button {
+  flex: 1;
+  border-radius: 20px;
+  min-height: 34px;
+  font-size: 14px;
+}
+#weather button[aria-pressed='true'] {
+  color: white;
+  background: #398564;
+  box-shadow: 0 2px 3px #72441922;
+}
 #settingsOptions {
   display: grid;
   gap: 13px 28px;
@@ -154,6 +182,16 @@ h1 svg {
     padding: 7px;
     margin: 4px 0;
     font-size: 12px;
+  }
+  .skyLabel {
+    font-size: 14px;
+    margin-bottom: 3px;
+  }
+  #weather {
+    margin-bottom: 7px;
+  }
+  #weather button {
+    min-height: 28px;
   }
   #settingsOptions {
     grid-template-columns: repeat(2, 1fr);

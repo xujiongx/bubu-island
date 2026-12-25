@@ -64,6 +64,7 @@ async function runInChrome(t, url) {
     await scenario('mine dialogue, pause, retry, payouts and mixed-source voyage', desktop, mine);
     await scenario('touch input and responsive layouts', mobile, touchControls);
     await scenario('touch orbit, pinch, thumbstick and recenter', mobile, touchCamera);
+    await scenario('island weather, pause, night and power saving across touch layouts', mobile, weather);
     await scenario('jump voice, both previews and mute across reloads', mobile, voices);
     await scenario('island tailor, preview, two outfits and rescue after reloading', desktop, wardrobe);
     await scenario('touch fitting in portrait and landscape after rescue', mobile, touchWardrobe);
@@ -101,6 +102,67 @@ function listen() {
     const end = when + this.buffer.duration / this.playbackRate.value;
     window.played.push({ context: this.context, samples, when, end });
   };
+}
+
+async function weather(p) {
+  const sky = () =>
+    p.evaluate(() => {
+      const { game } = window.__game;
+      const rain = game.scene.getObjectByName('岛上雨滴');
+      return {
+        ...game.weather,
+        drops: rain.visible ? rain.geometry.instanceCount : 0,
+        beams: game.scene.getObjectByName('林间光束').visible,
+      };
+    });
+  const choose = async (choice) => {
+    const selector = '#weather button[value="' + choice + '"]';
+    await p.tap(selector);
+    await p.waitForSelector(selector + '[aria-pressed="true"]');
+    await p.waitForFunction((key) => window.__game.game.weather.current === key, choice);
+  };
+  assert.ok((await sky()).beams);
+  assert.ok(
+    await p.evaluate(() => {
+      const { scene } = window.__game.game;
+      const sources = scene.getObjectByName('林间光束').geometry.getAttribute('source');
+      for (let i = 0; i < sources.count; i++) if (sources.getX(i) > 110) return true;
+      return false;
+    }),
+    'Star Shell Island palms also cast shafts of light',
+  );
+  await p.tap('#config');
+  assert.match(await p.textContent('#forecast'), /晴天/);
+  await choose('rain');
+  const paused = await sky();
+  assert.ok(paused.drops > 0 && !paused.beams);
+  await p.waitForTimeout(200);
+  assert.deepEqual(await sky(), paused);
+  await p.tap('#resume');
+  await p.waitForFunction(() => window.__game.game.weather.wet > 0.08);
+  await reloadGame(p);
+  assert.equal((await sky()).rain, 1);
+  await p.setViewportSize({ width: 844, height: 390 });
+  await p.tap('#config');
+  assert.equal(await p.getAttribute('#weather [value="rain"]', 'aria-pressed'), 'true');
+  await p.tap('#quality');
+  await p.waitForFunction(
+    (count) => window.__game.game.scene.getObjectByName('岛上雨滴').geometry.instanceCount < count,
+    paused.drops,
+  );
+  await choose('mist');
+  assert.equal((await sky()).drops, 0);
+  assert.equal((await sky()).fog, 1);
+  await choose('cloudy');
+  await choose('sunny');
+  assert.equal((await sky()).beams, false);
+  await p.tap('#quality');
+  await p.tap('#night');
+  await p.waitForFunction(() => window.__game.game.weather.night === 1);
+  assert.equal((await sky()).beams, false);
+  await p.tap('#weather [value="auto"]');
+  await p.tap('#resume');
+  assert.equal((await getState(p)).weather, 'auto');
 }
 
 async function voices(p) {
@@ -290,6 +352,17 @@ async function explore(p) {
   await reloadGame(p);
   const islandSave = await getState(p);
   assert.ok(islandSave.onIsland && !islandSave.rescued && islandSave.x > 110);
+  const beach = await p.evaluate(() => {
+    const { game, controls } = window.__game;
+    const star = game.scene.getObjectByName('海星');
+    const position = star.position.clone();
+    controls.frame(1, 0);
+    return {
+      crawling: star.position.distanceTo(position) > 0.001,
+      garden: game.scene.children.some((m) => m.name === '蝴蝶' && m.visible && m.position.x > 110),
+    };
+  });
+  assert.deepEqual(beach, { crawling: true, garden: true });
   await p.keyboard.down('w');
   await p.waitForFunction(() => window.__game.state.x > 126);
   await p.keyboard.up('w');

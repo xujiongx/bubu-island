@@ -196,6 +196,7 @@ export function play(game, state, notify, save, voice) {
       t += dt / steps;
       if (!s.sailing) move(dt / steps);
     }
+    game.advanceWeather(dt, s.weather, night);
     quest.update(t, dt, night, arrive, camera.posing);
     bear.root.position.set(s.x, s.y, s.z);
     if (!s.sailing) bear.root.rotation.y = heading;

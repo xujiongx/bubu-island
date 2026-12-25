@@ -39,6 +39,19 @@ test('character voices default to on for old or invalid saves and remember the m
   assert.equal(honeyTotal(restored), 9);
 });
 
+test('weather choice persists without changing old saves or progress', () => {
+  const store = storage({ got: jars(24), onIsland: true, rescued: true });
+  const state = loadState(store);
+  assert.equal(state.weather, 'auto');
+  for (const weather of ['toString', '__proto__', 'snow', ['rain'], true, null])
+    assert.equal(loadState(storage({ weather })).weather, 'auto');
+  state.weather = 'mist';
+  assert.equal(saveState(state, store), true);
+  const restored = loadState(store);
+  assert.equal(restored.weather, 'mist');
+  assert.ok(restored.onIsland && restored.rescued && restored.got.size === 24);
+});
+
 test('invalid or duplicated save entries cannot grant honey, travel or a rescue', () => {
   const state = loadState(
     storage({

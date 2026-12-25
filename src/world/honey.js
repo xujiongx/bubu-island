@@ -44,7 +44,7 @@ export function honey(scene, shade) {
   const shine = stars.mesh(false, new T.MeshBasicMaterial({ color: 0xfff899 }));
   return honeySpots.map(([x, z], i) => {
     const m = new T.Mesh(geo, mat),
-      sprite = new T.Sprite(aura),
+      sprite = new T.Sprite(aura.clone()),
       star = shine.clone();
     sprite.scale.setScalar(1.56);
     m.add(sprite, star);
@@ -57,6 +57,8 @@ export function honey(scene, shade) {
       x,
       z,
       update(t, camera) {
+        // Fog should dim the additive glow along with the jar itself.
+        sprite.material.opacity = 0.88 * Math.exp(-camera.distanceToSquared(m.position) * scene.fog.density ** 2);
         m.position.y = y + 0.93 + 0.12 * sin(t * 2.6 + i);
         m.rotation.y = Math.atan2(camera.x - x, camera.z - z) + 0.31 * sin(t * 1.84 + i);
         star.scale.setScalar(0.86 + 0.19 * sin(t * 5 + i));

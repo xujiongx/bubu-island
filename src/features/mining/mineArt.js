@@ -444,7 +444,8 @@ export function createMineExterior(scene, blocks, shade) {
     const pulse = sin(t * 3.25) * 0.072 + sin(t * 7.042) * 0.02;
     light.emissiveIntensity = 0.72 + 0.87 * night + pulse;
     amber.emissiveIntensity = 0.221 + 0.56 * night + pulse * 0.436;
-    halo.opacity = 0.433 + 0.331 * night + pulse;
+    const haze = (scene.fog?.density ?? 0) * Math.hypot(x - p.x, z - p.z);
+    halo.opacity = (0.433 + 0.331 * night + pulse) * Math.exp(-haze * haze);
     wave(t, p);
   };
 }

@@ -1,4 +1,7 @@
 import { Vector3 } from 'three';
+// Layer zero also renders into water. Reserve this layer for small, view-only details.
+export const mainView = 1;
+
 // In tight spaces the camera cannot always move between the player and a wall.
 // Keep an unobstructed sight line, feathering the edge with screen-space dithering.
 export const focusPoint = { value: new Vector3() };

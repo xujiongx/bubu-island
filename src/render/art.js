@@ -101,11 +101,11 @@ export function batches(scene) {
     if (!sets.has(geo)) sets.set(geo, new Map());
     const group = sets.get(geo),
       size = dist > 60 ? 42 : 18,
-      id = Math.floor(x / size) + Math.floor(z / size) * 100;
+      id = [Math.floor(x / size), Math.floor(z / size), dist, shadow].join(':');
     if (!group.has(id)) group.set(id, { dist, shadow, data: [] });
     group.get(id).data.push([x, y, z, s, yaw, tint, sy, sz]);
   }
-  function finish() {
+  function finish(prepare) {
     const M = new T.Matrix4(),
       c = new T.Color();
     for (const [geo, group] of sets)
@@ -121,12 +121,19 @@ export function batches(scene) {
         m.computeBoundingSphere();
         m.castShadow = shadow;
         m.receiveShadow = true;
+        prepare?.(m, geo);
         scene.add(m);
-        chunks.push([m, m.boundingSphere.center, (dist + m.boundingSphere.radius) ** 2]);
+        chunks.push([m, dist, shadow ? dist : dist * 0.7]);
       }
     sets.clear();
-    return (cam) => {
-      for (const [m, c, d] of chunks) m.visible = cam.distanceToSquared(c) < d;
+    return (cam, lowPower) => {
+      // Past this range the exponential haze already hides 99.8% of the colour.
+      const limit = scene.fog?.isFogExp2 ? 2.5 / scene.fog.density : Infinity;
+      for (const [m, fullRange, reducedRange] of chunks) {
+        const { center, radius } = m.boundingSphere;
+        const range = lowPower ? reducedRange : fullRange;
+        m.visible = cam.distanceToSquared(center) < (Math.min(range, limit) + radius) ** 2;
+      }
     };
   }
   return { put, finish };

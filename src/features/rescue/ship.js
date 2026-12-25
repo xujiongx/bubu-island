@@ -213,13 +213,16 @@ export function createShip() {
   const flag = new T.Mesh(flagGeo, new T.MeshLambertMaterial({ color: red, side: T.DoubleSide }));
   flag.castShadow = true;
   flag.position.set(0, 4.37, mast);
-  const update = (t) => {
+  const update = (t, weather) => {
+    const wind = weather?.wind ?? 0.28;
+    const phase = t * 1.85 + (weather?.breeze ?? 0) * 5;
+    rig.rotation.y = 0.38 + wind * 0.12 * sin(t * 0.98);
     for (let i = 0; i < fp.count; i++) {
       const u = (i % 10) / 9;
       fp.setXYZ(
         i,
-        0.13 * u * sin(u * 6 - t * 3.3),
-        0.176 * (i < 10 ? 1 : -1) * (1 - u) + 0.06 * sin(u * 4 - t * 3) * u,
+        (0.08 + wind * 0.16) * u * sin(u * 6 - phase),
+        0.176 * (i < 10 ? 1 : -1) * (1 - u) + 0.06 * sin(u * 4 - phase) * u - (1 - wind) * u * 0.15,
         -0.91 * u,
       );
     }

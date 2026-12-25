@@ -37,7 +37,7 @@ export function startGame() {
     updateHoney(state);
     return saveState(state);
   }
-  const game = createScene(canvas, state.looks);
+  const game = createScene(canvas, state);
   const voice = createVoice(state.voices);
   const controls = play(game, state, notify, save, voice);
   const map = maps(game.blocks, state, travel, close);
@@ -86,6 +86,7 @@ export function startGame() {
       $('gestureTitle').textContent = state.rescued ? '和一二一起做动作' : '布布的动作';
     }
     if (dialog === atlas) map.show();
+    if (dialog === settings) showWeather(game.weather.current);
     if (dialog === mission) showMission(state, { act, close, travel });
     dialog.showModal();
     $('toast').classList.remove('shown');
@@ -127,7 +128,7 @@ export function startGame() {
     shop.resize();
     dirty = true;
   }
-  bindSettings(state, {
+  const showWeather = bindSettings(state, {
     voice,
     save,
     resize,
