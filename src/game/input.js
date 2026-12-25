@@ -3,7 +3,9 @@ const $ = (id) => document.getElementById(id);
 // A panel, a voyage or a tab switch interrupts movement and gestures together.
 export function bindInput(canvas, controls, { blocked, shortcut, onRelease }) {
   const points = new Map();
-  let stickId = null;
+  let stickId = null,
+    dragThreshold = 0,
+    pinchDistance = 0;
   function release() {
     points.clear();
     stickId = null;
@@ -12,6 +14,7 @@ export function bindInput(canvas, controls, { blocked, shortcut, onRelease }) {
     onRelease();
   }
   window.addEventListener('blur', release);
+  window.addEventListener('resize', () => points.clear());
   document.addEventListener('visibilitychange', release);
   const keys = new Set([
     'KeyW',
@@ -44,33 +47,57 @@ export function bindInput(canvas, controls, { blocked, shortcut, onRelease }) {
     'wheel',
     (e) => {
       e.preventDefault();
-      if (!blocked()) controls.scale(e.deltaY * (e.deltaMode === 1 ? 0.039 : 0.0012));
+      if (blocked() || !e.deltaY) return;
+      // Wheel units can be pixels, lines or pages. Trackpad pinches send small Ctrl-wheel deltas.
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 120 : e.ctrlKey ? 8 : 1;
+      controls.scale(Math.max(-0.34, Math.min(0.34, e.deltaY * unit * 0.0011)));
     },
     { passive: false },
   );
+  function separation() {
+    const [a, b] = points.values();
+    // Ignore tiny distances when fingers meet or cross.
+    return Math.max(40, Math.hypot(a.x - b.x, a.y - b.y));
+  }
   canvas.onpointerdown = (e) => {
-    if (blocked()) return;
+    if (blocked() || points.size >= 2 || (e.button !== 0 && e.button !== 2)) return;
+    const touch = e.pointerType === 'touch';
+    if (points.size && !(touch && points.values().next().value.touch)) return;
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(e.pointerId);
-    points.set(e.pointerId, [e.clientX, e.clientY]);
+    points.set(e.pointerId, { x: e.clientX, y: e.clientY, touch });
+    if (points.size === 2) pinchDistance = separation();
+    else dragThreshold = touch ? 4 : 2;
   };
   canvas.onpointermove = (e) => {
-    const prev = points.get(e.pointerId);
-    if (!prev || blocked()) return;
-    const [x, y] = prev,
-      px = e.clientX,
-      py = e.clientY;
-    points.set(e.pointerId, [px, py]);
-    if (points.size === 1) controls.drag(px - x, py - y);
-    else if (points.size === 2) {
-      const [a, b] = Array.from(points.entries()).find(([i]) => i !== e.pointerId)[1];
-      controls.scale(Math.log((1 + Math.hypot(x - a, y - b)) / (1 + Math.hypot(px - a, py - b))));
+    const point = points.get(e.pointerId);
+    if (!point || blocked()) return;
+    if (points.size === 2) {
+      point.x = e.clientX;
+      point.y = e.clientY;
+      const next = separation();
+      if (next !== pinchDistance) controls.scale(Math.log(pinchDistance / next));
+      pinchDistance = next;
+      return;
     }
+    const dx = e.clientX - point.x,
+      dy = e.clientY - point.y,
+      length = Math.hypot(dx, dy);
+    if (length <= dragThreshold) return;
+    // Discard only the initial tap jitter, keeping even subpixel moves once dragging.
+    const fraction = 1 - dragThreshold / length;
+    dragThreshold = 0;
+    point.x = e.clientX;
+    point.y = e.clientY;
+    controls.drag(dx * fraction, dy * fraction, point.touch);
   };
   canvas.onpointerup =
     canvas.onlostpointercapture =
     canvas.onpointercancel =
-      (e) => points.delete(e.pointerId);
+      (e) => {
+        // Re-arm single-finger orbit at the remaining finger's latest position.
+        if (points.delete(e.pointerId) && points.size === 1) dragThreshold = 8;
+      };
   canvas.oncontextmenu = (e) => e.preventDefault();
   const joystick = $('joystick');
   function stick(e) {

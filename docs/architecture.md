@@ -46,6 +46,14 @@ flowchart TD
 | 角色声音 | [音色和音节](../src/audio/synthesis.js)、[事件和播放](../src/audio/voice.js) | [设置与试听](../src/ui/settings.js)、[动作顺序](../src/characters/motion.js)、[合成测试](../tests/unit/voice.test.js) |
 | 界面、图标和设置 | [页面结构](../index.html)、[界面逻辑](../src/ui/)、[样式入口](../src/styles/index.css) | 按钮与对话框通过元素 ID 绑定，改名时检查事件监听、样式和浏览器测试 |
 
+## 探索镜头如何跟随布布
+
+- [输入分发](../src/game/input.js)区分摇杆和画布触点。鼠标与单指拖动以 CSS 像素计，双指按间距比例缩放。两指变回单指时，以留下的手指当前位置重新开始拖动。滚轮按像素、行、页分别换算，缩放量在同一帧合并后限制范围。
+- [角色控制](../src/game/play.js)在每次移动前调用 [镜头控制器](../src/game/camera.js) 的 `steer()`，由 `state.yaw` 同时决定前进方向、地图箭头和镜头方位。手动拖动保留有符号的完整转角，避免超过半圈时反转。只有回正和救援双人镜头用最短路径转向。新的手动操作能中断过渡，暂停时清除残留输入。
+- `follow()` 用地面高度和部分跳跃高度确定跟随点。靠近一二和竖屏双人同行时，镜头和观察点一起横移。遇到墙面、树冠和地形时按遮挡程度缩短镜距，短暂保持后再缓慢恢复，保留玩家选定的缩放值。极近处仍由[遮挡材质](../src/render/sight.js)淡化视线前方物体。对话和航行继续使用独立取景。
+
+设计参考了 [Three.js OrbitControls](https://threejs.org/docs/pages/OrbitControls.html) 的轨道控制、[Cinemachine Orbital Follow](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineOrbitalFollow.html) 的分轴跟随和 [Cinemachine Deoccluder](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineDeoccluder.html) 的遮挡缓冲。实现沿用现有主循环与碰撞体，未增加依赖。回归用例见[镜头测试](../tests/unit/camera.test.js)。
+
 ## 两只小熊如何共用模型与穿搭
 
 [角色骨架](../src/characters/bears.js)用同一套关节构造一二和布布。世界坐标、朝向、碰撞和同伴路线由 `play.js` 和 `quest.js` 管理。[动作模块](../src/characters/motion.js)只改变骨架内部的关节、表情和特效。行走、跳跃、游泳、乘船和被困会接管普通动作。获救后，点头像触发的动作也会传给一二。

@@ -15,7 +15,7 @@
     <canvas
       id="world"
       tabindex="0"
-      aria-label="布布的风铃岛，使用方向键或 WASD 移动，空格跳跃，鼠标拖动视角，M 打开地图"
+      aria-label="布布的风铃岛，使用方向键或 WASD 移动，空格跳跃，鼠标拖动视角，R 回正，M 打开地图"
     ></canvas>
     <div id="hud">
       <div id="shade"></div>
@@ -56,10 +56,13 @@
         <span><kbd>W A S D</kbd> 移动</span><span><kbd>Shift</kbd> 奔跑</span><span><kbd>空格</kbd> 跳跃</span
         ><span
           ><svg><use href="#mouse" /></svg> 拖动视角</span
-        ><span><kbd>M</kbd> 地图</span><span><kbd>J</kbd> 主线</span><span><kbd>B</kbd> 动作</span>
+        ><span><kbd>R</kbd> 回正</span><span><kbd>M</kbd> 地图</span><span><kbd>J</kbd> 主线</span><span><kbd>B</kbd> 动作</span>
       </div>
       <div id="touch">
         <div id="joystick"><div id="stick"></div></div>
+        <button id="recenter" class="round" title="视角回正" aria-label="视角回正">
+          <svg><use href="#focus" /></svg>
+        </button>
         <button id="jump" aria-label="跳跃">
           <svg><use href="#up" /></svg>
         </button>
@@ -236,7 +239,7 @@
         <button id="hearYier">试听一二</button>
       </div>
       <p id="help">
-        方向键或 WASD 移动，按住 Shift 奔跑，空格跳跃。拖动旋转视角，滚轮缩放。按 B 或点布布头像做动作。靠近蜂蜜就能收集。按 M
+        方向键或 WASD 移动，按住 Shift 奔跑，空格跳跃。拖动或按 Q、E 转动视角，滚轮缩放，按 R 回正。按 B 或点布布头像做动作。靠近蜂蜜就能收集。按 M
         打开地图，按 J 查看主线，靠近矿场主、码头、一二宝或绒绒时按 F 互动。登岛后可从地图前往贝壳换装屋。
       </p>
       <div id="actions">

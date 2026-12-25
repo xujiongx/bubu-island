@@ -313,6 +313,13 @@
   border: 3px solid white;
   box-shadow: var(--shadow);
 }
+#recenter {
+  position: fixed;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(130px + env(safe-area-inset-bottom));
+  width: 48px;
+  height: 48px;
+}
 #jump {
   position: fixed;
   right: calc(32px + env(safe-area-inset-right));
@@ -491,5 +498,11 @@
 @media (max-width: 340px) {
   #identity {
     transform: scale(0.61);
+  }
+}
+@media (max-height: 380px) {
+  #recenter {
+    right: calc(116px + env(safe-area-inset-right));
+    bottom: calc(75px + env(safe-area-inset-bottom));
   }
 }

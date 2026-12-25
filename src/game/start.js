@@ -156,6 +156,14 @@ export function startGame() {
     };
   }
   $('shot').onclick = () => photograph(canvas);
+  // A second thumb can recenter while the first is still holding the joystick.
+  $('recenter').onpointerdown = (e) => {
+    if (e.button === 0) controls.resetCamera();
+  };
+  $('recenter').onclick = (e) => {
+    if (e.detail === 0) controls.resetCamera();
+    canvas.focus({ preventScroll: true });
+  };
   window.addEventListener('resize', resize);
 
   function shortcut(e) {

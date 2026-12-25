@@ -63,6 +63,7 @@ async function runInChrome(t, url) {
     await scenario('exploration, settings, pickups, legacy saves and rescue', desktop, explore);
     await scenario('mine dialogue, pause, retry, payouts and mixed-source voyage', desktop, mine);
     await scenario('touch input and responsive layouts', mobile, touchControls);
+    await scenario('touch orbit, pinch, thumbstick and recenter', mobile, touchCamera);
     await scenario('jump voice, both previews and mute across reloads', mobile, voices);
     await scenario('island tailor, preview, two outfits and rescue after reloading', desktop, wardrobe);
     await scenario('touch fitting in portrait and landscape after rescue', mobile, touchWardrobe);
@@ -164,10 +165,15 @@ async function explore(p) {
   await p.mouse.down();
   await p.mouse.move(675, 393, { steps: 5 });
   await p.mouse.up();
-  await p.waitForFunction(() => Math.abs(window.__game.state.yaw) > 0.5);
+  await p.waitForFunction(() => window.__game.state.yaw < -0.5);
   await p.mouse.wheel(0, -320);
   await p.waitForTimeout(370);
   assert.ok((await getState(p)).camera[2] < initial.camera[2] - 2);
+  await p.keyboard.press('r');
+  await p.waitForFunction(() => {
+    const { game, state } = window.__game;
+    return Math.cos(state.yaw - game.bear.root.rotation.y) < -0.999;
+  });
   await p.keyboard.press('Escape');
   await p.click('#home');
   await p.keyboard.press('m');
@@ -570,6 +576,43 @@ async function mine(p) {
   await p.click('#missionGo');
   await p.click('#interact');
   await sail(p, false);
+}
+
+async function touchCamera(p) {
+  const touch = await p.context().newCDPSession(p);
+  const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const finger = (x, id = 1) => ({ x, y: 424, id });
+  await send('touchStart', finger(90));
+  await send('touchMove', finger(93));
+  await send('touchEnd');
+  assert.equal((await getState(p)).yaw, 0);
+  await send('touchStart', finger(90));
+  await send('touchStart', finger(90), finger(210, 2));
+  await send('touchMove', finger(60), finger(300, 2));
+  await send('touchEnd');
+  await p.waitForFunction(() => window.__game.game.camera.position.z < 37);
+  assert.equal((await getState(p)).yaw, 0);
+
+  const j = await p.locator('#joystick').boundingBox();
+  const stick = { x: j.x + j.width / 2, y: j.y + 8, id: 1 };
+  await send('touchStart', stick);
+  await send('touchStart', stick, finger(150, 2));
+  await send('touchMove', stick, finger(270, 2));
+  await p.waitForFunction(() => {
+    const { state, controls } = window.__game;
+    return state.yaw < -0.6 && state.z < 31.5 && controls.axis.y < -0.5;
+  });
+  await send('touchEnd');
+  await p.setViewportSize({ width: 844, height: 390 });
+  await p.tap('#recenter');
+  await p.waitForFunction(() => {
+    const { state, game } = window.__game;
+    const camera = game.camera.position;
+    return (
+      Math.cos(state.yaw - game.bear.root.rotation.y) < -0.999 &&
+      Math.hypot(camera.x - state.x, camera.z - state.z) > 8
+    );
+  });
 }
 
 async function touchControls(m) {

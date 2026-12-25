@@ -26,6 +26,7 @@ export function play(game, state, notify, save, voice) {
   const keyboard = new Set(),
     axis = { x: 0, y: 0 };
   function stop() {
+    camera.stop();
     keyboard.clear();
     axis.x = axis.y = 0;
     jumpBuffer = 0;
