@@ -2,8 +2,8 @@ import * as T from 'three';
 import { harbor, landing, friend } from '../../world/locations.js';
 import { floor } from '../../world/land.js';
 import { sin, cos, PI, lerp, smooth } from '../../shared/math.js';
-import { moveWithinWorld } from '../../game/collision.js';
-import { interaction, near } from '../../game/progress.js';
+import { createIslandCompanion } from './companion.js';
+import { interaction } from '../../game/progress.js';
 import { createShip, createDock } from './ship.js';
 import { createYier } from '../../characters/yier.js';
 
@@ -63,100 +63,6 @@ function magicBubble(scene) {
   };
 }
 
-// Remember the path the player actually took so the companion can round trees and cross bridges.
-function follower(root, blocks) {
-  let path = [],
-    remaining = 0,
-    sideX = 0,
-    sideZ = 0;
-  const pos = new T.Vector3();
-  // Keep the follower's actual footprint clear of the player and scenery.
-  // The lateral offset is only a preference: try nearby angles at a dead end.
-  const feet = {};
-  function settle(s, x, z) {
-    const p = root.position;
-    const angle = Math.atan2(x - s.x, z - s.z);
-    let height;
-    for (let i = 0; i < 17; i++) {
-      feet.x = p.x;
-      feet.y = p.y;
-      feet.z = p.z;
-      feet.onIsland = s.onIsland;
-      if (i || (Math.abs(s.y - p.y) < 1.65 && Math.hypot(x - s.x, z - s.z) < 1.23)) {
-        const a = angle + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (PI / 8);
-        x = s.x + sin(a) * 1.29;
-        z = s.z + cos(a) * 1.29;
-      }
-      height = moveWithinWorld(feet, blocks, x, z, 0.58);
-      if (Math.abs(s.y - height) > 1.65 || near(feet, s) >= 1.19) break;
-    }
-    p.set(feet.x, Math.max(-0.43, height), feet.z);
-    return height;
-  }
-  function reset(s) {
-    root.position.set(s.x, s.y, s.z);
-    settle(s, s.x + 1.28 * cos(s.yaw), s.z - 1.28 * sin(s.yaw));
-    root.rotation.y = s.yaw;
-    join();
-  }
-  function move(s, dt) {
-    if (!path.length || near(pos, s) > 11) reset(s);
-    const last = path[path.length - 1],
-      d = near(s, last);
-    if (d > 0.08) {
-      path.push({ x: s.x, z: s.z });
-      remaining += d;
-    }
-    let step = Math.min(10 * dt, Math.max(0, remaining - 1.26) * (1 - Math.exp(-9 * dt)));
-    const speed = step / Math.max(dt, 0.001);
-    while (step > 1e-5 && path.length > 1) {
-      const p = path[1],
-        len = near(p, pos),
-        k = Math.min(1, step / Math.max(len, 0.00001));
-      pos.x = lerp(pos.x, p.x, k);
-      pos.z = lerp(pos.z, p.z, k);
-      step -= len * k;
-      remaining -= len * k;
-      path[0] = { x: pos.x, z: pos.z };
-      if (k >= 1) path.shift();
-    }
-    // Walk alongside Bubu on open paths. Tuck in behind on narrow paths.
-    const dest = speed > 0.2 && path.length > 1 ? path[1] : s;
-    if (speed > 0.05) {
-      const a = Math.atan2(dest.x - pos.x, dest.z - pos.z),
-        dx = -cos(a),
-        dz = sin(a);
-      let space = 1.26;
-      const base = floor(pos.x, pos.z);
-      for (const [x, z, r] of blocks) {
-        const ux = x - pos.x,
-          uz = z - pos.z;
-        if (Math.abs(ux) > space + r + 0.46 || Math.abs(uz) > space + r + 0.46) continue;
-        const f = ux * dx + uz * dz,
-          h = (r + 0.43) ** 2 - (ux * dz - uz * dx) ** 2;
-        if (h > 0 && f > 0) space = Math.min(space, Math.max(0, f - Math.sqrt(h)));
-      }
-      if (Math.abs(pos.z - harbor.z) < 1.7 && pos.x >= harbor.from && pos.x <= landing.from)
-        space = Math.min(space, Math.max(0, 1.02 - Math.abs(pos.z - harbor.z)));
-      if (Math.abs(floor(pos.x + dx * space, pos.z + dz * space) - base) > 0.54) space = 0;
-      const k = 1 - Math.exp(-8 * dt);
-      sideX = lerp(sideX, dx * space, k);
-      sideZ = lerp(sideZ, dz * space, k);
-    }
-    const h = settle(s, pos.x + sideX, pos.z + sideZ);
-    const from = speed > 0.2 ? pos : root.position;
-    const yaw = Math.atan2(dest.x - from.x, dest.z - from.z) - root.rotation.y;
-    root.rotation.y += Math.atan2(sin(yaw), cos(yaw)) * (1 - Math.exp(-10 * dt));
-    return [speed, h < -0.35];
-  }
-  function join() {
-    pos.copy(root.position);
-    path = [{ x: pos.x, z: pos.z }];
-    remaining = sideX = sideZ = 0;
-  }
-  return { reset, move, join };
-}
-
 export function createQuest(game, s, save, notify, fx) {
   const { scene, blocks, camera, bear } = game;
   const ship = createShip();
@@ -170,7 +76,7 @@ export function createQuest(game, s, save, notify, fx) {
   });
   const yier = createYier(s.looks.yier),
     bubble = magicBubble(scene),
-    companion = follower(yier.root, blocks);
+    companion = createIslandCompanion(yier.root, blocks);
   scene.add(yier.root);
   const homeY = floor(friend.x, friend.z);
   const barrier = [friend.x, friend.z, 1.34, homeY + 3.4];
@@ -224,7 +130,7 @@ export function createQuest(game, s, save, notify, fx) {
     }
     return action;
   }
-  function update(t, dt, night, arrive, posing) {
+  function update(t, dt, night, arrive, posing, dialogueOpen) {
     docks.forEach((d) => d.userData.update(t, night));
     if (s.sailing && t - start >= 5.2) arrive();
     const dir = s.onIsland ? -1 : 1,
@@ -297,6 +203,8 @@ export function createQuest(game, s, save, notify, fx) {
       pet.position.y = floor(pet.position.x, pet.position.z);
     } else if (age < 1.3 || posing) {
       pet.position.y = lerp(floatY, homeY, smooth(0, 0.32, age));
+    } else if (dialogueOpen) {
+      swim = pet.position.y < -0.35;
     } else {
       [speed, swim] = companion.move(s, dt);
     }

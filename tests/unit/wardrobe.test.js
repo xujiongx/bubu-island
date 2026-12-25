@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Box3, Vector3 } from 'three';
 import { createBear } from '../../src/characters/bear.js';
 import { colors, defaultLooks, labels, palette } from '../../src/characters/looks.js';
-import { pose } from '../../src/characters/motion.js';
+import { actionArt, lookArt, setArt } from '../../src/features/wardrobe/art.js';
+import { makeBear } from '../../src/characters/bears.js';
+import { wardrobe } from '../../src/characters/wardrobe.js';
+import { names, pairMoves, pose } from '../../src/characters/motion.js';
 import { createYier } from '../../src/characters/yier.js';
-import { copyLooks } from '../../src/features/wardrobe/outfits.js';
+import { copyLooks, currentSet, sets, wearSet } from '../../src/features/wardrobe/outfits.js';
 import { interaction } from '../../src/game/progress.js';
 import { loadState, saveState } from '../../src/game/save.js';
 import { boutique, friend, honeySpots } from '../../src/world/locations.js';
@@ -165,13 +169,8 @@ test('seated outfits clear the knees, keep the head round and move the bag away 
   actor.emote(8);
   actor.update(1, 0.6);
   assert.ok(rig.motion.seated > 0.99 && rig.body.scale.y < 1);
-  assert.ok(
-    rig.body.scale
-      .clone()
-      .multiply(rig.neck.scale)
-      .toArray()
-      .every((n) => Math.abs(n - 1) < 1e-6),
-  );
+  const scale = rig.head.getWorldScale(new Vector3());
+  assert.ok(scale.distanceTo(rig.root.scale) < 1e-6);
   const leg = rig.legs[0];
   const beforeSkirt = leg.hip.position.z;
   assert.ok(leg.cuff.rotation.x < -1 && rig.arms[0].sleeve.scale.y < 1);
@@ -189,4 +188,90 @@ test('seated outfits clear the knees, keep the head round and move the bag away 
   actor.dress(outfit);
   assert.equal(rig.bag, null);
   assert.equal(rig.extras.rotation.y, 0);
+});
+
+test('12bb profiles keep the head round, feet grounded and chin outline attached at island scale', () => {
+  const origin = new Vector3();
+  for (const actor of [createYier(), createBear()]) {
+    const { rig } = actor;
+    const unit = rig.root.scale.x;
+    const face = rig.head.getObjectByName('脸颊与额头');
+    const ink = face.getObjectByName('轮廓').material;
+    actor.dress(labels.map(() => [0, 0]));
+    for (const id of [0, 8]) {
+      for (const t of [0, 0.65, 1.3, 1.95]) {
+        pose(rig, id, t, t, 0, 0, true, true);
+        actor.root.updateMatrixWorld();
+        const chin = rig.head.getWorldPosition(origin).y;
+        const head = new Box3().setFromObject(face, true);
+        const ratio = chin / (head.max.x - head.min.x);
+        assert.ok(id === 8 ? ratio > 0.33 && ratio < 0.38 : ratio > 0.46 && ratio < 0.52);
+        assert.ok(rig.head.getWorldScale(origin).distanceTo(rig.root.scale) < 1e-6);
+        for (const leg of rig.legs) {
+          assert.ok(Math.abs(new Box3().setFromObject(leg.foot, true).min.y) < 0.01 * unit);
+        }
+        if (!id) for (const arm of rig.arms) {
+          const paw = new Box3().setFromObject(arm.paw, true);
+          assert.ok(paw.max.y > chin && paw.min.y > chin * 0.4);
+        }
+      }
+    }
+    actor.dress(wearSet(sets[5]));
+    assert.equal(face.getObjectByName('轮廓').material, ink);
+    assert.equal(rig.torso.visible, false);
+    actor.dress(wearSet(sets[0]));
+    assert.equal(rig.torso.visible, true);
+  }
+});
+
+test('themed garments, independent dye slots, portraits and all 18 mirror expressions stay valid', () => {
+  assert.equal(names.length, 18);
+  assert.equal(sets.length, 6);
+  function checkArt(art) {
+    assert.match(art, /^<svg .*<\/svg>$/s);
+    assert.doesNotMatch(art, /undefined|NaN/);
+  }
+  for (const id of names.keys()) checkArt(actionArt(id));
+  for (const [slot, styles] of labels.entries()) {
+    assert.equal(styles.length, 12);
+    for (const id of styles.keys()) checkArt(lookArt(slot, id, palette[colors[slot][id]]));
+  }
+  for (const index of [0, 1]) {
+    const rig = makeBear(index);
+    rig.root.position.x = index ? 1.134 : -1.134;
+    for (const [i, set] of sets.entries()) {
+      const look = wearSet(set);
+      checkArt(setArt(!!index, look[0][0], palette[look[0][1]]));
+      assert.equal(currentSet(look), i);
+      assert.deepEqual(copyLooks({ yier: look }).yier, look);
+      wardrobe(rig, look);
+      for (const id of names.keys()) {
+        pose(rig, id, 1, 0.73, 0, Math.PI / 2, false, true);
+        rig.root.updateMatrixWorld();
+        rig.root.traverse((m) => assert.ok(m.matrixWorld.elements.every(Number.isFinite)));
+        if (pairMoves.has(id)) {
+          assert.ok(Math.abs(rig.root.position.x) < 1e-8);
+          assert.ok(Math.abs(rig.root.position.z + rig.originX) < 1e-8);
+        }
+        assert.equal([rig.smile, rig.pout, rig.mouth].filter((o) => o.visible).length, 1);
+        for (const eye of rig.eyes) {
+          assert.equal(Object.values(eye).filter((o) => o.visible).length, 1);
+        }
+      }
+    }
+    wardrobe(rig, labels.map(() => [0, 0]));
+    assert.equal(rig.torso.visible, true);
+    assert.equal(rig.bib.visible, rig.white);
+    for (const p of [rig.clothes, rig.hat, rig.glasses, rig.extras]) assert.equal(p.children.length, 0);
+  }
+});
+
+test('a hand fan is put away to swim or climb and comes back on land', () => {
+  const actor = createBear(wearSet(sets[0]));
+  actor.update(1, 0.1, 1, false, 0, true);
+  assert.equal(actor.rig.extras.visible, false);
+  actor.update(1.1, 0.1, 1, false, 0, false, false, true);
+  assert.equal(actor.rig.extras.visible, false);
+  actor.update(1.2, 0.1, 1);
+  assert.equal(actor.rig.extras.visible, true);
 });

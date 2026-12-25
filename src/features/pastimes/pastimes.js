@@ -56,7 +56,7 @@ function write(el, value) {
 
 // Only the island's animation loop advances a round. Inactive dialogs own no
 // timers, rendering loops or in-progress inputs. The room remains in place.
-export function createPastimes({ voice, close, best, won, record, cleared }) {
+export function createPastimes({ voice, close, best, won, record, cleared, caught }) {
   const $ = (id) => document.getElementById('pastime' + id);
   const panel = $('');
   panel.innerHTML = `
@@ -97,6 +97,7 @@ export function createPastimes({ voice, close, best, won, record, cleared }) {
     last = 0,
     time = 0,
     serial = 0,
+    landed = 0,
     feedback = '',
     cursor = false,
     drawing,
@@ -188,7 +189,7 @@ export function createPastimes({ voice, close, best, won, record, cleared }) {
     if (panel.open || !pastimes[id]) return;
     r = createRound(id);
     game = pastimes[id];
-    time = serial = 0;
+    time = serial = landed = 0;
     feedback = '';
     cursor = false;
     const room = houses.find((h) => h.id === id);
@@ -217,7 +218,7 @@ export function createPastimes({ voice, close, best, won, record, cleared }) {
   }
   function newRound(number, next = 'play') {
     r = createRound(r.id, undefined, number);
-    time = serial = 0;
+    time = serial = landed = 0;
     feedback = '';
     voice.sfx(next === 'play' ? 'open' : 'switch');
     show(next);
@@ -239,6 +240,10 @@ export function createPastimes({ voice, close, best, won, record, cleared }) {
   }
   function updated() {
     if (phase !== 'play') return;
+    if (r.id === 'fishing' && r.score > landed) {
+      landed = r.score;
+      if (caught?.()) r.note = '海湾鱼 +1 · 已放入背包';
+    }
     if (r.finished) {
       if (r.stars) {
         voice.sfx('win');

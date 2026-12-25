@@ -136,7 +136,7 @@ test('both players can land and walk in sync, repeated jumps play only one breat
         this.level = level;
       },
       start() {
-        events.push([this.bubuCue, this.level.gain.value, this.buffer]);
+        events.push([this.bubuCue, this.level.gain.value, this.buffer, this]);
       },
       stop() {},
     }),
@@ -182,6 +182,18 @@ test('both players can land and walk in sync, repeated jumps play only one breat
   assert.ok(lands[0][1] < lands[1][1]);
   voice.jump();
   assert.equal(events.filter(([cue]) => cue === 'hop').length, 1);
+  // Finding something cannot interrupt an exertion or another bear's line.
+  assert.equal(voice.find('yier', true), 0);
+  events.find(([cue]) => cue === 'hop')[3].onended();
+  assert.ok(voice.find('bubu', false) > 0);
+  assert.equal(events.at(-1)[0], 'gather');
+  assert.equal(voice.find('yier', true), 0);
+  events.at(-1)[3].onended();
+  context.currentTime += 2;
+  assert.equal(voice.find('yier', true), 0);
+  context.currentTime += 2.1;
+  assert.ok(voice.find('yier', true) > 0);
+  assert.equal(events.at(-1)[0], 'catch');
   voice.setEffects(false);
   const count = events.length;
   voice.jump();

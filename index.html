@@ -38,9 +38,10 @@
           </div>
         </div>
         <button id="loot" title="主线任务 (J)" aria-haspopup="dialog">
-          <svg><use href="#jar" /></svg><b id="count">0</b><small>/</small><b id="total"></b
+          <svg><use href="#jar" /></svg><b id="count">0</b><b id="total">罐</b
           ><span id="objective">拯救一二宝</span>
         </button>
+        <div id="pockets">
         <button id="journal" aria-label="打开探索图鉴" title="探索图鉴 (I)" aria-haspopup="dialog" aria-keyshortcuts="I">
           <svg viewBox="0 0 40 38" aria-hidden="true" stroke="#305e51" stroke-width="2.3" stroke-linejoin="round">
             <path d="M2 6Q11 4 20 10Q30 4 38 6V32Q30 30 20 36Q11 30 2 32Z" fill="#5eb594"/>
@@ -50,6 +51,9 @@
           </svg>
           图鉴 <span id="journalScore"></span><i hidden></i>
         </button>
+        <button id="bagButton" aria-haspopup="dialog" aria-keyshortcuts="K" title="背包与商店 (K)"><span>背包</span><b id="coins">0</b><i hidden></i></button>
+        </div>
+        <button id="commission" aria-haspopup="dialog" aria-keyshortcuts="T" hidden><span></span><b></b></button>
       </div>
       <div id="tools">
         <button
@@ -92,6 +96,8 @@
         </button>
       </div>
       <div id="worldActions">
+        <div id="climbHint" role="status" hidden></div>
+        <button id="gather" aria-keyshortcuts="X" hidden><kbd>X</kbd><span></span></button>
         <button id="roomPlay" hidden aria-haspopup="dialog">
           <kbd>G</kbd>
           <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -102,7 +108,6 @@
         </button>
         <button id="interact" hidden><kbd>F</kbd><span id="actionText"></span></button>
       </div>
-      <div id="climbHint" role="status" hidden></div>
       <div id="crossing" role="status" hidden>
         <svg><use href="#pin" /></svg><span id="routeName"></span>
       </div>
@@ -119,6 +124,7 @@
       <div id="gestureList"></div>
     </dialog>
     <dialog id="pastime" aria-labelledby="pastimeName"></dialog>
+    <dialog id="satchel" aria-label="背包、商店和岛民委托"></dialog>
     <dialog id="guidebook" aria-labelledby="guideTitle">
       <button class="close" aria-label="合上图鉴"><svg><use href="#cross" /></svg></button>
       <h1 id="guideTitle">探索图鉴 <small id="guideTotal"></small></h1>
@@ -248,12 +254,13 @@
       </div>
       <p id="story"></p>
       <ol id="steps">
-        <li>收集蜂蜜<b id="progress"></b></li>
+        <li>累计收集蜂蜜<b id="progress"></b></li>
         <li>从蜂蜜码头乘船去星贝岛</li>
         <li>用蜂蜜解开魔法泡泡</li>
       </ol>
       <p id="honeySources" hidden></p>
       <button class="primary" id="missionGo">寻找蜂蜜</button>
+      <button id="tasksLink" aria-haspopup="dialog">岛民委托与背包 ›</button>
       <button id="portalLink" hidden>前往星贝岛传送阵 ›</button>
       <button id="mineLink">
         <svg><use href="#pick" /></svg>去风车村挖矿赚蜂蜜 ›
@@ -309,13 +316,13 @@
         <button id="voices" class="option" aria-pressed="true">角色声音<i></i></button>
         <button id="narration" class="option" aria-pressed="true" aria-describedby="voiceHint">中文朗读<i></i></button>
       </div>
-      <p id="voiceHint">优先使用设备上的中文语音，没有时用角色拟声。</p>
+      <p id="voiceHint">主线使用小熊配音，其他对话优先使用设备中文语音。</p>
       <div id="voicePreviews">
         <button id="hearBubu">试听布布</button>
         <button id="hearYier">试听一二</button>
       </div>
       <p id="help">
-        方向键或 WASD 移动，Shift 奔跑，空格跳跃。靠近粗树或爬梯按空格攀爬，前后上下，再按空格跳离。拖动或按 Q、E 转动视角，滚轮缩放，R 回正。按 F 互动或进出房屋，B 做动作，M 打开地图，J 查看主线，I 打开图鉴。
+        方向键或 WASD 移动，Shift 奔跑，空格跳跃。靠近粗树或爬梯按空格攀爬，前后上下，再按空格跳离。拖动或按 Q、E 转动视角，滚轮缩放，R 回正。按 F 互动，G 玩房间游戏。按 X 采集或捕捉，自动使用已解锁的工具。K 背包，U 商店，T 委托，J 主线，I 图鉴，B 动作，M 地图。
       </p>
       <div id="actions">
         <button class="soft" id="home">回到草甸</button><button class="primary" id="resume">继续探索</button>

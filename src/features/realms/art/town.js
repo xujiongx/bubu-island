@@ -134,7 +134,7 @@ function flowerbeds({ art, animals, model, plant, blocks, ticks }) {
       const x = a[0] * (1 - u) + b[0] * u,
         z = a[2] * (1 - u) + b[2] * u;
       const launch = smooth(2.7, 1.31, Math.hypot(player.x - x, player.z - z));
-      insect.visible = !night && (!lowPower || i < 3);
+      insect.visible = !insect.userData.captured && !night && (!lowPower || i < 3);
       if (!insect.visible) return;
       const flight = Math.max(launch, sin(PI * u));
       insect.position.set(

@@ -1,7 +1,7 @@
 import { sampleRate } from './synthesis.js';
 
-// One context for the lifetime of the game. Keep short reusable sounds, but
-// never retain dialogue text, sources that have ended, or generated speech.
+// Cache only fixed takes and reusable procedural cues. Dynamic dialogue and
+// finished sources are never retained.
 export function createMixer(context) {
   const cache = new Map();
   const channels = {};
@@ -62,9 +62,10 @@ export function createMixer(context) {
     }
     playing.clear();
   }
-  function mouth() {
+  function mouth(actor) {
     const now = context.currentTime;
-    for (const { source, start, end } of channels.voice.playing) {
+    for (const { source, start, end, speaker } of channels.voice.playing) {
+      if (actor && speaker !== actor) continue;
       if (now < start || now >= end) continue;
       const data = source.buffer.getChannelData(0);
       const cursor = Math.floor((now - start) * source.playbackRate.value * sampleRate);
@@ -80,6 +81,9 @@ export function createMixer(context) {
     fade,
     stop,
     mouth,
+    get voicing() {
+      return channels.voice.playing.size > 0;
+    },
     get busy() {
       // A short exertion should never duck the music or mask the push-off.
       for (const { source } of channels.voice.playing) if (source.bubuCue !== 'hop') return true;

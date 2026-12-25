@@ -28,6 +28,14 @@ export const townPins = [
     bell: 2,
   },
   { id: 'garden', x: 12, z: 5, label: [79, 57], name: '东花园', text: '在花园里听听风铃的声音。', bell: 4 },
+  {
+    id: 'fruit-stall',
+    x: -12.5,
+    z: -2.35,
+    label: [17, 32],
+    name: '苹果摊',
+    text: '可买补给、出售动植物，或用蜂蜜兑换金币。',
+  },
 ];
 export const mountainPins = [
   { ...gate, label: [38, 87] },

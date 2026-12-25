@@ -1,3 +1,5 @@
+import { createField, updatePockets } from '../features/trade/field.js';
+import { createSatchel } from '../features/trade/panel.js';
 import { createVoice } from '../audio/voice.js';
 import { createScene } from './scene.js';
 import { play } from './play.js';
@@ -32,6 +34,7 @@ export function startGame() {
     gestures = $('gestures'),
     pastime = $('pastime'),
     guidebook = $('guidebook'),
+    satchel = $('satchel'),
     portal = $('portal'),
     localChat = $('localChat'),
     skiRoom = $('skiRoom'),
@@ -45,6 +48,7 @@ export function startGame() {
     mineRoom.open ||
     shopRoom.open ||
     guidebook.open ||
+    satchel.open ||
     portal.open ||
     localChat.open ||
     skiRoom.open ||
@@ -52,12 +56,24 @@ export function startGame() {
   const state = loadState();
   function save() {
     updateHoney(state);
+    updatePockets(state);
     return saveState(state);
   }
   const game = createScene(canvas, state);
   const voice = createVoice(state.voices, state.music, state.effects, state.narration);
   const controls = play(game, state, notify, save, voice);
   const book = createBook(state, game, save, voice);
+  const inventory = createSatchel({ state, voice, save });
+  const field = createField({
+    state,
+    game,
+    book,
+    save,
+    notify,
+    voice,
+    show: (page, id) => open(satchel, page, id),
+    blocked: () => panelOpen() || document.hidden || state.sailing || !!state.room,
+  });
   const map = maps(game.blocks, state, travel, close, () => controls.scenery);
   const mineGame = mining(state, save, notify, close, voice);
   function won(id, stars) {
@@ -74,6 +90,7 @@ export function startGame() {
   const ski = createSki({ state, voice, close, save });
   const journey = visits(state, { voice, close, travel, notify, save });
   const activity = createPastimes({
+    caught: () => field.award('fish'),
     voice,
     close,
     record: (id) => state.roomEndless[id] ?? 0,
@@ -106,6 +123,7 @@ export function startGame() {
     if (localChat.open) localChat.close();
     if (portal.open) portal.close();
     if (guidebook.open) guidebook.close();
+    if (satchel.open) satchel.close();
     if (skiRoom.open) skiRoom.close();
     if (settings.open) settings.close();
     if (atlas.open) atlas.close();
@@ -123,7 +141,8 @@ export function startGame() {
     lastMap = -1000;
     dirty = true;
   }
-  function open(dialog) {
+  function open(dialog, page, id) {
+    if (dialog === satchel && satchel.open && inventory.page !== page) return inventory.show(page, id);
     if (state.sailing) return;
     if (dialog.open) {
       close();
@@ -143,6 +162,7 @@ export function startGame() {
     voice.sfx(dialog === atlas ? 'map' : 'open');
     dialog.showModal();
     if (dialog === guidebook) book.show();
+    if (dialog === satchel) inventory.show(page, id);
     $('toast').classList.remove('shown');
   }
   function act(second = false) {
@@ -152,7 +172,8 @@ export function startGame() {
     if (action) book.scan(performance.now(), null, true);
     if (action === 'gate' || (state.realm && action)) {
       $('toast').classList.remove('shown');
-      if (action === 'gate') journey.portal();
+      if (action === 'fruit-stall') open(satchel, 'store');
+      else if (action === 'gate') journey.portal();
       else if (action === 'ski' || action === 'summit') {
         skiRoom.showModal();
         ski.open();
@@ -217,7 +238,7 @@ export function startGame() {
     travel(0);
     close();
   };
-  for (const dialog of [atlas, settings, mission, gestures, portal, localChat, guidebook]) {
+  for (const dialog of [atlas, settings, mission, gestures, portal, localChat, guidebook, satchel]) {
     dialog.querySelectorAll('.close').forEach((button) => (button.onclick = close));
     dialog.oncancel = (e) => {
       e.preventDefault();
@@ -267,6 +288,16 @@ export function startGame() {
       mineGame.key(e);
       return true;
     }
+    if (inventory.key(e)) {
+      e.preventDefault();
+      return true;
+    }
+    const page = { KeyK: 'bag', KeyT: 'tasks', KeyU: 'store' }[e.code];
+    if (page) {
+      e.preventDefault();
+      if (!e.repeat) open(satchel, page);
+      return true;
+    }
     const toggle = { KeyI: guidebook, KeyM: atlas, KeyJ: mission, KeyB: gestures, Escape: settings }[e.code];
     if (toggle) {
       e.preventDefault();
@@ -280,6 +311,11 @@ export function startGame() {
     if (e.code === 'KeyG' && state.room) {
       e.preventDefault();
       if (!e.repeat) playRoom();
+      return true;
+    }
+    if (!state.room && e.code === 'KeyX') {
+      e.preventDefault();
+      if (!e.repeat) field.act(state);
       return true;
     }
     if (e.code === 'KeyF' && interaction(state)) {
@@ -296,12 +332,16 @@ export function startGame() {
   }
 
   const hints = gamepadHints(state);
-  controls.interactP2 = () => act(true);
   const pads = bindGamepads({
     controls,
     state,
     shortcut,
     setP2: controls.setP2,
+    onAction(second) {
+      const actor = second ? state.other : state;
+      if (interaction(state, actor)) act(second);
+      else field.act(actor);
+    },
     pairedMine: () => !!mineGame.dig?.p2 || (skiRoom.open && ski.paired),
     skiPads: (p1, p2) => ski.pads(p1, p2),
     onChange(info) {
@@ -351,10 +391,13 @@ export function startGame() {
       const dt = paused || !last ? 0 : Math.min(0.085, Math.max(0, now - last) / 1000);
       minerLips.scale.y = speaker === mine.owner ? 0.7 + voice.speaking() * 1.8 : 1;
       tailorLips.scale.y = speaker === boutique.owner ? 0.7 + voice.speaking() * 1.6 : 1;
+      field.capture.frame(dt);
       controls.frame(dt, +state.night, speaker, dialogue);
+      field.harvest.frame(panelOpen() ? 0 : dt);
       if (!paused) book.scan(now);
       if (now - lastMap >= 65 || dirty) {
         map.refresh();
+        field.refresh();
         updateHud(state, controls.partner);
         lastMap = now;
       }
@@ -367,6 +410,6 @@ export function startGame() {
     requestAnimationFrame(frame);
   }
   if (import.meta.env.MODE === 'test')
-    window.__game = { state, controls, game, map, mineGame, activity, ski };
+    window.__game = { state, controls, game, map, mineGame, activity, ski, field };
   frame(performance.now());
 }

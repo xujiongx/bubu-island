@@ -1,3 +1,4 @@
+import { studioTake } from './studio.js';
 import { synthesize } from './synthesis.js';
 import { createNarrator } from './dialogue.js';
 import { createMixer } from './mixer.js';
@@ -5,13 +6,26 @@ import { createScore, instrument } from './score.js';
 import { ambience, effect, environment, footstep } from './effects.js';
 
 // Same order as the gesture picker in characters/motion.js. Idle is silent.
-const gestures = [null, 'hello', 'bounce', 'giggle', 'kiss', 'spin', 'doze', 'cuddle', 'sit'];
+// prettier-ignore
+const gestures = [
+  null, 'hello', 'bounce', 'giggle', 'kiss', 'spin', 'doze', 'cuddle', 'sit',
+  'cheer', 'hello', 'bounce', 'sigh', 'giggle', 'kiss', 'giggle', 'highFive', 'holdHands',
+];
+const actionFallback = {
+  depart: 'cheer',
+  sail: 'cheer',
+  gather: 'delight',
+  catch: 'cheer',
+  highFive: 'cheer',
+  holdHands: 'cuddle',
+};
 const calls = { bubu: 'callYier', yier: 'callBubu' };
 const other = { bubu: 'yier', yier: 'bubu' };
 
 export function createVoice(enabled, music = true, effects = true, narration = true) {
-  let context, mixer;
+  let context, mixer, reader;
   let nextHop = 0,
+    nextFind = 0,
     take = 0,
     dialogue = false;
   let nextScene = 0,
@@ -60,21 +74,29 @@ export function createVoice(enabled, music = true, effects = true, narration = t
       stop();
       stopEffects();
       mixer?.stop('music');
-      nextHop = 0;
+      nextHop = nextFind = 0;
     }
   });
 
-  function say(actor, line, reply, text = '') {
+  function say(actor, line, reply, text = '', narrationTake = null) {
     if (!enabled || !mixer || document.hidden) return 0;
     stop();
     dialogue = line === 'talk';
     const variant = take++ % 3;
     function speak(who, what, when) {
-      const key = dialogue ? null : who + '/' + what + '/' + variant;
-      const sound = mixer.buffer(key, () => [synthesize(who, what, text, variant)]);
-      const rate = 0.979 + 0.042 * Math.random();
-      const volume = what === 'hop' ? 0.3 : dialogue ? 0.71 : 0.74;
-      return mixer.play('voice', what, sound, volume, rate, when).end;
+      const clip = dialogue ? narrationTake : studioTake(who, what);
+      const fallback = actionFallback[what] ?? what;
+      const key = clip?.key ?? (dialogue ? null : who + '/' + fallback + '/' + variant);
+      const sound = mixer.buffer(key, () => [
+        clip ? clip.samples() : synthesize(who, fallback, text, variant),
+      ]);
+      // Studio speech is already pitched and levelled. Leave the entire line
+      // at its mastered tempo and bring it down to the procedural voices' level.
+      const rate = clip ? 1 : 0.979 + 0.042 * Math.random();
+      const volume = clip ? 0.47 : what === 'hop' ? 0.3 : dialogue ? 0.71 : 0.74;
+      const event = mixer.play('voice', what, sound, volume, rate, when);
+      event.speaker = who;
+      return event.end;
     }
     const end = speak(actor, line);
     if (reply) speak(other[actor], reply, end + 0.117);
@@ -82,13 +104,16 @@ export function createVoice(enabled, music = true, effects = true, narration = t
   }
   function talk(actor, text) {
     if (!enabled || !text || document.hidden) return 0;
+    const clip = narration && mixer && studioTake(actor, 'talk', text);
+    if (clip) return say(actor, 'talk', null, text, clip);
     stop();
     dialogue = true;
+    reader = actor;
     return (narration && narrator.read(actor, text)) || say(actor, 'talk', null, text);
   }
-  function speaking() {
-    if (narrator.active) return narrator.mouth();
-    return mixer?.mouth() ?? 0;
+  function speaking(actor) {
+    if (narrator.active) return !actor || actor === reader ? narrator.mouth() : 0;
+    return mixer?.mouth(actor) ?? 0;
   }
   function sfx(name, volume = 0.42, actor, surface) {
     if (!effects || !mixer || document.hidden) return;
@@ -126,7 +151,7 @@ export function createVoice(enabled, music = true, effects = true, narration = t
     const p = walkers[actor];
     const { x, z, y = 0 } = position;
     const { speed = 0, climbing, swim } = state;
-    const airborne = actor === 'bubu' ? (options.airborne ?? state.airborne) : state.airborne;
+    const airborne = actor === 'bubu' ? options.airborne ?? state.airborne : state.airborne;
     const moved = p ? Math.hypot(x - p.x, z - p.z, climbing ? y - p.y : 0) : Infinity;
     const surface = footstep(state, options);
     const current = { x, y, z, swim, climbing, airborne, surface, distance: 0, apex: y };
@@ -190,7 +215,7 @@ export function createVoice(enabled, music = true, effects = true, narration = t
       if (enabled) unlock();
       else {
         stop();
-        nextHop = 0;
+        nextHop = nextFind = 0;
       }
     },
     setMusic(value) {
@@ -214,7 +239,7 @@ export function createVoice(enabled, music = true, effects = true, narration = t
     },
     sail(together) {
       sfx('splash');
-      say('bubu', 'cheer', together && 'delight');
+      say('bubu', together ? 'sail' : 'depart', together && 'delight');
     },
     mine(won) {
       sfx(won ? 'win' : 'drop');
@@ -222,7 +247,10 @@ export function createVoice(enabled, music = true, effects = true, narration = t
     },
     gesture(id, actor = 'bubu', partnerId = 0) {
       if (!id) return stop();
-      say(actor, gestures[id], gestures[partnerId]);
+      const cue = gestures[id];
+      // In these exchanges Bubu asks first, whichever bear is selected in the mirror.
+      const invitation = partnerId === id && (cue === 'highFive' || cue === 'holdHands');
+      say(invitation ? 'bubu' : actor, cue, gestures[partnerId]);
     },
     jump(actor = 'bubu') {
       const surface = walkers[actor]?.surface;
@@ -233,6 +261,14 @@ export function createVoice(enabled, music = true, effects = true, narration = t
       const rested = context.currentTime >= nextHop;
       nextHop = context.currentTime + 3.4;
       if (rested && !busy()) say(actor, 'hop');
+    },
+    find(actor, animal) {
+      // First finds are optional reactions. Never cut off a line or queue up a
+      // string of announcements when both bears pick something at once.
+      if (!enabled || !mixer || document.hidden || narrator.active || mixer.voicing) return 0;
+      if (context.currentTime < nextFind) return 0;
+      nextFind = context.currentTime + 4;
+      return say(actor, animal ? 'catch' : 'gather');
     },
     honey(unlocked, actor = 'bubu') {
       sfx(unlocked ? 'win' : 'honey');

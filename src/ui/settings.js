@@ -32,8 +32,8 @@ export function bindSettings(state, { save, resize, redraw, voice }) {
     $('voiceHint').textContent = !state.voices
       ? '开启角色声音后可试听和朗读对话。'
       : state.narration
-        ? '优先使用设备上的中文语音，没有时用角色拟声。'
-        : '对话使用角色拟声，文字仍会显示。';
+        ? '主线使用小熊配音，其他对话优先使用设备中文语音。'
+        : '对话改用拟声，动作短句和字幕保留。';
   }
   $('hearBubu').insertAdjacentHTML('afterbegin', portrait(true));
   $('hearYier').insertAdjacentHTML('afterbegin', portrait(false));

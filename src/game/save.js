@@ -5,6 +5,7 @@ import { ready, roomIds } from './progress.js';
 import { weatherNames } from '../world/weather.js';
 import { isRealm } from '../features/realms/routes.js';
 import { entries, infer } from '../features/guide/entries.js';
+import { freshBag, readBag, writeBag } from '../features/trade/ledger.js';
 
 const storageKey = 'bubu-windbell-v1';
 
@@ -12,6 +13,7 @@ const storageKey = 'bubu-windbell-v1';
 export function loadState(storage) {
   const state = {
     got: new Set(),
+    bag: freshBag(),
     looks: copyLooks(),
     mineHoney: 0,
     mineBest: 0,
@@ -75,6 +77,8 @@ export function loadState(storage) {
     }
     state.tracking = !state.rescued;
   }
+  state.bag = readBag(state, save.bag);
+  for (const id of Object.keys(state.bag.found)) state.guide.add(id);
   const known = new Set(entries.map((e) => e.id));
   if (Array.isArray(save.guide)) for (const id of save.guide) if (known.has(id)) state.guide.add(id);
   for (const id of infer(state)) state.guide.add(id);
@@ -92,6 +96,7 @@ export function saveState(state, storage) {
       storageKey,
       JSON.stringify({
         got: [...got],
+        bag: writeBag(state.bag),
         looks: state.looks,
         seen: [...seen],
         night,

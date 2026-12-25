@@ -21,21 +21,22 @@ export function createBook(state, game, save, voice) {
     next = 0,
     saved = true;
   $('journalScore').textContent = total();
+  function discover(id) {
+    if (known.has(id)) return false;
+    known.add(id);
+    fresh.add(id);
+    badge.hidden = false;
+    $('journalScore').textContent = total();
+    return true;
+  }
   function scan(now, activity, force = false) {
     if (!force && !activity && now < next) return;
     next = now + 260;
     let changed = false;
     for (const id of observe(state, game, activity)) {
-      if (known.has(id)) continue;
-      changed = true;
-      known.add(id);
-      fresh.add(id);
+      if (discover(id)) changed = true;
     }
-    if (changed) {
-      badge.hidden = false;
-      $('journalScore').textContent = total();
-      saved = save();
-    }
+    if (changed) saved = save();
   }
   function detail(entry) {
     const unlocked = known.has(entry.id);
@@ -105,5 +106,5 @@ export function createBook(state, game, save, voice) {
     badge.hidden = true;
   }
   book.addEventListener('close', () => fresh.clear());
-  return { scan, show };
+  return { scan, show, discover };
 }

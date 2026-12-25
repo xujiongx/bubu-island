@@ -267,15 +267,17 @@ export function play(game, state, notify, save, voice) {
     }
   }
   function frame(dt, night, talking = false, dialogueOpen = false) {
+    bear.speech = voice.speaking('bubu');
+    quest.yier.speech = voice.speaking('yier');
     if (s.realm) {
-      realms.frame(dt, night, keyboard, axis, pad1, pad2, talking);
+      realms.frame(dt, night, keyboard, axis, pad1, pad2, talking, dialogueOpen);
       return;
     }
     if (s.room) {
       indoorTime += dt;
       if (game.weather.night !== night || (s.weather !== 'auto' && game.weather.current !== s.weather))
         game.advanceWeather(0, s.weather, night);
-      rooms.frame(indoorTime, dt, keyboard, axis, pad1, pad2);
+      rooms.frame(indoorTime, dt, keyboard, axis, pad1, pad2, dialogueOpen);
       return;
     }
     if (dialogueOpen) {
@@ -297,7 +299,7 @@ export function play(game, state, notify, save, voice) {
     }
     physics.syncMeshes();
     game.advanceWeather(dt, s.weather, night);
-    quest.update(t, dt, night, arrive, camera.posing);
+    quest.update(t, dt, night, arrive, camera.posing, dialogueOpen);
     if (s.p2 && !s.sailing) partner.render(t, dt);
     bear.root.position.set(s.x, s.y, s.z);
     if (!s.sailing) bear.root.rotation.y = body.heading;

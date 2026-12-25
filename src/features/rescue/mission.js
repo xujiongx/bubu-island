@@ -1,3 +1,5 @@
+import { story } from '../../audio/story.js';
+import { honeyLeft } from '../trade/ledger.js';
 import { speakLine } from '../dialogue/line.js';
 import { honeySpots } from '../../world/locations.js';
 import { ready, interaction, honeyTotal, honeySources, roomHoney } from '../../game/progress.js';
@@ -19,14 +21,11 @@ export function showMission(state, { act, close, travel, voice }) {
     close();
     travel('boutique');
   };
-  $('honeySources').textContent = honeySources(state);
-  $('honeySources').hidden = !state.mineHoney && !roomHoney(state);
-  $('story').textContent = [
-    `漂流瓶里有一张字条：“布布，我被泡泡困在星贝岛了！请带上 ${honeySpots.length} 罐蜂蜜来救我。——一二宝”`,
-    '蜂蜜号已经准备好啦！去风铃岛东北岸的蜂蜜码头，在木栈桥尽头登船，出发去救一二宝。',
-    '一二宝在星星拱门旁边！走到泡泡前，让蜂蜜的甜香飘进去，魔法就会消失。',
-    '布布，谢谢你来救我！星星拱门下的传送阵亮了。我们去风铃镇找风铃，还是去白松雪山滑雪呀？',
-  ][stage];
+  $('honeySources').textContent =
+    honeySources(state) +
+    (state.bag.exchanged ? ' · 已兑换 ' + state.bag.exchanged + ' 罐，剩余 ' + honeyLeft(state) + ' 罐' : '');
+  $('honeySources').hidden = !state.mineHoney && !roomHoney(state) && !state.bag.exchanged;
+  $('story').textContent = story(stage, honeySpots.length);
   speakLine($('story'), stage === 1 || stage === 2 ? 'bubu' : 'yier', state, voice);
   document
     .querySelectorAll('#steps li')

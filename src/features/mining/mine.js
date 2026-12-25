@@ -5,7 +5,8 @@ import { createDig, cast, tickDig, field, resizeDig } from './dig.js';
 import { scenePainter, ore } from './digArt.js';
 import { toolKit } from './endless.js';
 import { createTools, equip, digHint } from './tools.js';
-import { rewardEndless, rewardMining, honeyTotal } from '../../game/progress.js';
+import { honeyLeft } from '../trade/ledger.js';
+import { rewardEndless, rewardMining } from '../../game/progress.js';
 
 const $ = (id) => document.getElementById(id);
 const label = (el, value) => {
@@ -183,7 +184,7 @@ export function mining(state, save, notify, close, voice) {
           '布布按空格，一二按回车，或分别点左右半屏放钩。'
         : dig.endless
           ? '继续可接着玩。回村后下次从第 1 层出发。'
-          : `背包里有 ${honeyTotal(state)} 罐蜂蜜。`;
+          : `背包里有 ${honeyLeft(state)} 罐蜂蜜。`;
     } else {
       $('digTitle').textContent = complete
         ? `${floors.length} 层全部通关！`
@@ -196,7 +197,7 @@ export function mining(state, save, notify, close, voice) {
       $('digBalance').textContent =
         (dig.p2 ? `布布 ${first} 分，一二 ${second} 分。` : '') +
         (pass ? `本趟共赚 ${earnings} 罐，` : '') +
-        `背包里有 ${honeyTotal(state)} 罐蜂蜜。` +
+        `背包里有 ${honeyLeft(state)} 罐蜂蜜。` +
         (newlyReady ? '可以乘船去救一二宝啦！' : '');
     }
     $('digNext').textContent = pause

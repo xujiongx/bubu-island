@@ -3,7 +3,7 @@ import test from 'node:test';
 import { bindGamepads } from '../../src/game/gamepads.js';
 
 const idle = { x: 0, y: 0, sprint: false };
-function setup() {
+function setup({ command, act } = {}) {
   const devices = [],
     changes = [],
     events = [];
@@ -17,7 +17,6 @@ function setup() {
     jump: () => events.push('jump'),
     jumpP2: () => events.push('jump2'),
     poseP2: () => events.push('pose2'),
-    interactP2: () => events.push('act2'),
     resetCamera: () => events.push('reset'),
     scale: (d) => events.push(['scale', d]),
     drag: (x, y) => events.push(['drag', x, y]),
@@ -26,7 +25,14 @@ function setup() {
     {
       controls,
       state,
-      shortcut: ({ code }) => events.push(code),
+      shortcut({ code }) {
+        events.push(code);
+        command?.(code);
+      },
+      onAction(second) {
+        events.push(second ? 'act2' : 'act1');
+        act?.(state, second);
+      },
       setP2(enabled) {
         if (enabled && !state.rescued) return false;
         state.p2 = enabled;
@@ -246,6 +252,99 @@ test('a lone P2 pad can navigate, confirm once and return from dialogue', () => 
   pad.buttons[1].pressed = true;
   frame();
   assert.deepEqual(events, [1, 'Escape']);
+});
+
+test('outdoor gathering and catching belong to the active player on each pad', () => {
+  const { frame, events, plug, toggleP2 } = setup();
+  const one = plug(0),
+    two = plug(1);
+  frame();
+  two.buttons[2].pressed = true;
+  frame();
+  assert.deepEqual(events, []);
+  two.buttons[2].pressed = false;
+  toggleP2();
+  frame();
+  one.buttons[14].pressed = true;
+  frame();
+  one.buttons[14].pressed = false;
+  frame();
+  one.buttons[2].pressed = true;
+  two.buttons[2].pressed = true;
+  frame();
+  frame();
+  assert.deepEqual(events, ['KeyK', 'act1', 'act2']);
+});
+
+test('simultaneous X cannot reverse a door transition or use a newly unlocked portal', () => {
+  for (const change of [{ room: { id: 'mill' } }, { room: null }, { rescued: true }]) {
+    const { state, frame, events, plug, toggleP2 } = setup({ act: (s) => Object.assign(s, change) });
+    const first = plug(0),
+      second = plug(1);
+    frame();
+    toggleP2();
+    if (change.room === null) state.room = { id: 'mill' };
+    if (change.rescued) state.rescued = false;
+    first.buttons[2].pressed = second.buttons[2].pressed = true;
+    frame();
+    assert.deepEqual(events, ['act1']);
+  }
+});
+
+test('satchel focus indicator follows the selected button through a trade and cancellation', () => {
+  const { browser, plug, frame } = setup({
+    command(code) {
+      if (code === 'KeyK') dialog.open = true;
+      else if (code === 'Escape') buy.focus();
+    },
+  });
+  const { document } = browser;
+  const button = (click) => ({
+    tagName: 'BUTTON',
+    matches: () => false,
+    closest: () => null,
+    getClientRects: () => [1],
+    focus() {
+      document.activeElement = this;
+    },
+    setAttribute() {
+      this.marked = true;
+    },
+    removeAttribute() {
+      this.marked = false;
+    },
+    click,
+  });
+  const item = button(() => buy.focus()),
+    buy = button(() => cancel.focus()),
+    cancel = button(() => buy.focus());
+  const items = [item, buy, cancel];
+  const dialog = {
+    id: 'satchel',
+    ownerDocument: document,
+    querySelectorAll: () => items,
+    querySelector: () => items.find((el) => el.marked),
+  };
+  document.querySelector = () => (dialog.open ? dialog : null);
+  item.focus();
+  const pad = plug(0);
+  frame();
+  for (const [i, expected] of [
+    [14, item],
+    [0, buy],
+    [2, cancel],
+    [1, buy],
+  ]) {
+    pad.buttons[i].pressed = true;
+    frame();
+    pad.buttons[i].pressed = false;
+    frame();
+    assert.equal(document.activeElement, expected);
+    assert.deepEqual(
+      items.filter((el) => el.marked),
+      [expected],
+    );
+  }
 });
 
 test('room activities and mine equipment take focus without world shortcuts', () => {

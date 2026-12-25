@@ -105,6 +105,13 @@ function bow(c, x, y, scale, color) {
   oval(c, 0, 1, 4.6, 4.9, color, cacao, 1.7);
   c.restore();
 }
+function sparkle(c, x, y, r) {
+  c.save();
+  c.translate(x, y);
+  c.scale(r, r);
+  shape(c, 'M0 -1L.3 -.32L1 -.26L.47 .25L.62 1L0 .62L-.62 1L-.47 .25L-1 -.26L-.3 -.32Z', honey, cacao, 0.24);
+  c.restore();
+}
 function hat(c, id, color) {
   c.save();
   c.translate(0, -38);
@@ -128,6 +135,32 @@ function hat(c, id, color) {
   else if (id === 5) {
     line(c, 0, -2, 0, -10, '#517343', 3);
     shape(c, 'M0 -8Q-17 -5 -18 -17Q-5 -19 0 -9Q5 -19 18 -17Q17 -5 0 -8Z', color, cacao, 2);
+  } else if (id === 6) {
+    line(c, -45, 4, -17, -9, honey, 3);
+    line(c, -40, -1, -40, 11, cacao, 1.8);
+    oval(c, -40, 12, 3, 4, color, cacao, 1.2);
+    daisy(c, -29, -2, 11, color);
+    daisy(c, -39, 1, 5);
+  } else if (id === 7) {
+    shape(c, 'M-28 2 Q-21 -26 7 -16 Q25 -13 35 -2 L19 -4V3Z', color, cacao, 2);
+    shape(c, 'M-15 -3Q-11 -13 0 -17M3 -5L4 -13', null, milk, 3);
+    shape(c, 'M-28 -3Q-6 -9 20 -4L21 4Q-3 -1 -28 5Z', milk, cacao, 2);
+    oval(c, 34, -1, 5, 5, milk, cacao, 1.7);
+  } else if (id === 8 || id === 9) {
+    shape(c, 'M-27 1Q-26 -17 0 -17T27 1Z', color, cacao, 2);
+    if (id === 9) {
+      for (const x of [-14, 0, 14]) line(c, x, -14, x, -1, '#78412788', 3);
+      for (const y of [-11, -6]) line(c, -21, y, 21, y, '#78412788', 2);
+    } else sparkle(c, 5, -9, 5);
+    shape(c, 'M-27 -2Q2 -6 26 -2L34 4Q16 10 -27 1Z', color, cacao, 2);
+  } else if (id === 10) {
+    shape(c, 'M-21 2V-5C-34 -6 -30 -21 -14 -17Q0 -29 14 -17C30 -21 34 -6 21 -5V2Z', milk, cacao, 2);
+    shape(c, 'M-21 -5Q0 -9 21 -5V2H-21Z', color, cacao, 1.8);
+  } else if (id === 11) {
+    shape(c, 'M-21 -2Q0 -34 22 -15L11 -14L22 -1Z', color, cacao, 2);
+    oval(c, 0, -1, 31, 5, color, cacao, 2);
+    shape(c, 'M3 -17Q-3 -8 9 -11C5 -2 -11 -10 3 -17Z', honey);
+    sparkle(c, 21, -15, 4.4);
   }
   c.restore();
 }
@@ -141,17 +174,17 @@ function bearHead(c, t, gaze, joy, tired, look, white) {
   const fur = white ? fade(c, 10.4, 57.2, '#fff', '#f9e8df') : fade(c, 10.4, 57.2, '#f0b599', '#cd9179');
   fur.addColorStop(0.67, white ? yier : bubu);
   for (const s of sides) {
-    const x = 36 + s * 19;
-    oval(c, x, 15.5, 6.8, 6.8, white ? dark : fur, cacao, 1.5);
-    if (!white) oval(c, x, 15.7, 4.15, 4.15, ink);
+    const x = 36 + s * 19.1;
+    oval(c, x, 14.9, 6.65, 6.65, white ? dark : fur, cacao, 1.5);
+    if (!white) oval(c, x, 15.1, 4.32, 4.32, ink);
   }
   shape(c, facePaths.outline, fur, cacao, 1.5);
   c.translate(gaze * 2, joy ? -0.8 : 0);
   const blink = Math.min(1, Math.abs((t % 4.241) - 4.03) / 0.114);
   for (const s of sides) {
-    oval(c, 36 + s * 17.8, 47.1, 5.1, 5.1, white ? yierBlush : bubuBlush);
+    oval(c, 36 + s * 18.45, 47.45, 5.1, 5.1, white ? yierBlush : bubuBlush);
     c.save();
-    c.translate(36 + s * 10, 40);
+    c.translate(36 + s * 10.3, 40.4);
     if (joy) shape(c, facePaths.happyEye, null, ink, 1.4);
     else if (tired) {
       c.scale(-s, 1);
@@ -179,6 +212,13 @@ function bearHead(c, t, gaze, joy, tired, look, white) {
   c.scale(0.75, 0.75);
   lamp(c, t);
   c.restore();
+  if (extra === 8) {
+    shape(c, 'M-51 -1C-56 -65 56 -65 51 -1', null, palette[accent], 5);
+    for (const side of sides) {
+      oval(c, side * 51, 6, 7, 13, palette[accent], cacao, 2);
+      sparkle(c, side * 51, 6, 4);
+    }
+  }
   hat(c, piece, palette[hatColor]);
   if (tired) {
     c.translate(49, -21 + sin(t * 9) * 3);
@@ -219,8 +259,8 @@ function arm(c, s, x, y, style, cloth, fur) {
   c.save();
   c.translate(a, b);
   c.rotate(Math.atan2(y - b, x - a));
-  const len = Math.hypot(y - b, x - a) * (style === 4 ? 0.74 : 0.45);
-  const sleeve = style >= 4 ? cloth : milk;
+  const len = Math.hypot(y - b, x - a) * ([4, 6, 7, 9].includes(style) ? 0.74 : 0.45);
+  const sleeve = style >= 4 && style !== 10 ? cloth : milk;
   c.fillStyle = sleeve;
   c.fillRect(-1, -10, len + 1, 20);
   line(c, -1, -10, len, -10, cacao, 2.1);
@@ -234,13 +274,13 @@ function body(c, look, leftX, leftY, rightX, rightY, t, fur) {
   const cloth = palette[clothId],
     accessory = palette[accent];
   for (const s of sides) {
-    if (style === 5) {
+    if (style === 5 || extra === 11) {
       c.save();
       c.translate(24 * s, -47);
       c.rotate(s * 0.42);
-      oval(c, s * 14, 0, 14.5, 7.5, '#c1e9ee', cacao, 2);
+      oval(c, s * 14, 0, 14.5, 7.5, extra === 11 ? accessory : '#c1e9ee', cacao, 2);
       c.rotate(-s * 1.05);
-      oval(c, s * 15, 0, 18, 9, '#e6faff', cacao, 2.2);
+      oval(c, s * 15, 0, 18, 9, extra === 11 ? accessory : '#e6faff', cacao, 2.2);
       c.restore();
     }
     arm(c, s, s < 0 ? leftX : rightX, s < 0 ? leftY : rightY, style, cloth, fur);
@@ -269,6 +309,30 @@ function body(c, look, leftX, leftY, rightX, rightY, t, fur) {
   } else if (style === 5) {
     for (const y of [-43, -30]) line(c, -27, y, 27, y, cacao, 6.6);
     daisy(c, 0, -48, 7);
+  } else if (style === 6) {
+    shape(c, 'M-21 -60L-2 -45L19 -61M-2 -45L-12 -34', null, milk, 4);
+    line(c, -29, -33, 29, -33, honey, 7);
+    daisy(c, 17, -43, 4);
+  } else if (style === 7) {
+    line(c, 0, -57, 0, -27, milk, 2);
+    for (const s of sides) {
+      oval(c, 16 * s, -39, 9, 3.2, milk);
+      oval(c, 17 * s, -41, 4, 4, milk);
+    }
+  } else if (style === 8) {
+    shape(c, 'M-17 -44L-12 -49V-31M-6 -43Q2 -55 6 -46Q7 -42 -5 -32H7', null, milk, 4);
+    line(c, -29, -28, 29, -28, milk, 2);
+  } else if (style === 9) {
+    shape(c, 'M-16 -60L0 -39L16 -60', null, cacao, 4);
+    line(c, -30, -32, 30, -32, cacao, 5);
+    for (const side of sides) oval(c, 12 * side, -41, 2.7, 2.7, cacao);
+  } else if (style === 10) {
+    shape(c, 'M-14 -38H14V-27H-14Z', milk, cacao, 1.3);
+    oval(c, 1, -40, 9, 4.5, '#e9a749', cacao, 1.3);
+    for (const x of [-4, 0, 4]) line(c, x - 1, -43, x + 1, -40, milk, 1.3);
+  } else if (style === 11) {
+    line(c, -27, -47, 27, -47, honey, 3);
+    for (const x of [-18, 0, 18]) sparkle(c, x, -35, 5);
   }
   if (extra === 3) {
     line(c, -23, -57, 14, -33, cacao, 3.1);
@@ -283,6 +347,22 @@ function body(c, look, leftX, leftY, rightX, rightY, t, fur) {
     c.restore();
     shape(c, 'M-29 -60Q0 -54 29 -60L27 -49Q0 -40 -27 -49Z', accessory, cacao, 2.3);
   } else if (extra === 5) bow(c, 0, -47, 0.85, accessory);
+  else if (extra === 6) {
+    line(c, -32, -32, -39, -45, honey, 3);
+    oval(c, -40, -46, 10, 10, accessory, cacao, 2);
+    daisy(c, -40, -46, 6);
+  } else if (extra === 7) {
+    shape(c, 'M-18 -55Q0 -28 18 -55', null, honey, 2.5);
+    shape(c, 'M0 -46Q-6 -34 8 -36C-1 -22 -15 -40 0 -46Z', accessory, cacao, 1.5);
+  } else if (extra === 9) {
+    shape(c, 'M-16 -58L-10 -42H10L16 -58', null, cacao, 2);
+    shape(c, 'M-13 -45H13V-30H-13Z', accessory, cacao, 1.8);
+    oval(c, 0, -37, 6, 6, iron, milk, 2);
+  } else if (extra === 10) {
+    line(c, -18, -56, 14, -36, cacao, 3);
+    shape(c, 'M4 -28Q6 -44 19 -42Q34 -31 4 -28Z', accessory, cacao, 1.8);
+    shape(c, 'M20 -42L19 -50M20 -42L27 -47', null, '#75b864', 3);
+  }
 }
 function paw(c, x, y, white) {
   const fur = white

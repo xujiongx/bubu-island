@@ -10,6 +10,8 @@ import { houses } from '../../src/features/houses/doors.js';
 import { floor } from '../../src/world/land.js';
 import { boutique } from '../../src/world/locations.js';
 import { guide } from './guide.js';
+import { trading, foraging } from './trade.js';
+import { wardrobeSets } from './wardrobe.js';
 import { realms } from './realms.js';
 import { venues } from './venues.js';
 import { labels } from '../../src/characters/looks.js';
@@ -89,6 +91,16 @@ async function runInChrome(t, url) {
     });
   }
   try {
+    await scenario(
+      'backpack, exchange, falling fruit, catching, equipment, fishing and reload',
+      mobile,
+      (p) => trading(p, { position, reloadGame, connectPads, listen }),
+    );
+    await scenario(
+      'individual apples, a partial tree collision and wild mushrooms survive reload',
+      desktop,
+      (p) => foraging(p, { position, reloadGame }),
+    );
     await scenario('discovery book, touch, gamepad, fishing and reload', mobile, (p) =>
       guide(p, { position, reloadGame, connectPads }),
     );
@@ -117,10 +129,14 @@ async function runInChrome(t, url) {
     await scenario('touch orbit, pinch, thumbstick and recenter', mobile, touchCamera);
     await scenario('island weather, pause, night and power saving across touch layouts', mobile, weather);
     await scenario('jump voice, both previews and mute across reloads', mobile, voices);
+    await scenario('offline 12bb mission narration, actor-specific lips and replay', desktop, studioLines);
     await scenario('music, environmental effects, animated dialogue and replay', desktop, conversations);
     await scenario('house directions, all ten interiors, exits and travel', desktop, rooms);
     await scenario('touch climbing, night torch and a pushable ball', mobile, climbing);
     await scenario('island tailor, preview, two outfits and rescue after reloading', desktop, wardrobe);
+    await scenario('12bb themed outfits and paired actions persist after visiting the mirror', desktop, (p) =>
+      wardrobeSets(p, { loadIsland, reloadGame, listen, studioSamples }),
+    );
     await scenario('touch fitting in portrait and landscape after rescue', mobile, touchWardrobe);
   } finally {
     await browser.close();
@@ -399,6 +415,41 @@ async function voices(p) {
   await p.tap('#voices');
   await p.tap('#hearYier');
   await heard(1);
+}
+
+async function studioSamples(id) {
+  const bytes = await readFile(new URL('../../src/audio/studio/' + id + '.wav', import.meta.url));
+  return bytes.readUInt32LE(54);
+}
+
+async function studioLines(p) {
+  // A fresh save is read by Yier. The full honey jar milestone switches to Bubu.
+  await p.addInitScript(listen);
+  await p.evaluate(listen);
+  await p.keyboard.press('j');
+  assert.equal(await p.evaluate(() => window.played[0]?.samples.length), await studioSamples('yier-story0'));
+  assert.equal(await p.evaluate(() => window.__game.game.bear.speech), 0);
+  await p.keyboard.press('Escape');
+  await p.evaluate(() =>
+    localStorage.setItem(
+      'bubu-windbell-v1',
+      JSON.stringify({ got: Array.from({ length: 24 }, (_, i) => i) }),
+    ),
+  );
+  await reloadGame(p);
+  await p.keyboard.press('j');
+  await p.waitForFunction(() => {
+    const { bear } = window.__game.game;
+    return bear.speech > 0.06 && bear.rig.mouth.visible && bear.rig.mouth.scale.y < 1;
+  });
+  const count = await studioSamples('bubu-story1');
+  assert.equal(await p.evaluate(() => window.played[0].samples.length), count);
+  await p.click('#mission .replayLine');
+  assert.equal(await p.evaluate(() => window.played[1].samples.length), count);
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(
+    () => window.__game.game.bear.speech === 0 && !window.__game.game.bear.rig.mouth.visible,
+  );
 }
 
 async function conversations(p) {
@@ -723,13 +774,20 @@ async function explore(p) {
   const follow = await p.evaluate(() => {
     const { game, state, controls } = window.__game,
       pet = game.scene.getObjectByName('一二宝');
+    controls.travel(0);
+    const initial = pet.position.clone();
+    const gap = () => Math.hypot(pet.position.x - state.x, pet.position.z - state.z);
     controls.keyboard.add('KeyW');
     controls.frame(1, 0);
+    const nearby = gap(),
+      drift = pet.position.distanceTo(initial);
+    controls.frame(0.5, 0);
     controls.stop();
-    controls.frame(0.4, 0);
-    return Math.hypot(pet.position.x - state.x, pet.position.z - state.z);
+    for (let i = 0; i < 14; i++) controls.frame(0.08, 0);
+    return { nearby, drift, reunited: gap() };
   });
-  assert.ok(follow > 1 && follow < 2.6);
+  assert.ok(follow.nearby > 3 && follow.nearby < 4.8 && follow.drift < 0.15, JSON.stringify(follow));
+  assert.ok(follow.reunited > 1 && follow.reunited < 2.65, JSON.stringify(follow));
 }
 
 async function loadIsland(p, rescued) {

@@ -1,0 +1,602 @@
+#satchel,
+#satchel * {
+  touch-action: pan-y;
+}
+#satchel {
+  --forest: #246e58;
+  --gap: 14px;
+  width: min(850px, 95vw);
+  height: min(580px, 92dvh);
+  padding: 16px 20px 12px;
+  overflow: hidden;
+  background: linear-gradient(150deg, #fff9e3, #fff0ca);
+  font-size: 14px;
+}
+#satchel[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+#satchel button {
+  font-size: inherit;
+}
+#satchel button:focus-visible {
+  outline: 3px solid #aa612d;
+  outline-offset: 1px;
+}
+#satchel header,
+#satchel nav,
+.tradeFunds,
+.tradeFunds span,
+#tradeBar,
+.tradeRow,
+.tradeQty,
+.tradeGoal,
+.tradeBonus,
+.tradeProfile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#satchel header {
+  padding-right: 46px;
+  justify-content: space-between;
+}
+#satchel nav button {
+  min-height: 42px;
+  gap: 6px;
+  padding: 4px 15px;
+  border-radius: 23px;
+  font-size: 16px;
+}
+#satchel nav svg {
+  width: 30px;
+  height: 30px;
+}
+#satchel nav button[aria-pressed='true'],
+#tradeBar button[aria-pressed='true'] {
+  background: var(--forest);
+  color: white;
+  box-shadow: inset 0 -3px #174b3860;
+}
+#satchel nav small {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  padding: 2px 5px;
+  min-width: 20px;
+  border-radius: 18px;
+  background: #c75532;
+  font-size: 12px;
+  color: white;
+}
+.tradeFunds span {
+  gap: 5px;
+  padding: 3px 13px 3px 6px;
+  border-radius: 20px;
+  background: #f4e3ba;
+  font-size: 16px;
+}
+.tradeFunds svg {
+  width: 27px;
+  height: 27px;
+}
+.tradeBody {
+  display: grid;
+  min-height: 0;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  flex: 1;
+}
+.tradeBody section,
+#tradeDetail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 24px;
+}
+.tradeBody section {
+  background: #f6e7c1;
+  padding: 8px;
+  box-shadow: inset 0 2px 3px #8d5a2e1a;
+}
+#tradeBar {
+  min-height: 39px;
+  padding: 0 6px 6px;
+  gap: 4px;
+  justify-content: space-between;
+}
+#tradeBar b {
+  font-size: 12px;
+  color: #805837;
+}
+#tradeBar button {
+  flex: auto;
+  border-radius: 18px;
+  min-height: 33px;
+  padding-inline: 4px;
+}
+#tradeList,
+#tradeDetail {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c0a174 transparent;
+  overscroll-behavior: contain;
+  scroll-padding: 6px;
+}
+#tradeList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 9px;
+  align-content: start;
+  padding: 6px;
+  flex: 1;
+}
+#tradeList button {
+  background: #fffbed;
+  border: 2px solid #fffdf5;
+  box-shadow: 0 3px #dab984;
+  border-radius: 16px;
+  min-width: 0;
+  padding: 7px 3px;
+  flex-direction: column;
+  line-height: 1.5;
+  gap: 2px;
+}
+#tradeList button[aria-pressed='true'] {
+  background: #effbdd;
+  border-color: #51a57d;
+  color: #185a47;
+  box-shadow: 0 3px #378366;
+}
+#tradeList button > svg {
+  width: 66px;
+  height: 56px;
+  max-width: 100%;
+}
+#tradeList button.sealed > svg {
+  filter: grayscale(0.94);
+  opacity: 0.65;
+}
+#tradeList small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 12px;
+  color: #85582b;
+}
+#tradeList small svg {
+  width: 16px;
+  height: 16px;
+}
+#tradeList.buy,
+#tradeList.exchange,
+#tradeList.jobs {
+  grid-template-columns: 1fr;
+}
+#tradeList:is(.buy, .jobs) button {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  text-align: left;
+}
+#tradeList.buy button {
+  font-size: 16px;
+}
+#tradeList.buy button small {
+  margin-left: auto;
+  font-size: 15px;
+}
+#tradeList.jobs {
+  gap: 7px;
+}
+#tradeList.jobs button {
+  padding: 5px 8px;
+}
+#tradeList.jobs button > svg {
+  width: 48px;
+  height: 43px;
+}
+#tradeList.jobs small {
+  justify-content: flex-start;
+}
+#tradeList.jobs b {
+  margin-left: auto;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 12px;
+  background: #f6e6bf;
+  white-space: nowrap;
+}
+#tradeList.jobs [data-status='ready'] b {
+  background: #bb542c;
+  color: white;
+}
+#tradeList.jobs [data-status='active'] b {
+  background: #d4f1d8;
+  color: #22664f;
+}
+#tradeList.jobs :is([data-status='locked'], [data-status='claimed']) {
+  color: #88715c;
+  background: #fff8e4;
+}
+#tradeList.exchange button {
+  padding-block: 28px;
+  font-size: 18px;
+}
+#tradeList.exchange button > svg,
+.tradeEmpty svg {
+  width: 110px;
+  height: 100px;
+}
+#tradeList.exchange small {
+  font-size: 16px;
+}
+.honeyLedger {
+  display: grid;
+  padding: 8px 12px;
+  color: #815832;
+}
+.honeyLedger span {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 0;
+}
+.honeyLedger span + span {
+  border-top: 1px dashed #d7b67e;
+}
+.honeyLedger b {
+  color: var(--forest);
+}
+.tradeEmpty {
+  grid-column: 1/-1;
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  padding: 25px 5px;
+  color: #825738;
+}
+#tradeDetail {
+  background: #fffcf0;
+  border: 2px solid white;
+  padding: 16px 21px 20px;
+  gap: 12px;
+  box-shadow: 0 3px #dcbc8b;
+  line-height: 1.55;
+}
+#tradeDetail > * {
+  flex-shrink: 0;
+}
+.tradeProfile {
+  flex-direction: column;
+  gap: 5px;
+  text-align: center;
+}
+.tradeArt {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 112px;
+  background: radial-gradient(ellipse closest-side, #f9e6af, #fffcf0);
+}
+.tradeArt svg {
+  width: 134px;
+  height: 110px;
+  filter: drop-shadow(0 4px 1px #8b5c3026);
+}
+.tradeProfile small {
+  font-size: 13px;
+  color: var(--forest);
+}
+.tradeProfile h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+}
+#tradeDetail p {
+  margin: 0;
+  font-weight: 600;
+}
+#tradeDetail .tradeHint {
+  color: #815832;
+  font-size: 13px;
+}
+.tradeGoal {
+  font-size: 13px;
+  color: var(--forest);
+}
+.tradeGoal progress {
+  flex: 1;
+  min-width: 0;
+  height: 12px;
+  accent-color: #3a9b73;
+}
+.tradeBonus {
+  background: #fff0c7;
+  min-height: 36px;
+  justify-content: center;
+  border-radius: 13px;
+  gap: 6px;
+}
+.tradeBonus svg {
+  width: 26px;
+  height: 26px;
+}
+.tradeQty {
+  justify-content: center;
+  margin-top: auto;
+}
+.tradeQty button {
+  border-radius: 20px;
+  min-width: 36px;
+  min-height: 35px;
+  padding-inline: 10px;
+  background: #f8e5ba;
+  box-shadow: 0 2px #dcb57a;
+}
+.tradeQty b {
+  font-size: 17px;
+  min-width: 40px;
+  text-align: center;
+}
+#tradeDetail > button,
+.tradeRow {
+  margin-top: auto;
+}
+#tradeDetail > .tradeQty + button {
+  margin-top: 0;
+}
+#tradeDetail .primary {
+  background: #368362;
+}
+.tradeRow button {
+  flex: 1;
+}
+#tradeNotice {
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.4;
+  color: #795332;
+}
+#tradeNotice.feedback {
+  color: #20644f;
+}
+@media (max-width: 740px), (max-height: 590px) {
+  #satchel {
+    --gap: 9px;
+    padding: 10px 12px;
+    font-size: 13px;
+    border-radius: 24px;
+  }
+  #satchel .close {
+    top: 10px;
+    right: 11px;
+    width: 32px;
+    height: 32px;
+  }
+  #satchel nav {
+    gap: 3px;
+  }
+  #satchel nav button {
+    font-size: 14px;
+    min-height: 34px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  #satchel nav svg {
+    width: 24px;
+    height: 24px;
+  }
+  #tradeList {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 7px;
+  }
+  #tradeList button > svg {
+    width: 54px;
+    height: 45px;
+  }
+  .tradeBody section {
+    padding: 5px;
+  }
+  #tradeDetail {
+    padding: 12px 13px 15px;
+    gap: 8px;
+  }
+  .tradeProfile {
+    flex-direction: row;
+    text-align: left;
+    gap: 12px;
+  }
+  .tradeProfile h2 {
+    font-size: 19px;
+  }
+  .tradeArt,
+  .tradeArt svg {
+    width: 78px;
+    height: 65px;
+  }
+  #tradeDetail .primary,
+  #tradeDetail .soft {
+    padding: 9px 6px;
+  }
+  #tradeBar {
+    min-height: 34px;
+    padding-bottom: 2px;
+  }
+}
+@media (max-width: 570px) and (min-height: 470px) {
+  #satchel {
+    height: min(830px, 95dvh);
+  }
+  #satchel header {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-right: 0;
+  }
+  #satchel nav {
+    width: calc(100% - 36px);
+  }
+  #satchel nav button {
+    flex: 1;
+    padding-inline: 2px;
+  }
+  .tradeFunds {
+    width: 100%;
+    justify-content: center;
+  }
+  .tradeFunds span {
+    font-size: 14px;
+    padding-block: 0;
+  }
+  .tradeFunds svg {
+    width: 22px;
+    height: 22px;
+  }
+  .tradeBody {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #tradeDetail {
+    max-height: 43dvh;
+    gap: 6px;
+  }
+  #tradeList {
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  }
+  #tradeList button {
+    font-size: 12px;
+    padding: 5px 1px;
+  }
+  #tradeList.exchange button {
+    padding: 12px;
+    flex-direction: row;
+    gap: 12px;
+  }
+  #tradeList.exchange button > svg,
+  .tradeEmpty svg {
+    width: 64px;
+    height: 56px;
+  }
+  .tradeEmpty {
+    padding-block: 5px;
+  }
+  #tradeNotice {
+    font-size: 12px;
+  }
+}
+@media (max-width: 570px) and (min-height: 471px) and (max-height: 665px) {
+  #tradeDetail {
+    max-height: 49dvh;
+    gap: 5px;
+    line-height: 1.4;
+    padding: 8px 11px 12px;
+  }
+  .tradeArt,
+  .tradeArt svg {
+    width: 60px;
+    height: 50px;
+  }
+  .tradeBonus {
+    min-height: 29px;
+  }
+  .tradeQty button {
+    min-height: 30px;
+  }
+  #tradeDetail p,
+  #tradeDetail .tradeHint {
+    font-size: 12px;
+  }
+  #tradeList.exchange button {
+    padding-block: 6px;
+  }
+  #tradeList.exchange button > svg {
+    height: 42px;
+  }
+}
+@media (max-height: 470px) {
+  #satchel {
+    --gap: 5px;
+    height: 95dvh;
+    padding: 5px 9px;
+    border-width: 2px;
+    font-size: 12px;
+  }
+  #satchel .close {
+    top: 6px;
+    right: 8px;
+    width: 29px;
+    height: 29px;
+  }
+  #satchel nav button {
+    min-height: 30px;
+    font-size: 13px;
+  }
+  #satchel nav svg,
+  .tradeFunds svg {
+    width: 21px;
+    height: 21px;
+  }
+  .tradeFunds span {
+    font-size: 13px;
+  }
+  #tradeBar button {
+    min-height: 28px;
+  }
+  #tradeDetail {
+    gap: 5px;
+    padding: 6px 12px 10px;
+    line-height: 1.4;
+  }
+  #tradeDetail .tradeHint,
+  #tradeNotice {
+    font-size: 12px;
+  }
+  .tradeProfile {
+    gap: 6px;
+  }
+  .tradeProfile h2 {
+    font-size: 16px;
+  }
+  .tradeArt,
+  .tradeArt svg {
+    width: 54px;
+    height: 45px;
+  }
+  .tradeBonus {
+    min-height: 25px;
+  }
+  .tradeBonus svg {
+    width: 21px;
+    height: 21px;
+  }
+  #tradeDetail .primary,
+  #tradeDetail .soft {
+    padding: 6px;
+  }
+  .tradeQty button {
+    min-height: 28px;
+  }
+  #tradeList.exchange button {
+    padding-block: 8px;
+  }
+  #tradeList.exchange button > svg {
+    height: 68px;
+  }
+}
+@media (max-width: 510px) and (max-height: 470px) {
+  #satchel nav svg {
+    display: none;
+  }
+  .tradeBody {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #tradeList:is(.jobs, .buy) button > svg {
+    width: 30px;
+    height: 27px;
+  }
+  #tradeBar {
+    flex-wrap: wrap;
+  }
+}

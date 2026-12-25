@@ -204,10 +204,10 @@ function windbell(scene, p) {
 export function populate(scene, town) {
   const p = town ? townPins[1] : mountainPins[1];
   const update = host(scene, p, !town);
-  const bells = town ? townPins.slice(1).map((place) => windbell(scene, place)) : [];
+  const bells = town ? townPins.filter((pin) => pin.bell).map((place) => windbell(scene, place)) : [];
   const blocks = [{ ...p, r: 0.52, h: 2 }];
   if (town)
-    for (const pin of townPins.slice(1))
+    for (const pin of townPins.filter((pin) => pin.bell))
       blocks.push({ ...pin, x: pin.x + (pin === p ? 1.04 : 0), r: 0.14, h: 2.5 });
   return {
     blocks,

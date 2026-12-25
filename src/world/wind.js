@@ -101,7 +101,15 @@ export function plantWind() {
       p.y += flutter*(.031*air.z*rustle - .084*air.w);
       // Inverse rotation and scale of the orthogonal instance axes.
       mat3 m = mat3(instanceMatrix);
-      transformed = (p - instanceMatrix[3].xyz) * m / vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));`,
+      transformed = (p - instanceMatrix[3].xyz) * m / vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));
+      #if defined(CANOPY) && defined(USE_INSTANCING_COLOR)
+        // The three apple tags select the same tint signs for colour and shadow.
+        if(uv.x<.02 && uv.y<.04) {
+          float cutoff = instanceColor.r<0. ? 0. : instanceColor.g<0. ? .012 : instanceColor.b<0. ? .016 : .02;
+          if(uv.x>cutoff) transformed=vec3(0.);
+        }
+      #endif
+`,
       );
   }
   function plant(map = null, flowers = false) {
@@ -120,6 +128,10 @@ export function plantWind() {
       if (flowers) petals(shader);
       if (map) {
         treeBark(shader);
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <color_vertex>',
+          '#include <color_vertex>\n vColor.rgb=abs(vColor.rgb);',
+        );
         // Thin twigs can cover just one MSAA sample. Clamp extrapolated colour
         // at the pixel centre before gamma conversion and fog blending.
         shader.fragmentShader = shader.fragmentShader.replace(

@@ -180,10 +180,47 @@ function trunk(o, rows) {
   }
 }
 
+// Hand-picked and falling fruit share the same silhouette as the crown.
+function appleBody(o, x, y, z, a, detailed, color) {
+  const offset = o.pos.length;
+  o.part(detailed ? 'orb' : 'fruit', color, x, y, z, 0.155, 0.157, 0.155);
+  for (let k = offset; k < o.pos.length; k += 3) {
+    const h = (o.pos[k + 1] - y) / 0.157;
+    const round =
+      (1 + 0.17 * h + 0.12 * h * h) * (1 + 0.033 * cos(Math.atan2(o.pos[k] - x, o.pos[k + 2] - z) * 5));
+    o.pos[k] = x + (o.pos[k] - x) * round;
+    o.pos[k + 2] = z + (o.pos[k + 2] - z) * round;
+    o.pos[k + 1] -= 0.033 * Math.pow(h, 11);
+    o.col[k] *= 1 + 0.42 * h;
+    o.col[k + 1] += 0.19 * Math.max(0, h);
+  }
+  o.part('peb', 0x83b438, x + 0.069 * cos(a), y + 0.189, z - 0.069 * sin(a), 0.123, 0.028, 0.062, 0, a, 0.32);
+}
+export function looseApple() {
+  const o = new Sculpture();
+  o.beam('stem', 0x654631, [0, 0.1, 0], [-0.03, 0.25, 0], 0.017);
+  appleBody(o, 0, 0, 0, 0, true, 0xee4a22);
+  return o.geo();
+}
+
+// Each tint channel keeps its original magnitude. Its sign hides one fruit
+// group for this tree only, even as the stand switches between shared LODs.
+export function setAppleStock(mesh, index, remaining) {
+  const tint = mesh.instanceColor;
+  tint.setXYZ(
+    index,
+    Math.abs(tint.getX(index)) * (remaining >= 1 ? 1 : -1),
+    Math.abs(tint.getY(index)) * (remaining >= 2 ? 1 : -1),
+    Math.abs(tint.getZ(index)) * (remaining >= 3 ? 1 : -1),
+  );
+  tint.needsUpdate = true;
+}
+
 export function tree(style, detailed = true) {
   const o = new Sculpture(),
     pine = style === 'pine',
     rand = seed({ oak: 5215, sakura: 7456, apple: 8012, pine: 1922 }[style]),
+    fruit = [],
     tips = [];
   const rows = trunkRings(pine, rand);
   trunk(o, rows);
@@ -210,32 +247,10 @@ export function tree(style, detailed = true) {
       if (style === 'apple' && i < 12) {
         const x = end[0] * 1.32,
           z = end[2] * 1.32;
+        const start = o.pos.length / 3;
         o.beam('stem', 0x654631, end, [x, y - 0.36, z], 0.018);
-        const offset = o.pos.length;
-        o.part(detailed ? 'orb' : 'fruit', i % 2 ? 0xee4a22 : 0xd83b23, x, y - 0.46, z, 0.155, 0.157, 0.155);
-        for (let k = offset; k < o.pos.length; k += 3) {
-          const h = (o.pos[k + 1] - y + 0.46) / 0.157;
-          const round =
-            (1 + 0.17 * h + 0.12 * h * h) * (1 + 0.033 * cos(Math.atan2(o.pos[k] - x, o.pos[k + 2] - z) * 5));
-          o.pos[k] = x + (o.pos[k] - x) * round;
-          o.pos[k + 2] = z + (o.pos[k + 2] - z) * round;
-          o.pos[k + 1] -= 0.033 * Math.pow(h, 11);
-          o.col[k] *= 1 + 0.42 * h;
-          o.col[k + 1] += 0.19 * Math.max(0, h);
-        }
-        o.part(
-          'peb',
-          0x83b438,
-          x + 0.069 * cos(a),
-          y - 0.271,
-          z - 0.069 * sin(a),
-          0.123,
-          0.028,
-          0.062,
-          0,
-          a,
-          0.32,
-        );
+        appleBody(o, x, y - 0.46, z, a, detailed, i % 2 ? 0xee4a22 : 0xd83b23);
+        fruit.push({ point: [x, y - 0.46, z], angle: Math.atan2(x, z), start, end: o.pos.length / 3 });
       }
     }
     tips.push({ a, t, end });
@@ -264,6 +279,17 @@ export function tree(style, detailed = true) {
     }
   }
   const geometry = leaves.geo();
+  if (fruit.length) {
+    // Spread each group around the crown so it is visible from either side.
+    fruit.sort((a, b) => a.angle - b.angle);
+    geometry.userData.fruit = fruit.map(({ point }) => point);
+    // Three points in the white swatch tag whole apples, including their
+    // stems and leaves. Anchor i belongs to group i % 3 in both LODs.
+    for (const [i, { start, end }] of fruit.entries()) {
+      const tag = 0.01 + (i % 3) * 0.004;
+      for (let j = start; j < end; j++) geometry.attributes.uv.setX(j, tag);
+    }
+  }
   geometry.userData.trunk = rows;
   geometry.userData.guide = style;
   geometry.userData.cherry = style === 'sakura';

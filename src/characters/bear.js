@@ -3,6 +3,7 @@ import { addOcclusionBadge } from '../render/sight.js';
 import { makeBear } from './bears.js';
 import { group } from './geometry.js';
 import { defaultLooks } from './looks.js';
+import { articulate } from './speech.js';
 import { pose } from './motion.js';
 import { wardrobe } from './wardrobe.js';
 
@@ -63,6 +64,7 @@ export function createWorldBear(index, choices) {
     travel.run = sat(speed / 7.5);
     travel.stride = (travel.stride + dt * (7.5 + 10.4 * travel.run) * travel.gait) % TAU;
     pose(rig, action, t, phase, dt, 0, false, false, travel);
+    articulate(rig, actor.speech);
     phase += dt;
     remaining -= dt;
   }

@@ -1,5 +1,5 @@
-import { honeySpots } from '../world/locations.js';
-import { honeySources, honeyTotal, interaction, ready } from '../game/progress.js';
+import { honeyLeft } from '../features/trade/ledger.js';
+import { honeySources, interaction, ready } from '../game/progress.js';
 import { doorAt } from '../features/houses/doors.js';
 import { pastimes } from '../features/pastimes/catalog.js';
 import { bellCount } from '../features/realms/routes.js';
@@ -15,16 +15,14 @@ export function notify(message, icon = 'jar', duration = 1750) {
   timer = setTimeout(() => el.classList.remove('shown'), duration);
 }
 export function updateHoney(state) {
-  const total = honeyTotal(state);
-  $('count').textContent = total;
-  $('total').textContent = total > honeySpots.length ? '罐' : honeySpots.length;
-  $('loot').classList.toggle('overflow', total > honeySpots.length);
-  $('loot').title = '主线任务 (J) · ' + honeySources(state);
+  $('count').textContent = honeyLeft(state);
+  $('loot').title = '主线任务 (J) · 累计收集 · ' + honeySources(state) + ' · 已兑换 ' + state.bag.exchanged + ' 罐';
 }
 
 export const actionLabels = {
   gate: '使用传送阵',
   market: '与阿梨交谈 · 摇铃',
+  'fruit-stall': '逛苹果摊商店',
   clocktower: '摇响钟楼风铃',
   garden: '摇响花园风铃',
   guide: '询问登山向导',

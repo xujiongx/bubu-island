@@ -71,6 +71,11 @@ function neighbor(items, current, direction) {
   return best ?? items[(items.indexOf(current) + sign + items.length) % items.length];
 }
 
+function markFocus(dialog, current) {
+  dialog.querySelector('[data-pad-focus]')?.removeAttribute('data-pad-focus');
+  current.setAttribute('data-pad-focus', '');
+}
+
 function navigate(dialog, pressed, direction, key, p1 = 0, p2 = 0) {
   if (
     pressed & B ||
@@ -123,13 +128,12 @@ function navigate(dialog, pressed, direction, key, p1 = 0, p2 = 0) {
     if (!current.matches('.pin, select')) return;
     current = dialog.querySelector('#walk');
   }
-  dialog.querySelector('[data-pad-focus]')?.removeAttribute('data-pad-focus');
-  current.setAttribute('data-pad-focus', '');
+  markFocus(dialog, current);
   current.focus();
 }
 
 export function bindGamepads(
-  { controls, state, shortcut, setP2, onChange, unlock, pairedMine, skiPads },
+  { controls, state, shortcut, setP2, onAction, onChange, unlock, pairedMine, skiPads },
   browser = window,
 ) {
   const { document, navigator } = browser;
@@ -249,20 +253,38 @@ export function bindGamepads(
           partner ? p1?.pressed : pressed,
           partner?.pressed,
         );
+        // Selection, confirmation and cancellation rebuild the trade controls.
+        // A prior pointer tap can suppress :focus-visible on their replacements.
+        if (dialog.id === 'satchel' && dialog.open && pressed & (A | B | X)) {
+          const current = dialog.ownerDocument.activeElement;
+          if (current?.tagName === 'BUTTON') markFocus(dialog, current);
+        }
       }
       return;
     }
     if (pressed & START) return toggleP2();
     if (state.room && pressed & LEFT) return key('KeyG');
     if (pressed & RIGHT) return key('F11');
-    if (pressed & B) key('Escape');
+    if (pressed & LEFT) key('KeyK');
+    else if (pressed & B) key('Escape');
     else if (pressed & VIEW) key('KeyM');
     else if (pressed & LB) key('KeyJ');
     else if (pressed & LT) key('KeyI');
     else if (pressed & RB) key('KeyP');
-    else if (p1?.pressed & X) key('KeyF');
-    else if (partner?.pressed & X) controls.interactP2();
-    else if (p1?.pressed & Y) key('KeyB');
+    else if (pressed & X) {
+      const { room, rescued } = state;
+      if (p1?.pressed & X) onAction(false);
+      // Both can gather in one frame. Never reinterpret P2's press as an exit
+      // from a room P1 just entered or a portal unlocked by P1's rescue.
+      if (
+        partner?.pressed & X &&
+        state.room === room &&
+        state.rescued === rescued &&
+        !panel() &&
+        !state.sailing
+      )
+        onAction(true);
+    } else if (p1?.pressed & Y) key('KeyB');
     else if (partner?.pressed & Y) controls.poseP2();
     const opened = pressed && panel();
     if (opened || state.sailing) {

@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [需求开发进度](development-progress.md) · [游戏扩展开发约定](development-guidelines.md)
 
-游戏在浏览器里运行，使用原生 JavaScript 模块。Three.js 渲染室内外场景，cannon-es 模拟可推动的物体，Canvas 2D 绘制地图、房间小游戏与井下矿场。Web Audio 播放角色拟声、配乐和音效，设备可用时由本地语音朗读台词。HTML 与 CSS 负责操作界面。进度保存在当前浏览器的 `localStorage` 中。运行游戏无需后端服务。
+游戏在浏览器里运行，使用原生 JavaScript 模块。Three.js 渲染室内外场景，cannon-es 模拟可推动的物体，Canvas 2D 绘制地图、房间小游戏与井下矿场。Web Audio 播放内置角色配音、拟声、配乐和音效，其他对话可由设备上的中文语音朗读。HTML 与 CSS 负责操作界面。进度保存在当前浏览器的 `localStorage` 中。运行游戏无需后端服务。
 
 ## 入口与运行流程
 
@@ -21,6 +21,11 @@ flowchart TD
   Start --> Shop["房主对话与试衣 · shop.js"]
   Shop -->|确认穿搭| Play
   Shop --> Preview["试衣镜与合照 · preview.js"]
+  Start --> Field["采集与捕捉 · field.js"]
+  Field -->|入包| Bag["背包与金币 · ledger.js"]
+  Start --> Satchel["背包、商店与委托 · panel.js"]
+  Satchel -->|交易与领奖| Bag
+  Activities -->|钓鱼| Field
   Start --> Book["探索图鉴 · book.js / entries.js"]
   Play --> Realms["传送、城镇和攀登 · explore.js"]
   Start --> Ski["滑雪比赛 · ski.js / race.js"]
@@ -40,18 +45,20 @@ flowchart TD
   Mine -->|通关奖励| Rules
   Quest -->|判断互动| Rules
   UI -->|读取进度| Rules
-  Play & Mine & Shop & Physics --> Voice["角色发声与播放 · voice.js"]
+  Play & Mine & Shop & Physics & Field --> Voice["角色发声与播放 · voice.js"]
+  Voice --> Studio["离线配音 · studio.js"]
+  Voice -->|分角色音量| Lips["小熊口型 · speech.js"]
   UI -->|试听与静音| Voice
   Voice -->|按需生成| Synth["音节与音色 · synthesis.js"]
   Voice --> Foley["地面与动作音效 · foley.js"]
-  Voice --> Mixer["音乐、音效、拟声 · mixer.js"]
+  Voice --> Mixer["音乐、音效、角色声 · mixer.js"]
   Voice --> Narrator["本地朗读 · dialogue.js"]
   Start -->|读档与保存回调| Save["save.js ↔ localStorage"]
 ```
 
 - **探索时**，[input.js](../src/game/input.js) 与 [gamepads.js](../src/game/gamepads.js) 把键鼠、触屏和手柄操作传给 [play.js](../src/game/play.js)。每帧先计算移动、碰撞、地点发现和蜂蜜拾取，再更新任务、角色动作、特效与镜头，最后由 [scene.js](../src/game/scene.js) 渲染。小地图和状态栏按较低频率刷新。
 - **对话时**，`panelOpen()` 屏蔽探索输入，主线信件、岩叔、绒绒、阿梨和小松的交谈仍调用 `controls.frame()`。户外天气、角色动作、刚体和镜头继续更新，跳起的角色会落地。岛上对话期间跳过普通地点发现和拾取，图鉴仍能识别身边经过的动物。室内读信时房间动画照常运行。
-- **地图、图鉴、传送菜单、设置、动作菜单、滑雪、房间游戏、试衣或下井时**，暂停外景，切换设置与调整窗口时仍可按零时间步重绘。房间游戏、矿场、滑雪和换装屋复用主循环，由 `activity.frame(now)`、`mineGame.frame(now)`、`ski.frame(now)` 和 `shop.frame(now)` 更新各自的画面和计时。隐藏页面会停止声音并清除计时基准。
+- **地图、图鉴、背包与商店、传送菜单、设置、动作菜单、滑雪、房间游戏、试衣或下井时**，暂停外景，切换设置与调整窗口时仍可按零时间步重绘。房间游戏、矿场、滑雪和换装屋复用主循环，由 `activity.frame(now)`、`mineGame.frame(now)`、`ski.frame(now)` 和 `shop.frame(now)` 更新各自的画面和计时。隐藏页面会停止声音并清除计时基准。
 - **航行时**，角色移动与传送暂时锁定。[quest.js](../src/features/rescue/quest.js) 控制船、角色和镜头，靠岸后由 `play.js` 的 `arrive()` 切换岛屿、放置角色并保存。
 
 ## 按改动定位代码
@@ -65,6 +72,8 @@ flowchart TD
 | 角色物理与手电 | [移动](../src/game/playerBody.js)、[刚体](../src/game/rigidBodies.js)、[手电](../src/game/flashlight.js) | [碰撞](../src/game/collision.js)、[攀爬](../src/game/climbing.js)、[瞭望台](../src/game/lookout.js)、[物理测试](../tests/unit/physics.test.js) |
 | 房屋 | [正门](../src/features/houses/doors.js)、[进出与移动](../src/features/houses/rooms.js) | [内景](../src/features/houses/interior.js)、[陈设](../src/features/houses/furniture.js)、[外景](../src/world/decor.js)、[房间测试](../tests/unit/houses.test.js) |
 | 表面材质与室内光照 | [几何合并](../src/render/art.js)、[材料与纹理](../src/world/surfaces.js)、[地面光影](../src/features/houses/lighting.js) | [建筑](../src/world/hamlet.js)、[材质测试](../tests/unit/artwork.test.js) |
+| 采集与捕捉 | [动作分发](../src/features/trade/field.js)、[采集和落果](../src/features/trade/harvest.js)、[捕捉](../src/features/trade/capture.js) | [目标优先级](../tests/unit/field.test.js)、[采集测试](../tests/unit/harvest.test.js)、[捕捉测试](../tests/unit/capture.test.js) |
+| 背包、商店与委托 | [物品](../src/features/trade/goods.js)、[委托](../src/features/trade/tasks.js)、[账本](../src/features/trade/ledger.js)、[界面](../src/features/trade/panel.js) | [交易与恢复](../tests/unit/trade.test.js)、[离线完整流程](../tests/e2e/trade.js) |
 | 探索图鉴 | [目录](../src/features/guide/catalog.js)、[场景检测](../src/features/guide/entries.js)、[图鉴界面](../src/features/guide/book.js) | [插画入口](../src/features/guide/art.js)、[全图鉴收录测试](../tests/unit/guideEntries.test.js)、[交互测试](../tests/e2e/guide.js) |
 | 风铃镇与白松雪山 | [场景管理](../src/features/realms/explore.js)、[登山](../src/features/realms/hike.js)、[传送与对话](../src/features/realms/visits.js) | [地形](../src/features/realms/art/terrain.js)、[路线](../src/features/realms/routes.js)、[区域地图](../src/features/realms/chart.js)、[往返测试](../tests/e2e/realms.js) |
 | 滑雪 | [界面与控制](../src/features/ski/ski.js)、[比赛规则](../src/features/ski/race.js) | [雪道模型](../src/features/ski/piste.js)、[分屏绘制](../src/features/ski/view.js)、[计时测试](../tests/unit/ski.test.js) |
@@ -74,7 +83,7 @@ flowchart TD
 | 井下玩法与奖励 | [矿层配置](../src/features/mining/levels.js)、[抓钩计算](../src/features/mining/dig.js)、[对话与结算](../src/features/mining/mine.js) | [矿口外景](../src/features/mining/mineArt.js)、[井下绘制](../src/features/mining/digArt.js)、[存档](../src/game/save.js) |
 | 无尽矿井与双人抓钩 | [无尽关卡](../src/features/mining/endless.js)、[道具](../src/features/mining/tools.js)、[移动目标绘制](../src/features/mining/lootArt.js) | [手柄分配](../src/game/gamepads.js)、[无尽与双人测试](../tests/unit/miningEndless.test.js) |
 | 星贝岛换装屋 | [店面与碰撞](../src/features/wardrobe/house.js)、[绒绒](../src/features/wardrobe/tailor.js)、[交谈与穿搭](../src/features/wardrobe/shop.js) | [试衣镜](../src/features/wardrobe/preview.js)、[地图目标](../src/world/locations.js)、[图标与头像](../src/features/wardrobe/art.js)、[样式](../src/styles/wardrobe.css) |
-| 声音与对话 | [音色和音节](../src/audio/synthesis.js)、[事件和播放](../src/audio/voice.js)、[重听](../src/features/dialogue/line.js) | [设置与试听](../src/ui/settings.js)、[动作顺序](../src/characters/motion.js)、[合成测试](../tests/unit/voice.test.js)、[配乐与朗读测试](../tests/unit/audio.test.js) |
+| 声音与对话 | [内置配音](../src/audio/studio.js)、[音色和音节](../src/audio/synthesis.js)、[事件和播放](../src/audio/voice.js)、[重听](../src/features/dialogue/line.js) | [设置与试听](../src/ui/settings.js)、[动作顺序](../src/characters/motion.js)、[合成测试](../tests/unit/voice.test.js)、[配音测试](../tests/unit/studio.test.js)、[配乐与朗读测试](../tests/unit/audio.test.js) |
 | 界面、图标和设置 | [页面结构](../index.html)、[界面逻辑](../src/ui/)、[样式入口](../src/styles/index.css) | 按钮与对话框通过元素 ID 绑定，改名时检查事件监听、样式和浏览器测试 |
 
 ## 手柄、双人探索与全屏
@@ -82,7 +91,17 @@ flowchart TD
 - 主循环在省电模式的帧率限制前调用 `pads.poll(now)`。手柄按连接顺序分配，按键在按下边沿触发，摇杆用圆形死区。弹窗内方向键或左摇杆选择控件，左、右可切换下拉选项。失焦清除移动和按键状态，回到页面时忽略仍按住的按钮。
 - `setP2()` 在单人跟随与双人输入间切换。单手柄加入 P2 后由键鼠或触屏控制布布，双手柄保持已加入玩家的设备分配。室外由两套 `createPlayerBody()` 驱动，室内使用两组独立的运动状态。每个物理步由 `walkPair()` 处理两人接触和 10 米水平活动范围，再按实际位移修正步速。攀爬时保留抓握位置。镜头根据两人相对方向、屏幕比例和高度差调整距离。
 - 两人各自发现地点和拾取，`interaction(state, actor)` 按发起者的位置判断互动，共享主线、背包、所在房间和航行。救援前加入 P2 会使用一二的分身，星贝岛上的泡泡仍保留，只有完成救援才写入 `rescued`。救援后退出 P2 恢复跟随。
+- 退出 P2 后，[同行路线](../src/features/rescue/companion.js)为一二独立选取短途目的地，探测障碍、岸线和坡度。距离超过约 4.8 米时追向布布，受阻时沿最近可达的路径点绕行，回到约 2.3 米处后停步。两岛、房间和传送区域共用 `createRoute()`，各自处理碰撞、房门和攀登等特殊状态。
 - [全屏模块](../src/ui/fullscreen.js)对文档根元素请求全屏，保证画布、状态栏和弹窗同时可见。按钮、F11 和探索中的手柄方向键右共用切换逻辑。点击按钮后将焦点移回画布，F11 保留面板焦点。监听浏览器的全屏状态变化来更新图标、无障碍标签和画面尺寸。浏览器要求用户激活时，手柄操作会提示点击或按键。
+
+## 从野外采集到商店结算
+
+1. 键盘 **X**、手柄 **X** 和触屏共用 [field.js](../src/features/trade/field.js)。按玩家位置选定目标，落果优先于有工具可捕的动物，其次是植物、缺少工具的动物提示。手柄保留门口、码头和对话等原有交互优先级。同帧两人按 X 时，如果第一人已经进屋、登船、打开面板或完成救援，第二次按键不会反向触发场景切换。采集和捕捉在执行时再次检查距离、角色状态和目标身份，防止两人获得同一份物品。
+2. [植株索引](../src/features/trade/plants.js)在每个 4 米方格内为每种可采花草选取至多一株。主岛野花会避开房屋、矿口和手柄互动区。两人附近的闪光标记合并绘制。摘取时只把该实例移到地面下，保留风动着色器所需的非零坐标轴，45 秒后复位。[小蘑菇](../src/features/trade/mushrooms.js)有 16 处生长区，每区 4 个点按存档种子打乱，采后隐藏，90 秒后轮换到下一点。大型景观蘑菇和普通草木保留原有碰撞和图鉴功能。
+3. [苹果树](../src/features/trade/harvest.js)按单棵计数。每次手摘减一，`setAppleStock()` 在远近两种细节下同步隐藏对应的果实组。冲撞比较角色移动距离、速度和高度差，按剩余数生成可以弹跳的落果。树空后 90 秒恢复。落果存在 45 秒，不写入存档。
+4. 捕捉按物种和场景中的个体编号索引，使用当帧位置与昼夜状态。工具从已领取的委托推导，按物种自动选择，两名玩家可同时用不同的工具。成功后隐藏对应模型或萤火虫粒子并保存冷却。渔舍只在收线得分增加时入包，暂停、重绘或打开游戏不会重复入账。
+5. 物种与图鉴共用 ID。收获会同时写入持有量、累计收获量和图鉴。委托按累计量、售出量、捡果数及已保存的探索进度判断，领取前校验前置任务和完成条件。购买、出售和兑换在界面确认后由账本再次检查数量、余额和升级状态。金币只用整数，售价加成按每份向上取整。
+6. 每次交易和收获都走同一个保存回调。蜂蜜余额用累计收集量减去已兑换罐数，兑换不改变地图拾取、矿场奖励、首胜星级、救援和传送资格。商店入口从随身背包和风铃镇苹果摊共用同一个页面。
 
 ## 探索图鉴如何收录
 
@@ -143,21 +162,25 @@ flowchart TD
 
 ## 两只小熊如何共用模型与穿搭
 
-[角色骨架](../src/characters/bears.js)用同一套关节构造一二和布布。世界坐标、朝向、碰撞和同伴路线由 `play.js` 和 `quest.js` 管理。[动作模块](../src/characters/motion.js)只改变骨架内部的关节、表情和特效。行走、跳跃、游泳、乘船和被困会接管普通动作。获救后，点头像触发的动作也会传给自动跟随的一二。P2 控制时，两人可以独立做动作。
+[角色骨架](../src/characters/bears.js)与用户提供的 `12bb` 项目 `17c8bbf` 同步，使用新版头身比例、下巴曲面、轮廓线与绒面材质。`createWorldBear()` 保留原世界缩放和外层碰撞坐标。世界坐标、朝向、碰撞和同伴路线由 `play.js` 和 `quest.js` 管理。[动作模块](../src/characters/motion.js)只改变骨架内部的关节、表情和特效。行走、跳跃、游泳、乘船和被困会接管普通动作。获救后，点头像触发的动作也会传给自动跟随的一二。P2 控制时，两人可以独立做动作。
 
 眼睛、圆腮红和嘴型按脸部曲面定位。眼睛在睁眼、笑眼、眯眼和睡眼中切换，求助表情会隐藏另两种嘴型。[几何工具](../src/characters/geometry.js)让描边复用原网格，按整只小熊的比例控制线宽。坐下时躯干变短，颈部抵消这次缩放，头和头饰保持原比例。
 
 [角色配置](../src/characters/looks.js)中的 `bearColors` 供三维模型、头像和井下两位矿工共用。`facePaths` 提供[头像与动作图标](../src/features/wardrobe/art.js)和[井下矿工](../src/features/mining/miner.js)共用的二维脸部轮廓、表情与眼镜。
 
 1. [位置配置](../src/world/locations.js)中的 `boutique` 分别定义传送落点、店面中心和房主位置。地图和任务面板仅在星贝岛提供入口。救援交互优先，和房主交谈不会消耗蜂蜜或修改救援状态。
-2. 进屋时，[穿搭校验](../src/features/wardrobe/outfits.js)逐项复制 `state.looks`。预览用独立的三维角色，首次进入时创建并复用渲染器。双人动作共享起始时间，贴贴使用固定的左右站位。合照将室内 SVG 与当前渲染帧绘入同一张 PNG。
-3. [服饰模块](../src/characters/wardrobe.js)按变化部位重建几何体，每帧更新关节后和单独换装时都调用 `fitWardrobe()`，按坐姿调整衣袖和双脚的位置。坐下或比心时挎包移到身侧。确认时 `controls.dress()` 同步两只世界角色，再刷新头像并保存。返回岛上或重新下井时，井下两位矿工也读取已确认的搭配。取消试衣直接丢弃副本。
+2. 进屋时，[穿搭校验](../src/features/wardrobe/outfits.js)逐项复制 `state.looks`。预览用独立的三维角色，首次进入时创建并复用渲染器。试衣镜的 18 个动作分两页，岛上原有的 7 个可选动作保持不变。贴贴、击掌和牵手共享起始时间，`turnBear()` 绕两人中点一起旋转。合照将室内 SVG 与当前渲染帧绘入同一张 PNG。
+3. [服饰模块](../src/characters/wardrobe.js)按变化部位重建几何体，六套主题装展开为既有的三组款式和颜色。旧款下标保持不变。每帧更新关节后和单独换装时都调用 `fitWardrobe()`，按坐姿调整衣袖和双脚的位置。坐下或比心时挎包移到身侧。确认时 `controls.dress()` 同步两只世界角色，再刷新头像并保存。返回岛上或重新下井时，井下两位矿工也读取已确认的搭配。取消试衣直接丢弃副本。
 
-## 拟声、朗读和混音
+## 角色配音、拟声、朗读和混音
+
+[配音生成脚本](../scripts/island-voices.js)在断网 Chrome 中调用 `12bb` 录音棚（声音版本 `39753d1`），复用六步合成、音高修正、句间停顿和响度处理，生成 [28 段 24 kHz 单声道 μ-law WAV 与台词清单](../src/audio/studio/)。主线共用 [story.js](../src/audio/story.js) 的四段台词。ZipVoice-Distill（Han Zhu 等，k2-fsa）使用的 Emilia 预训练权重按 `12bb/public/zipvoice/THIRD-PARTY.md` 标注为 CC BY-NC，需署名、限非商业使用。游戏无需模型权重和原始参考录音。
+
+[studio.js](../src/audio/studio.js)由 Vite 内联 WAV，首次播放时解码，随后使用混音器缓存。开启中文朗读后，主线仅在说话者与屏幕文字都匹配时使用录音，避免任务要求变动后仍播旧台词。其他对话继续用设备本地朗读或拟声。互唤、采蜜、出航和动作短句由角色声音开关控制。首次野外收获新物种时按操作者播放短句，两人共用 4 秒间隔，已有角色声音时跳过。
 
 [合成器](../src/audio/synthesis.js)用 JavaScript 生成 24 kHz 单声道波形。每个音节按时间改变音高、口型和响度，将声门脉冲和气流噪声送入四组共振峰滤波器。布布和一二有各自的基频、声道长度参数、发声速度和气声比例。
 
-本轮分析了用户提供的 `12bb/assets/一二布布声音/` 下的 `bubu_self_introduction.wav` 和 `yier_self_introduction.wav`，参考基频、共振峰和气声调整两套参数。布布和一二的基频中心分别为 285 Hz 和 365 Hz。早期音高参考来自 [BoxAudio-0](https://github.com/Boxjod/box2audio-0) 的同名样本。样本仅用于分析，无法确认是否为官方配音。游戏内的拟声音节均由代码合成。
+调音时使用了用户提供的 `12bb/assets/一二布布声音/` 下的 `bubu_self_introduction.wav` 和 `yier_self_introduction.wav`，参考基频、共振峰和气声调整两套参数。布布和一二的基频中心分别为 285 Hz 和 365 Hz。早期音高参考来自 [BoxAudio-0](https://github.com/Boxjod/box2audio-0) 的同名样本。第三方样本仅用于分析。游戏内的拟声音节均由代码合成。
 
 [播放控制器](../src/audio/voice.js)在首次按键或触摸时激活 Web Audio，短音按角色、动作和变体缓存。双人动作和重逢依次播放。起跳由脚下的蹬地声和轻呼气组成，距离上次起跳至少 3.4 秒且无人发声时才会播放呼气。[混音器](../src/audio/mixer.js)分别管理角色、音乐和环境音效。在角色发声期间压低其他声道，结束后平滑恢复。
 
@@ -165,7 +188,7 @@ flowchart TD
 
 [配乐](../src/audio/score.js)按音频时钟提前排程，用钢琴、竖琴、钟琴和低音合成原创 6/8 拍旋律。下雨、入夜、进屋和下井会改变速度或配器。[环境声与音效](../src/audio/effects.js)按岸线距离和天气混合风、雨、海浪，按实际移动距离和地面材质触发脚步。
 
-[对话控件](../src/features/dialogue/line.js)统一触发台词与重听。[本地朗读](../src/audio/dialogue.js)只选 `localService === true` 的中文语音，优先增强声线，按六个角色的偏好、句意和标点调整语速与音高。没有可用语音、启动超时、报错或关闭朗读时，按角色和台词节奏合成拟声。切换台词、离开或隐藏页面会取消旧语音。拟声以波形能量驱动口型，设备朗读使用词边界事件校准口型，缺少边界事件时随语速估算。
+[对话控件](../src/features/dialogue/line.js)统一触发台词与重听。[本地朗读](../src/audio/dialogue.js)只选 `localService === true` 的中文语音，优先增强声线，按六个角色的偏好、句意和标点调整语速与音高。没有可用语音、启动超时、报错或关闭朗读时，按角色和台词节奏合成拟声。切换台词、离开或隐藏页面会取消旧语音。`voice.speaking(actor)` 只返回当前角色的口型幅度。内置配音和拟声使用正在播放的波形能量，设备朗读按词边界事件校准，缺少边界事件时随语速估算。世界和试衣镜在每帧姿态计算后调用 [articulate()](../src/characters/speech.js)，保留求助、打盹和嘟嘴表情。
 
 ## 矿场如何结算
 
@@ -195,6 +218,7 @@ flowchart TD
 | 数据 | 保存方式与恢复规则 |
 | --- | --- |
 | `got`、`seen` | 运行时为集合，保存时转为数组。读档过滤无效下标并去重，风铃草甸（下标 0）默认已发现。 |
+| `bag` | 金币、已兑换罐数、持有物与累计收获、香草饵次数、已领和追踪的委托、采集与捕捉的到期时间。`appleStock` 只保存还剩 1 或 2 个果实的树，空树依靠冷却时间恢复。`seed` 与 `mushroomTurns` 保存蘑菇分布和轮次。旧档没有背包时从空背包开始，工具从已达成并领取的委托恢复。落果和挥网动画仅存在于当前场景。 |
 | `mineHoney`、`mineBest`、`endlessBest` | 共用矿场累计奖励，经典与无尽分别保存最高层。旧存档的无尽纪录为 0。再次下井从第一层开始。 |
 | `roomBest` | 按房间 ID 或 `boutique` 记录最佳星级。旧档默认为空对象，读档时先过滤未知地点与非法星级，再检查出航条件。 |
 | `roomEndless` | 十个房间分开记录最高通过轮数，只读取正安全整数。失效的地点、星级和无尽成绩分别过滤。 |
@@ -204,7 +228,7 @@ flowchart TD
 | `looks.bubu`、`looks.yier` | 每只按服装、头饰、配饰保存三组 `[款式下标, 颜色下标]`。旧存档采用[默认造型](../src/characters/looks.js)，损坏的款式或颜色单独回退。试穿、动作和旋转角度不保存。 |
 | `night`、`quality`、`tipsOpt` | 分别控制夜景、省电模式和操作提示。 |
 | `weather` | 仅保存 `auto`、`sunny`、`cloudy`、`rain` 或 `mist`。缺失或无效时回退到自动。自动模式重载后从晴天开始，不保存阶段时长、风量、湿度或动物位置。 |
-| `voices`、`narration`、`music`、`effects` | 分别控制角色声音、本地朗读、背景音乐、环境与音效。仅接受布尔值，默认开启。若旧档关闭角色声音且没有单独的音乐或音效设置，相应声道默认静音。 |
+| `voices`、`narration`、`music`、`effects` | 分别控制角色声音、中文朗读（含主线配音）、背景音乐、环境与音效。仅接受布尔值，默认开启。若旧档关闭角色声音且没有单独的音乐或音效设置，相应声道默认静音。 |
 | 手柄分配、P2、全屏、房间、攀爬、体力、角色与道具位置、`sailing`、`target`、`tracking`、本次抓钩状态 | 不写入存档。加载时依所在区域确定出生位置，并根据主线进度重新计算指引。 |
 
 **扩建地图时注意旧存档。** `places` 和 `honeySpots` 的下标已经写入存档。新增条目优先追加，重排或删除前先设计下标迁移。即使只追加一个蜂蜜点，门槛也会从 24 变成 25，原有 24 罐的玩家可能在读档时失去获救标记。改动前先确定旧玩家的解锁规则，并用已通关的旧记录做回归测试。
@@ -213,7 +237,7 @@ flowchart TD
 
 [部署配置](../wrangler.jsonc) 将 Cloudflare Workers 的静态资源目录设为 `./dist`。`pnpm run deploy:check` 和 `pnpm run deploy:cf` 都先执行 `pnpm run build`，构建成功后才调用 Wrangler。前者只做本地预检，后者将游戏发布到 `bubu-island` 的公开 `workers.dev` 地址，关闭了每个版本单独的预览网址。
 
-[Vite 配置](../vite.config.js) 将 Three.js、cannon-es、两者的许可声明、游戏逻辑、样式和图标放入同一份 `dist/index.html`。Cloudflare 只分发静态内容。读写存档仍由浏览器完成，使用同一浏览器和同一线上地址更新版本时，游戏沿用原存档键。
+[Vite 配置](../vite.config.js) 将 Three.js、cannon-es、两者的许可声明、角色和声音来源、内置配音、游戏逻辑、样式和图标放入同一份 `dist/index.html`。Cloudflare 只分发静态内容。读写存档仍由浏览器完成，使用同一浏览器和同一线上地址更新版本时，游戏沿用原存档键。
 
 ## 常见迭代与验证
 

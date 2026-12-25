@@ -26,3 +26,15 @@ export function randomLook() {
     return [item, Math.floor(Math.random() * palette.length)];
   });
 }
+
+export const sets = [
+  { name: '樱花祭', items: [6, 6, 6] },
+  { name: '晚安云朵', items: [7, 7, 7] },
+  { name: '棒球小将', items: [8, 8, 8] },
+  { name: '小侦探', items: [9, 9, 9] },
+  { name: '面包师', items: [10, 10, 10] },
+  { name: '星月精灵', items: [11, 11, 11] },
+];
+export const currentSet = (choices) =>
+  sets.findIndex(({ items }) => items.every((id, k) => id === choices[k][0]));
+export const wearSet = ({ items }) => items.map((id, k) => [id, colors[k][id]]);

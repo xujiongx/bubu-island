@@ -39,6 +39,15 @@ export async function realms(p, { loadIsland, reloadGame, connectPads }) {
   await p.locator('.pin').filter({ hasText: '花市' }).click();
   await p.click('#walk');
   assert.equal(await p.evaluate(() => window.__game.state.target), 'market');
+  await p.evaluate(() => {
+    const { game, controls } = window.__game;
+    game.bear.root.position.set(-12.5, 0, -2.35);
+    controls.frame(0.05, 0);
+  });
+  await press('f');
+  await p.waitForSelector('#satchel[open] [data-page=store][aria-pressed=true]');
+  assert.equal(await p.evaluate(() => window.__game.state.bells), 0);
+  await press('Escape');
   for (const [x, z] of [
     [-6, 2.6],
     [0, -8],

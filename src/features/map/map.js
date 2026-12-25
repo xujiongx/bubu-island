@@ -318,14 +318,15 @@ export function maps(blocks, state, travel, close, scenery) {
             ? '已登顶'
             : '海拔 ' + Math.round(state.y) + ' 米'
           : state.seen.size + ' / ' + places.length;
-    $('collection').title = honeySources(state);
+    $('collection').title = '累计收集 · ' + honeySources(state);
     $('collection').textContent =
-      honeyTotal(state) > honeySpots.length
+      (state.bag.exchanged ? '累计 ' : '') +
+      (honeyTotal(state) > honeySpots.length
         ? honeyTotal(state) + ' 罐'
-        : honeyTotal(state) + ' / ' + honeySpots.length;
+        : honeyTotal(state) + ' / ' + honeySpots.length);
     dock.text = ready(state)
       ? '前往栈桥尽头，乘船去星贝岛。'
-      : `拾取、挖矿或玩房间小游戏攒够 ${honeySpots.length} 罐蜂蜜，就能乘船去救一二宝。`;
+      : `拾取、挖矿或玩房间小游戏累计获得 ${honeySpots.length} 罐蜂蜜，就能乘船去救一二宝。`;
     clearing.name = state.rescued ? '星贝传送阵' : friend.name;
     clearing.text = state.rescued
       ? '星星拱门下的传送阵已开启，可前往风铃镇和白松雪山。'

@@ -148,8 +148,7 @@ const wake = new RingGeometry(0.94, 1, 32).rotateX(-PI / 2);
 function paddle(m, flock, rand) {
   const p = m.position,
     target = p.clone(),
-    index = flock.length,
-    leader = flock[index - 1];
+    index = flock.length;
   const ripple = new Mesh(
     wake,
     new MeshBasicMaterial({ color: 0xddffff, transparent: true, depthWrite: false }),
@@ -160,6 +159,10 @@ function paddle(m, flock, rand) {
     speed = 0,
     rest = 0;
   return (t, dt, player, weather) => {
+    // Each chick follows the nearest remaining bird ahead of it.
+    let ahead = index - 1;
+    while (ahead >= 0 && flock[ahead].userData.captured) ahead--;
+    const leader = flock[ahead];
     const scared = distance(player, p) < 3.1;
     const sleep = !scared && weather.night > 0.55;
     wait -= dt;
@@ -175,7 +178,7 @@ function paddle(m, flock, rand) {
       wait = 2 + rand() * 3;
     }
     // Maintain following distance in the brood. Avoid overtaking at tight turns.
-    const gap = leader && !scared ? (index === 1 ? 0.93 : 0.71) - 0.09 * weather.rain : 0;
+    const gap = leader && !scared ? (ahead === 0 ? 0.93 : 0.71) - 0.09 * weather.rain : 0;
     const d = distance(p, target);
     const pace = scared ? 2.76 : leader ? 2.14 : sleep ? 0 : 1.04 + weather.wind * 0.25;
     speed = ease(speed, Math.min(pace, Math.max(0, d - gap) * 2.6), 6, dt);
@@ -185,6 +188,7 @@ function paddle(m, flock, rand) {
       p.z += dt * cos(m.rotation.y) * speed;
     }
     for (const other of flock) {
+      if (other.userData.captured) continue;
       const r = distance(p, other.position);
       const overlap = (!index || other === flock[0] ? 0.85 : 0.61) - r;
       if (overlap > 0 && r > 0) {
@@ -327,7 +331,7 @@ export function wildlife(scene, blocks = [], flowers = []) {
     last = t;
     for (const entry of list) {
       const { m, x, z, tick, range } = entry;
-      m.visible = (player.x - x) ** 2 + (player.z - z) ** 2 < range * range;
+      m.visible = !m.userData.captured && (player.x - x) ** 2 + (player.z - z) ** 2 < range * range;
       if (!m.visible || (!dt && m.userData.action)) continue;
       entry.clock += dt;
       tick(entry.clock, dt, player, weather);

@@ -154,12 +154,8 @@
   transform: rotate(-9deg);
   filter: drop-shadow(0 2px 0 #9e5e2a40);
 }
-#loot small {
-  color: #946b40;
-  font-size: 16px;
-}
 #total {
-  font-size: 18px;
+  font-size: 15px;
 }
 #objective {
   font-size: 15px;
@@ -176,12 +172,6 @@
   height: 6px;
   transform: rotate(-45deg);
   margin-left: 1px;
-}
-#loot.overflow small {
-  display: none;
-}
-#loot.overflow #total {
-  font-size: 15px;
 }
 
 #tools {
@@ -661,11 +651,11 @@
   }
 }
 @media (min-width: 761px) and (min-height: 480px) {
-  #climbHint.gripping {
+  #worldActions:has(#climbHint.gripping:not([hidden])) {
     top: 14vh;
     bottom: auto;
   }
-  #climbHint.gripping:not([hidden]) ~ #toast {
+  #worldActions:has(#climbHint.gripping:not([hidden])) ~ #toast {
     top: calc(14vh + 58px);
   }
 }
@@ -673,5 +663,160 @@
   #tools {
     gap: 6px;
     transform: scale(0.66);
+  }
+}
+#pockets {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 0 4px;
+}
+#bagButton,
+#pockets #journal {
+  margin: 0;
+  border-radius: 28px;
+  border: 3px solid #fffdf0;
+  box-shadow: var(--shadow);
+  background: linear-gradient(#fffef0, #ffefc2);
+  color: #385d46;
+  padding: 4px 11px 4px 6px;
+  gap: 5px;
+  font-size: 15px;
+}
+#pockets svg {
+  width: 30px;
+  height: 30px;
+}
+#bagButton svg:nth-of-type(2) {
+  width: 21px;
+  height: 21px;
+  margin-left: 2px;
+}
+#coins {
+  color: #8e501b;
+  max-width: 66px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#bagButton i {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  border: 2px solid ivory;
+  background: #ed683a;
+  border-radius: 50%;
+}
+#commission {
+  margin: 10px 0 0 5px;
+  padding: 4px 10px 4px 6px;
+  font-size: 14px;
+  gap: 7px;
+  color: #fffae2;
+  background: #214c40df;
+  border: 2px solid #fff7d6ed;
+  box-shadow: var(--shadow);
+  border-radius: 24px;
+}
+#commission svg {
+  width: 25px;
+  height: 25px;
+}
+#commission b {
+  color: #ffde83;
+  margin-left: 3px;
+}
+#commission.ready b {
+  color: #85431c;
+  background: #ffdf75;
+  border-radius: 16px;
+  padding: 2px 8px;
+}
+#tasksLink {
+  margin: 12px auto 0;
+  font-size: 15px;
+  color: #256a55;
+  background: #dcefc9;
+  padding: 8px 14px;
+  border-radius: 22px;
+}
+#worldActions #climbHint {
+  position: static;
+  transform: none;
+  margin: 0;
+}
+#worldActions {
+  width: max-content;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 93vw;
+  gap: 10px;
+}
+#worldActions #gather {
+  color: #fffde5;
+  background: linear-gradient(#459973, #216257);
+  border: 3px solid #fffad9;
+  box-shadow: 0 4px #244c40, 0 7px 14px #34241550;
+}
+#worldActions #gather.animal {
+  background: linear-gradient(#577ba7, #35477a);
+  box-shadow: 0 4px #213656, 0 7px 14px #34241550;
+}
+#worldActions #gather.missing {
+  background: #484258db;
+  font-size: 0.87em;
+}
+#hud.pad #worldActions kbd {
+  white-space: nowrap;
+}
+@media (max-width: 760px), (max-height: 530px) {
+  #pockets {
+    margin-top: 8px;
+  }
+  #commission {
+    margin-top: 7px;
+  }
+  #identity #loot {
+    margin-top: 12px;
+  }
+  #worldActions {
+    gap: 8px;
+    font-size: 14px;
+  }
+  #worldActions button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 530px) {
+  #pointer {
+    top: calc(192px + env(safe-area-inset-top));
+  }
+  #toast {
+    top: max(33%, calc(237px + env(safe-area-inset-top)));
+  }
+  #worldActions {
+    max-width: 95vw;
+  }
+  #pockets #journal,
+  #bagButton {
+    padding-right: 8px;
+    font-size: 15px;
+    gap: 4px;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  #commission {
+    display: none;
+  }
+  #identity #loot {
+    margin-top: 10px;
+  }
+}
+@media (min-width: 531px) and (max-width: 760px), (pointer: coarse) and (min-width: 531px) {
+  #worldActions {
+    max-width: calc(100vw - 324px);
+  }
+  #worldActions #climbHint {
+    padding: 7px 10px;
   }
 }

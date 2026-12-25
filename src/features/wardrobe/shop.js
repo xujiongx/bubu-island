@@ -1,8 +1,8 @@
 import { speakLine } from '../dialogue/line.js';
 import { labels, palette, colors, defaultLooks } from '../../characters/looks.js';
-import { names } from '../../characters/motion.js';
-import { icon, portrait, lookArt, actionArt, updatePortraits } from './art.js';
-import { actors, swatches, copyLooks, randomLook } from './outfits.js';
+import { names, pairMoves } from '../../characters/motion.js';
+import { icon, portrait, lookArt, setArt, actionArt, updatePortraits } from './art.js';
+import { actors, swatches, copyLooks, randomLook, sets, currentSet, wearSet } from './outfits.js';
 import { createPreview } from './preview.js';
 import { commissions, mismatch, orderStars } from './orders.js';
 import { savePhoto } from '../../ui/hud.js';
@@ -40,7 +40,8 @@ const template = `
       <div id="orderItems"></div>
     </section>
     <div id="motionBar"><button id="syncMotion" aria-pressed="true" title="两只小熊同步做动作"><i></i>同步</button>
-      <div id="motions" role="group" aria-label="动作与表情"></div></div>
+      <div id="motions" role="group" aria-label="动作与表情"></div>
+      <button id="moreMotions" aria-label="切换动作页" aria-controls="motions"></button></div>
   </div>
   <div id="closet">
     <div class="closetTitle"><h2 id="closetName">今日穿搭</h2>
@@ -48,9 +49,10 @@ const template = `
       <button id="cancelLooks" title="取消换装 (Esc)" aria-label="取消换装">${icon('close')}</button>
     </div>
     <div id="actors" role="group" aria-label="选择小熊"></div>
-    <div id="slots" role="group" aria-label="类别"></div>
+    <div class="styleTabs"><div id="slots" role="group" aria-label="类别"></div>
+      <button id="moreStyles" aria-label="切换款式页" aria-controls="styles"></button></div>
     <div id="styles" role="group" aria-label="款式"></div>
-    <div class="colors"><span>配色</span><div id="swatches" role="group" aria-label="配色"></div></div>
+    <div class="colors"><span id="colorTitle">配色</span><div id="swatches" role="group" aria-label="配色"></div></div>
     <div class="closetActions"><button id="resetLook">${icon('reset')}还原</button>
       <button id="wearLooks">${icon('check')}<span>确认穿上</span></button></div>
   </div>
@@ -78,15 +80,19 @@ export function createShop(state, controls, save, notify, close, voice, won) {
   $('atelier').src = interior;
   let preview, draft, who, slot, sync, tip;
   let orders, mistakes, step;
+  const setTab = labels.length, styleCount = 6, motionCount = 9;
+  let styleOffset = 0, motionOffset = 0;
   const submit = $('wearLooks').querySelector('span');
   const bears = options('actors', ['一二', '布布'], select, (name, i) => portrait(i === 1) + name);
-  const tabs = options('slots', ['服装', '头饰', '配饰'], (i) => {
+  const tabs = options('slots', ['服装', '头饰', '配饰', '套装'], (i) => {
     slot = i;
-    render();
+    showWorn();
   });
-  const items = options('styles', labels[0], (i) => {
+  const items = options('styles', labels[0].slice(0, styleCount), (index) => {
     const current = draft[actors[who]];
-    if (current[slot][0] !== i) current[slot] = [i, colors[slot][i]];
+    const i = index + styleOffset;
+    if (slot === setTab) draft[actors[who]] = wearSet(sets[index]);
+    else if (current[slot][0] !== i) current[slot] = [i, colors[slot][i]];
     change();
   });
   const paints = options(
@@ -102,37 +108,67 @@ export function createShop(state, controls, save, notify, close, voice, won) {
     el.title = swatches[i];
     el.style.backgroundColor = palette[i];
   });
-  const motions = options(
-    'motions',
-    names,
-    (id) => {
-      preview.act(who, id, sync);
-      voice.gesture(id, actors[who], sync || id === 7 ? id : 0);
-      mark(motions, id);
-    },
-    (name, i) => actionArt(i) + name,
-  );
+  const motions = options('motions', names.slice(0, motionCount), (i) => {
+    const id = i + motionOffset;
+    if (pairMoves.has(id)) sync = true;
+    preview.act(who, id, sync);
+    voice.gesture(id, actors[who], sync ? id : 0);
+    renderMotions();
+  });
+  function renderMotions() {
+    $('syncMotion').setAttribute('aria-pressed', String(sync));
+    $('moreMotions').innerHTML = '<b>›</b>' + (motionOffset ? '2/2' : '1/2');
+    mark(motions, preview.motion(who) - motionOffset);
+    motions.forEach((button, index) => {
+      const id = index + motionOffset;
+      button.innerHTML = actionArt(id) + names[id];
+      button.title = names[id];
+      button.setAttribute('aria-label', names[id]);
+    });
+  }
+  $('moreMotions').onclick = () => {
+    motionOffset = motionOffset ? 0 : motionCount;
+    renderMotions();
+  };
+  $('moreStyles').onclick = () => {
+    styleOffset = styleOffset ? 0 : styleCount;
+    render();
+  };
   function select(i) {
     who = i;
+    motionOffset = preview.motion(who) < motionCount ? 0 : motionCount;
+    renderMotions();
+    showWorn();
+  }
+  function showWorn() {
+    const item = draft[actors[who]][slot]?.[0] ?? 0;
+    styleOffset = item < styleCount ? 0 : styleCount;
     render();
   }
   function change() {
     voice.sfx('switch');
     preview.dress(who, draft[actors[who]]);
-    render();
+    showWorn();
   }
   function render() {
-    const [item, color] = draft[actors[who]][slot];
+    const look = draft[actors[who]], preset = slot === setTab;
+    const [item, color] = preset ? [currentSet(look), -1] : look[slot];
     mark(bears, who);
     mark(tabs, slot);
-    mark(items, item);
-    mark(motions, preview.motion(who));
+    mark(items, item - styleOffset);
     mark(paints, item ? color : -1);
-    paints.forEach((button) => (button.disabled = !item));
-    items.forEach((button, i) => {
-      const name = labels[slot][i];
-      const art =
-        !slot && !i ? portrait(!!who) : lookArt(slot, i, palette[i === item ? color : colors[slot][i]]);
+    tabs[setTab].hidden = !!orders;
+    $('moreStyles').hidden = preset || !!orders;
+    $('moreStyles').textContent = styleOffset ? '2/2 ›' : '1/2 ›';
+    $('swatches').hidden = preset;
+    $('colorTitle').textContent = preset ? '选好套装后，可在各分类中调整配色' : '配色';
+    paints.forEach((button) => (button.disabled = preset || !item));
+    items.forEach((button, index) => {
+      const i = index + styleOffset;
+      const name = preset ? sets[i].name : labels[slot][i];
+      const art = preset
+        ? setArt(!!who, sets[i].items[0], palette[colors[0][sets[i].items[0]]])
+        : !slot && !i ? portrait(!!who) : lookArt(slot, i, palette[i === item ? color : colors[slot][i]]);
       button.innerHTML = art + name + (i === item ? icon('check') : '');
       button.setAttribute('aria-label', name);
     });
@@ -210,8 +246,7 @@ export function createShop(state, controls, save, notify, close, voice, won) {
     $('cancelLooks').setAttribute('aria-label', challenge ? '退出委托' : '取消换装');
     slot = 0;
     sync = true;
-    $('syncMotion').setAttribute('aria-pressed', 'true');
-    preview ??= createPreview($('previewBears'), select);
+    preview ??= createPreview($('previewBears'), select, voice);
     preview.reset(draft);
     preview.resize(state.quality);
     if (challenge) return nextOrder();
@@ -250,11 +285,20 @@ export function createShop(state, controls, save, notify, close, voice, won) {
   };
   $('syncMotion').onclick = () => {
     sync = !sync;
-    $('syncMotion').setAttribute('aria-pressed', String(sync));
     if (sync) preview.act(who, preview.motion(who), true);
+    else if (pairMoves.has(preview.motion(who))) {
+      preview.act(who, 0, true);
+      motionOffset = 0;
+    }
+    renderMotions();
   };
   $('shuffleLook').onclick = () => {
-    draft[actors[who]] = randomLook();
+    const actor = actors[who];
+    if (slot === setTab) {
+      const worn = currentSet(draft[actor]);
+      const choices = sets.filter((_, i) => i !== worn);
+      draft[actor] = wearSet(choices[Math.floor(Math.random() * choices.length)]);
+    } else draft[actor] = randomLook();
     change();
   };
   $('resetLook').onclick = () => {

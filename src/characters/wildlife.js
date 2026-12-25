@@ -45,15 +45,16 @@ function part(parent, key, build) {
   return mesh;
 }
 
-function animal(name, pose) {
+function animal(species, name, pose) {
   const root = new THREE.Group();
   root.name = name;
+  root.userData.species = species;
   root.userData.update = pose;
   return root;
 }
 
 export function duck(baby = false) {
-  const root = animal(baby ? '小鸭' : '白鸭', (t, dip, paddle, rest) => {
+  const root = animal(baby ? 'duckling' : 'duck', baby ? '小鸭' : '白鸭', (t, dip, paddle, rest) => {
     body.position.y = 0.018 * sin(2.9 * t);
     body.rotation.x = 0.045 * sin(2.2 * t) + 0.25 * dip;
     body.rotation.z = (0.024 + 0.05 * paddle) * cos((baby ? 10 : 8) * t);
@@ -146,7 +147,7 @@ const fur = [
 export function rabbit(variant = 0) {
   const [base, light, pink] = fur[variant % fur.length];
   const ears = [];
-  const root = animal('草地兔', (t, hop, alert, rest) => {
+  const root = animal('rabbit', '草地兔', (t, hop, alert, rest) => {
     const sniff = Math.max(0, cos(1.35 * t)) ** 3 * (1 - alert) * (1 - hop) * (1 - rest);
     body.scale.y = 1 + 0.016 * sin(4.4 * t) - 0.23 * sniff + 0.11 * alert - 0.24 * rest;
     body.rotation.x = 0.38 * sniff + 0.36 * hop;
@@ -243,7 +244,7 @@ const wingColors = [
 export function butterfly(variant = 0) {
   const [tip, base, edge] = wingColors[variant % wingColors.length];
   const wings = [];
-  const root = animal('蝴蝶', (t, flight) => {
+  const root = animal('butterfly', '蝴蝶', (t, flight) => {
     const fold =
       (0.43 + 0.87 * sin(28 * t + sin(4 * t))) * flight + (1.27 + 0.12 * sin(3 * t)) * (1 - flight);
     body.rotation.z = 0.25 * cos(3 * t) * flight;
@@ -303,7 +304,7 @@ function gullWing() {
 
 export function gull() {
   const wings = [];
-  const root = animal('海鸥', (t, flap, rest) => {
+  const root = animal('gull', '海鸥', (t, flap, rest) => {
     const beat = 0.05 + 0.065 * cos(2 * t) + 0.57 * sin(12 * t) * flap;
     body.rotation.z = 0.06 * sin(1.47 * t);
     wings[0].rotation.y = -1.29 * rest;
