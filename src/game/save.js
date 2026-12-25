@@ -3,6 +3,8 @@ import { floors } from '../features/mining/levels.js';
 import { copyLooks } from '../features/wardrobe/outfits.js';
 import { ready, roomIds } from './progress.js';
 import { weatherNames } from '../world/weather.js';
+import { isRealm } from '../features/realms/routes.js';
+import { entries, infer } from '../features/guide/entries.js';
 
 const storageKey = 'bubu-windbell-v1';
 
@@ -15,6 +17,12 @@ export function loadState(storage) {
     mineBest: 0,
     endlessBest: 0,
     roomBest: {},
+    roomEndless: {},
+    realm: null,
+    bells: 0,
+    summited: false,
+    skiBest: 0,
+    guide: new Set(),
     onIsland: false,
     rescued: false,
     sailing: false,
@@ -53,12 +61,23 @@ export function loadState(storage) {
   for (const id of roomIds) {
     const stars = save.roomBest?.[id];
     if (Number.isInteger(stars) && stars >= 1 && stars <= 3) state.roomBest[id] = stars;
+    const rounds = save.roomEndless?.[id];
+    if (id !== 'boutique' && Number.isSafeInteger(rounds) && rounds > 0) state.roomEndless[id] = rounds;
   }
   if (ready(state)) {
     state.onIsland = save.onIsland === true;
     state.rescued = save.rescued === true;
+    if (state.rescued) {
+      if (state.onIsland && isRealm(save.realm)) state.realm = save.realm;
+      if (Number.isInteger(save.bells) && save.bells >= 0 && save.bells <= 7) state.bells = save.bells;
+      state.summited = save.summited === true;
+      if (Number.isSafeInteger(save.skiBest) && save.skiBest > 0) state.skiBest = save.skiBest;
+    }
     state.tracking = !state.rescued;
   }
+  const known = new Set(entries.map((e) => e.id));
+  if (Array.isArray(save.guide)) for (const id of save.guide) if (known.has(id)) state.guide.add(id);
+  for (const id of infer(state)) state.guide.add(id);
   // A muted legacy save should still be silent when the two new buses are introduced.
   if (save.voices === false) state.music = state.effects = false;
   for (const k of ['night', 'quality', 'tipsOpt', 'voices', 'music', 'effects', 'narration'])
@@ -89,6 +108,12 @@ export function saveState(state, storage) {
         mineBest,
         endlessBest: state.endlessBest,
         roomBest: state.roomBest,
+        roomEndless: state.roomEndless,
+        realm: state.realm,
+        bells: state.bells,
+        summited: state.summited,
+        skiBest: state.skiBest,
+        guide: [...state.guide],
       }),
     );
     return true;

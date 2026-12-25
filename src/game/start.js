@@ -17,6 +17,10 @@ import { createShop } from '../features/wardrobe/shop.js';
 import { showMission } from '../features/rescue/mission.js';
 import { notify, updateHoney, updateHud, photograph } from '../ui/hud.js';
 import { bindSettings } from '../ui/settings.js';
+import { createBook } from '../features/guide/book.js';
+import { createSki } from '../features/ski/ski.js';
+import { destinations } from '../features/realms/routes.js';
+import { visits } from '../features/realms/visits.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -27,6 +31,10 @@ export function startGame() {
     mission = $('mission'),
     gestures = $('gestures'),
     pastime = $('pastime'),
+    guidebook = $('guidebook'),
+    portal = $('portal'),
+    localChat = $('localChat'),
+    skiRoom = $('skiRoom'),
     mineRoom = $('mineRoom'),
     shopRoom = $('shopRoom');
   const panelOpen = () =>
@@ -36,6 +44,10 @@ export function startGame() {
     gestures.open ||
     mineRoom.open ||
     shopRoom.open ||
+    guidebook.open ||
+    portal.open ||
+    localChat.open ||
+    skiRoom.open ||
     pastime.open;
   const state = loadState();
   function save() {
@@ -45,7 +57,8 @@ export function startGame() {
   const game = createScene(canvas, state);
   const voice = createVoice(state.voices, state.music, state.effects, state.narration);
   const controls = play(game, state, notify, save, voice);
-  const map = maps(game.blocks, state, travel, close);
+  const book = createBook(state, game, save, voice);
+  const map = maps(game.blocks, state, travel, close, () => controls.scenery);
   const mineGame = mining(state, save, notify, close, voice);
   function won(id, stars) {
     const result = rewardRoom(state, id, stars);
@@ -58,7 +71,20 @@ export function startGame() {
         : '刷新星级纪录';
     return saved ? label : label + '（本次未能存档）';
   }
-  const activity = createPastimes({ voice, close, best: (id) => state.roomBest[id] ?? 0, won });
+  const ski = createSki({ state, voice, close, save });
+  const journey = visits(state, { voice, close, travel, notify, save });
+  const activity = createPastimes({
+    voice,
+    close,
+    record: (id) => state.roomEndless[id] ?? 0,
+    cleared(id, rounds) {
+      if (rounds <= (state.roomEndless[id] ?? 0)) return '';
+      state.roomEndless[id] = rounds;
+      return save() ? ' · 新纪录！' : ' · 新纪录未能存档';
+    },
+    best: (id) => state.roomBest[id] ?? 0,
+    won,
+  });
   const shop = createShop(state, controls, save, notify, close, voice, won);
   const minerLips = game.scene.getObjectByName('岩叔口型');
   const tailorLips = game.scene.getObjectByName('绒绒口型');
@@ -76,7 +102,11 @@ export function startGame() {
   });
   function close() {
     if (panelOpen()) voice.sfx('close');
-    if (mission.open) voice.stopTalk();
+    if (mission.open || localChat.open) voice.stopTalk();
+    if (localChat.open) localChat.close();
+    if (portal.open) portal.close();
+    if (guidebook.open) guidebook.close();
+    if (skiRoom.open) skiRoom.close();
     if (settings.open) settings.close();
     if (atlas.open) atlas.close();
     if (mission.open) mission.close();
@@ -89,7 +119,7 @@ export function startGame() {
   function travel(i) {
     controls.travel(i);
     voice.sfx('travel');
-    if (i !== 'mine') notify(({ harbor, landing, boutique }[i] ?? places[i]).name, 'pin');
+    if (i !== 'mine') notify(({ harbor, landing, boutique }[i] ?? destinations[i] ?? places[i]).name, 'pin');
     lastMap = -1000;
     dirty = true;
   }
@@ -112,13 +142,23 @@ export function startGame() {
     if (dialog === mission) showMission(state, { act, close, travel, voice });
     voice.sfx(dialog === atlas ? 'map' : 'open');
     dialog.showModal();
+    if (dialog === guidebook) book.show();
     $('toast').classList.remove('shown');
   }
   function act(second = false) {
     if (panelOpen() || document.hidden || state.sailing) return;
     release();
     const action = controls.interact(second === true);
-    if (action === 'mine') {
+    if (action) book.scan(performance.now(), null, true);
+    if (action === 'gate' || (state.realm && action)) {
+      $('toast').classList.remove('shown');
+      if (action === 'gate') journey.portal();
+      else if (action === 'ski' || action === 'summit') {
+        skiRoom.showModal();
+        ski.open();
+      } else journey.visit(action, second);
+      dirty = true;
+    } else if (action === 'mine') {
       mineGame.talk();
       dirty = true;
     } else if (action === 'boutique') {
@@ -143,6 +183,7 @@ export function startGame() {
     };
     $('gestureList').append(button);
   }
+  $('journal').onclick = () => open(guidebook);
   $('loot').onclick = () => open(mission);
   $('interact').onclick = () => act(!interaction(state) && state.p2);
   function playRoom() {
@@ -150,6 +191,7 @@ export function startGame() {
     close();
     $('toast').classList.remove('shown');
     activity.open(state.room.id);
+    book.scan(performance.now(), state.room.id);
   }
   $('roomPlay').onclick = playRoom;
   function resize() {
@@ -157,6 +199,7 @@ export function startGame() {
     mineGame.resize();
     shop.resize();
     if (pastime.open) activity.resize();
+    if (skiRoom.open) ski.resize();
     dirty = true;
   }
   const showWeather = bindSettings(state, {
@@ -174,7 +217,7 @@ export function startGame() {
     travel(0);
     close();
   };
-  for (const dialog of [atlas, settings, mission, gestures]) {
+  for (const dialog of [atlas, settings, mission, gestures, portal, localChat, guidebook]) {
     dialog.querySelectorAll('.close').forEach((button) => (button.onclick = close));
     dialog.oncancel = (e) => {
       e.preventDefault();
@@ -202,8 +245,15 @@ export function startGame() {
   window.addEventListener('resize', resize);
   const fullscreen = bindFullscreen(resize);
 
+  window.addEventListener('keyup', (e) => {
+    if (skiRoom.open) ski.key(e, false);
+  });
   function shortcut(e) {
     if (fullscreen(e)) return true;
+    if (skiRoom.open) {
+      ski.key(e, true);
+      return true;
+    }
     if (pastime.open) {
       activity.key(e);
       return true;
@@ -217,7 +267,7 @@ export function startGame() {
       mineGame.key(e);
       return true;
     }
-    const toggle = { KeyM: atlas, KeyJ: mission, KeyB: gestures, Escape: settings }[e.code];
+    const toggle = { KeyI: guidebook, KeyM: atlas, KeyJ: mission, KeyB: gestures, Escape: settings }[e.code];
     if (toggle) {
       e.preventDefault();
       if (!e.repeat) {
@@ -252,7 +302,8 @@ export function startGame() {
     state,
     shortcut,
     setP2: controls.setP2,
-    pairedMine: () => !!mineGame.dig?.p2,
+    pairedMine: () => !!mineGame.dig?.p2 || (skiRoom.open && ski.paired),
+    skiPads: (p1, p2) => ski.pads(p1, p2),
     onChange(info) {
       hints(info);
       dirty = true;
@@ -270,15 +321,22 @@ export function startGame() {
     if (shopRoom.open) shop.frame(now);
     if (mineRoom.open) mineGame.frame(now);
     if (pastime.open) activity.frame(now);
+    if (skiRoom.open) ski.frame(now);
     // Modal input and simulation have different lifetimes. Conversation locks controls,
     // while the speaking character and the world remain in motion behind the panel.
     const fitting = shopRoom.open && !$('fitting').hidden;
     const digging = mineRoom.open && !$('mineBoard').hidden;
-    const speaker =
-      shopRoom.open && !fitting ? boutique.owner : mineRoom.open && !digging ? mine.owner : null;
+    const speaker = localChat.open
+      ? journey.speaker
+      : shopRoom.open && !fitting
+        ? boutique.owner
+        : mineRoom.open && !digging
+          ? mine.owner
+          : null;
     const dialogue = mission.open || !!speaker;
     const paused = panelOpen() && !dialogue;
-    voice.update(state, game.weather, {
+    const climate = state.realm ? { night: state.night, rain: 0 } : game.weather;
+    voice.update(state, climate, {
       position: game.bear.root.position,
       partner: controls.partner,
       indoor: !!state.room || fitting,
@@ -294,6 +352,7 @@ export function startGame() {
       minerLips.scale.y = speaker === mine.owner ? 0.7 + voice.speaking() * 1.8 : 1;
       tailorLips.scale.y = speaker === boutique.owner ? 0.7 + voice.speaking() * 1.6 : 1;
       controls.frame(dt, +state.night, speaker, dialogue);
+      if (!paused) book.scan(now);
       if (now - lastMap >= 65 || dirty) {
         map.refresh();
         updateHud(state, controls.partner);
@@ -307,6 +366,7 @@ export function startGame() {
     tick(now);
     requestAnimationFrame(frame);
   }
-  if (import.meta.env.MODE === 'test') window.__game = { state, controls, game, map, mineGame, activity };
+  if (import.meta.env.MODE === 'test')
+    window.__game = { state, controls, game, map, mineGame, activity, ski };
   frame(performance.now());
 }

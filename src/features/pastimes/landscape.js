@@ -142,15 +142,16 @@ function light(p, r, t, cursor) {
   }
   rect(271, 95, 299, 69, 34, '#142c51d9', '#fdf3ce6e', 2);
   for (let i = 0; i < r.pattern.length; i++) {
-    const x = 421 + (i - (r.pattern.length - 1) / 2) * 53;
-    if (i < r.heard) star(x, 130, 19, '#ffda53');
+    const pitch = Math.min(53, 268 / r.pattern.length);
+    const x = 421 + (i - (r.pattern.length - 1) / 2) * pitch;
+    if (i < r.heard) star(x, 130, Math.min(19, pitch * 0.46), '#ffda53');
     else
       oval(
         x,
         130,
         12,
         12,
-        beam >= 0 && i === Math.floor((r.playback - 0.32) / 0.77) ? '#ffe777' : '#b9ddf262',
+        beam >= 0 && i === Math.floor((r.playback - 0.32) / r.beat) ? '#ffe777' : '#b9ddf262',
         '#c4ebef',
         2,
       );

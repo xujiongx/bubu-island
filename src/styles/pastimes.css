@@ -73,6 +73,50 @@
   width: 100%;
   aspect-ratio: 30/19;
 }
+#pastimeModes {
+  display: flex;
+  align-items: stretch;
+  position: absolute;
+  top: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 36px;
+  padding: 4px;
+  background: #fff7df;
+  border: 2px solid #fffef4;
+  box-shadow:
+    0 3px 0 #724122,
+    0 7px 20px #40201250;
+}
+#pastimeModes button {
+  min-width: 88px;
+  min-height: 38px;
+  padding: 5px 16px;
+  border-radius: 24px;
+  gap: 5px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+#pastimeModes button[aria-pressed='true'] {
+  background: #286951;
+  color: #fffef3;
+}
+#pastimeModes span {
+  font:
+    bold 26px/1 Arial,
+    sans-serif;
+  color: #a55e21;
+}
+#pastimeModes [aria-pressed='true'] span {
+  color: #ffde79;
+}
+#pastime[data-mode='endless'] #pastimeHouse {
+  color: #2c6a51;
+  letter-spacing: 0;
+}
+#pastime[data-phase='cleared'] #pastimeTip {
+  color: #256b50;
+}
 #pastimeBoard {
   display: block;
   width: 100%;
@@ -126,6 +170,12 @@
   color: #995412;
 }
 @media (max-width: 580px), (max-height: 540px) {
+  #pastimeModes button {
+    min-width: 68px;
+    font-size: 14px;
+    padding: 4px 12px;
+    min-height: 34px;
+  }
   #pastime {
     padding: 11px 10px 14px;
     border-radius: 22px;
@@ -213,6 +263,10 @@
     font-size: 13px;
     padding: 4px 9px;
     gap: 0;
+  }
+  #pastime[data-mode='endless'] .pastimeStatus {
+    font-size: 12px;
+    padding: 5px 7px;
   }
   .pastimeActions {
     gap: 5px;

@@ -19,7 +19,7 @@ function treeBark(shader) {
     shader.fragmentShader.replace(
       '#include <alphatest_fragment>',
       `#include <alphatest_fragment>
-      if (vMapUv.y < .04 && diffuseColor.r < .44) {
+      if (vMapUv.y < .04 && diffuseColor.r < .37 && diffuseColor.g > .13*diffuseColor.r) {
         vec4 a=texture2D(grainTile,stemPos.yx*vec2(.395,1.23));
         vec4 b=texture2D(grainTile,stemPos.yz*vec2(.395,1.23));
         vec4 detail=mix(a,b,smoothstep(.08,.92,sideWeight));
@@ -42,17 +42,24 @@ function petals(shader) {
       '#include <color_fragment>',
       `#include <color_fragment>
     float nearFlower=1.-smoothstep(.05,.22,length(fwidth(vBloom)));
-    if(vBloom.x>2.) {
+    if(vBloom.x < -2.) {
+      float u=vBloom.x+4.;
+      float rib=abs(vBloom.y);
+      float vein=1.-smoothstep(0.,.065,abs(fract(u*7.-rib*.66)-.5));
+      float mid=1.-smoothstep(.0,.072,rib);
+      diffuseColor.rgb*=1.+nearFlower*(.21*vein+.42*mid);
+      diffuseColor.rgb*=mix(vec3(.61,.72,.57),vec3(1.16,1.12,.89),u);
+    } else if(vBloom.x>2.) {
       vec2 p=vBloom-vec2(4.,0.);
       float r=length(p);
       float a=atan(p.y,p.x+.00001);
       float florets=cos(13.*a+27.*r)*cos(8.*a-32.*r);
       diffuseColor.rgb*=1.+nearFlower*(.37*florets-.18*r);
     } else if(vBloom.y>.1) {
-      float lines=cos(21.*vBloom.x/(.63+.4*vBloom.y));
+      float lines=cos(27.*vBloom.x/(.63+.4*vBloom.y)+.4*sin(6.*vBloom.y));
       float center=1.-smoothstep(0.,.067,abs(vBloom.x));
       float base=1.-smoothstep(.53,1.2,vBloom.y);
-      diffuseColor.rgb*=1.+nearFlower*(.106*lines+.24*center);
+      diffuseColor.rgb*=1.+nearFlower*(.067*lines+.19*center+.038*cos(2.3*lines+21.*vBloom.y));
       diffuseColor.rgb*=mix(vec3(1.),vec3(1.,.68,.31),base);
     }`,
     );
@@ -132,8 +139,15 @@ export function plantWind() {
       m.customDepthMaterial = depth;
     };
   }
+  const broadleaf = plant(sprigTexture(false));
+  let cherry;
   return {
-    broadleaf: plant(sprigTexture(false)),
+    broadleaf(mesh) {
+      if (mesh.geometry.userData.cherry) {
+        cherry ??= plant(sprigTexture(false, true));
+        cherry(mesh);
+      } else broadleaf(mesh);
+    },
     conifer: plant(sprigTexture(true)),
     herb: plant(),
     flowers: plant(null, true),

@@ -1,6 +1,7 @@
 import { floors } from '../features/mining/levels.js';
 import { endlessReward } from '../features/mining/endless.js';
 import { doorAt, houses } from '../features/houses/doors.js';
+import { nearbyRealm } from '../features/realms/routes.js';
 import { boutique, mine, harbor, landing, friend, honeySpots } from '../world/locations.js';
 
 export const roomIds = [...houses.map((house) => house.id), 'boutique'];
@@ -24,6 +25,7 @@ export const near = (s, p) => Math.hypot(s.x - p.x, s.z - p.z);
 export function interaction(s, actor = s) {
   if (s.room) return 'leave';
   if (s.sailing || actor.climbing || actor.airborne) return null;
+  if (s.realm) return nearbyRealm(s, actor);
   if (doorAt(actor)) return 'enter';
   if (
     !s.onIsland &&
@@ -33,6 +35,7 @@ export function interaction(s, actor = s) {
   )
     return 'mine';
   if (s.onIsland && !s.rescued && ready(s) && near(actor, friend) < 4.6) return 'rescue';
+  if (s.onIsland && s.rescued && near(actor, friend) < 4.6) return 'gate';
   if (s.onIsland && !actor.swim && near(actor, boutique.owner) < 3.3) return 'boutique';
   const pier = s.onIsland ? landing : harbor;
   if (Math.abs(actor.z - pier.z) > 1.65 || near(actor, pier) > 2.65 || actor.swim) return null;

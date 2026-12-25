@@ -1,22 +1,38 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { coat, fringe, vane, butterflyWing } from './plumage.js';
+
 // One geometry per moving part, shared by all animals of the same color.
 const parts = new Map();
-const coat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const sides = [-1, 1];
 const { sin, cos } = Math;
 
 function part(parent, key, build) {
   if (!parts.has(key)) {
     const pieces = [];
-    function oval(color, x, y, z, w, h, d, rx = 0, rz = 0, ry = 0, n = 8) {
+    function oval(color, x, y, z, w, h = w, d = w, rx = 0, rz = 0, ry = 0, n = 8) {
+      const fluffy =
+        /^(rabbit|bunny|ear|duckling)/.test(key) &&
+        Math.min(h, w, d) > 0.032 &&
+        Math.max(h, w, d) > 0.068 &&
+        color !== 0xff971b &&
+        color !== 0xe1681d;
+      if (fluffy) n = Math.max(n, Math.max(h, w, d) > 0.16 ? 23 : 13);
       const g = new THREE.SphereGeometry(1, n, Math.max(5, Math.round(n * 0.67)));
       g.scale(w, h, d).rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z);
       g.deleteAttribute('uv');
       const rgb = new THREE.Color(color);
       const colors = new Float32Array(g.attributes.position.count * 3);
-      for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i);
+      for (let i = 0; i < colors.length; i += 3) {
+        const up = g.attributes.normal.getY(i / 3);
+        const f = (0.92 + 0.11 * up) * (fluffy ? 0.96 + 0.052 * sin(i * 156.22) : 1);
+        colors[i] = rgb.r * f;
+        colors[i + 1] = rgb.g * f;
+        colors[i + 2] = rgb.b * f;
+      }
+      if (fluffy)
+        pieces.push(fringe(g, color, Math.round((w + h + d) * 420), key.startsWith('ear') ? 0.011 : 0.016));
       g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       pieces.push(g);
     }
@@ -44,11 +60,49 @@ export function duck(baby = false) {
     head.rotation.x = 0.065 * sin(3 * t) + dip * 0.94;
     head.rotation.y = 0.33 * sin(1.6 * t) * cos(0.66 * t) + 2.4 * rest;
     head.position.y = 0.34 - 0.095 * rest;
+    head.scale.y = 1 - 0.042 * rest;
+    feet.forEach((leg, i) => {
+      const phase = t * (baby ? 10 : 7) + Math.PI * i;
+      leg.rotation.x = 0.46 + paddle * 0.89 * sin(phase);
+      leg.position.y = -0.04 + 0.056 * paddle * cos(phase);
+    });
   });
   const white = baby ? 0xffcf4b : 0xfff7df;
   const cream = baby ? 0xffe77b : 0xfffdf4;
   const key = baby ? 'duckling' : 'duck';
-  const body = part(root, key, (oval) => {
+  const body = part(root, key, (oval, pieces) => {
+    if (!baby)
+      for (const side of sides) {
+        for (let j = 0; j < 8; j++) {
+          const f = j / 7;
+          pieces.push(
+            vane(
+              side * (0.25 + 0.074 * sin(f * Math.PI)),
+              0.067 + 0.215 * f,
+              0.049 - 0.063 * f,
+              side * (-0.123 + 0.044 * f),
+              0.105,
+              -0.51 + 0.17 * f,
+              0.044,
+              j % 2 ? 0xfff6e6 : 0xe4d5bc,
+              side * 1.32,
+            ),
+          );
+        }
+        for (let j = 0; j < 4; j++)
+          pieces.push(
+            vane(
+              0.027 * j * side,
+              0.15,
+              -0.245,
+              side * 0.053,
+              0.176 - 0.021 * j,
+              -0.397 + 0.042 * j,
+              0.047,
+              cream,
+            ),
+          );
+      }
     oval(white, 0, 0.118, -0.025, 0.296, 0.237, 0.437, 0, 0, 0, 14);
     oval(white, 0, 0.22, -0.37, 0.146, 0.102, 0.213, 0.51);
     for (const s of sides) {
@@ -58,7 +112,7 @@ export function duck(baby = false) {
   });
   if (baby) body.scale.setScalar(0.62);
   const head = part(body, key + '-head', (oval) => {
-    oval(cream, 0, 0.136, 0.035, 0.222, 0.211, 0.213, 0, 0, 0, 14);
+    oval(cream, 0, 0.136, 0.035, 0.222, 0.211, 0.213, 0, 0, 0, 23);
     oval(0xe1681d, 0, 0.055, 0.244, 0.112, 0.034, 0.105, 0.09);
     oval(0xff971b, 0, 0.084, 0.243, 0.123, 0.041, 0.121, 0.04, 0, 0, 12);
     for (const s of sides) {
@@ -70,6 +124,16 @@ export function duck(baby = false) {
     oval(white, 0.013, 0.324, -0.024, 0.045, 0.04, 0.105, 0.53, 0, 0.24);
   });
   head.position.set(0, 0.34, 0.201);
+  const feet = sides.map((side) => {
+    const foot = part(body, 'duck-foot', (oval) => {
+      oval(0xcb6019, 0, -0.057, 0, 0.022, 0.086, 0.021);
+      oval(0xee8a23, 0, -0.148, 0.078, 0.073, 0.019, 0.121);
+      for (let j = -1; j <= 1; j++)
+        oval(0xdd7018, j * 0.047, -0.143, 0.122, 0.014, 0.014, 0.1, 0, 0, j * 0.41);
+    });
+    foot.position.set(0.145 * side, 0, -0.081);
+    return foot;
+  });
   return root;
 }
 
@@ -91,6 +155,9 @@ export function rabbit(variant = 0) {
     head.rotation.y = sin(1.7 * t) * 0.42 * (1 - alert);
     head.rotation.x = 0.67 * sniff + 0.06 * sin(17 * t) * sniff + 0.38 * rest - 0.26 * hop;
     head.rotation.z = 0.085 * sin(2.3 * t);
+    eyes.scale.y = Math.max(0.08, Math.min(1, Math.abs(sin(t * 1.13)) * 18) * (1 - 0.92 * rest));
+    muzzle.position.y = 0.0026 * sin(23 * t) * (0.22 + sniff);
+    muzzle.scale.x = 1 + 0.045 * sin(23 * t);
     for (let i = 0; i < 2; i++) {
       const twitch = Math.max(0, sin(2.2 * t + i)) ** 9;
       ears[i].rotation.z = -sides[i] * (0.17 + 0.22 * twitch + i * 0.08);
@@ -109,23 +176,57 @@ export function rabbit(variant = 0) {
     }
   });
   const feet = part(body, 'rabbit-feet' + light, (oval) => {
-    for (const s of sides) oval(light, 0.157 * s, 0.046, -0.002, 0.064, 0.047, 0.128, 0, 0, 0.3 * s);
+    for (const s of sides) {
+      oval(light, 0.157 * s, 0.046, -0.002, 0.064, 0.047, 0.128, 0, 0, 0.3 * s);
+      for (let j = -1; j <= 1; j++) oval(light, 0.18 * s + j * 0.029, 0.035, 0.096, 0.021, 0.028, 0.039);
+    }
   });
   const head = part(body, 'bunny-head' + base, (oval) => {
     oval(base, 0, 0.104, 0.028, 0.211, 0.175, 0.194, 0, 0, 0, 14);
     for (const s of sides) {
       oval(light, 0.044 * s, 0.049, 0.194, 0.077, 0.06, 0.049);
-      oval(0x37212b, 0.119 * s, 0.119, 0.185, 0.025, 0.032, 0.023);
-      oval(0xffffff, 0.117 * s - 0.006, 0.13, 0.204, 0.008, 0.009, 0.008);
       oval(pink, 0.151 * s, 0.074, 0.161, 0.035, 0.02, 0.012, 0, 0, 0.75 * s);
+      oval(light, 0.117 * s, 0.165, 0.173, 0.024, 0.006, 0.006, 0, 0.52 * s, -0.11 * s);
     }
+  });
+  const eyes = part(head, 'rabbit-eyes', (oval) => {
+    for (const s of sides) {
+      oval(0x79523b, 0.119 * s, 0, 0.18, 0.029, 0.036, 0.029);
+      oval(0x29191e, 0.119 * s, 0.003, 0.185, 0.026, 0.032, 0.026);
+      oval(0xffffff, 0.119 * s - 0.009, 0.017, 0.207, 0.009);
+      oval(0xc5cdee, 0.119 * s + 0.008, -0.009, 0.21, 0.003);
+    }
+  });
+  eyes.position.y = 0.119;
+  const muzzle = part(head, 'rabbit-nose', (oval) => {
     oval(0xc06560, 0, 0.081, 0.235, 0.024, 0.017, 0.016);
+    for (const s of sides) {
+      oval(0x713d32, 0.012 * s, 0.051, 0.242, 0.017, 0.0023, 0.0019, 0, 0.13 * s, 0.39 * s);
+      for (let i = 0; i < 3; i++) {
+        const dy = i - 1;
+        oval(
+          0x9e8172,
+          0.146 * s,
+          0.058 + dy * 0.023,
+          0.227,
+          0.104,
+          0.00093,
+          0.00088,
+          0,
+          0.105 * s,
+          dy * 0.167 * s,
+          8,
+        );
+        oval(0x957755, 0.069 * s, 0.06 + dy * 0.009, 0.241, 0.003);
+      }
+    }
   });
   head.position.set(0, 0.368, 0.05);
   for (const s of sides) {
     const ear = part(head, 'ear' + base, (oval) => {
       oval(base, 0, 0.146, 0, 0.061, 0.193, 0.056, 0, 0, 0, 10);
       oval(pink, 0, 0.146, 0.032, 0.037, 0.147, 0.031);
+      oval(0xf7c1aa, 0.004, 0.139, 0.054, 0.012, 0.094, 0.011, 0, -0.13);
     });
     ear.position.set(s * 0.079, 0.217, -0.008);
     ears.push(ear);
@@ -157,13 +258,7 @@ export function butterfly(variant = 0) {
     }
   });
   for (const s of sides) {
-    const wing = part(body, 'wing' + tip, (oval) => {
-      oval(edge, 0.083, 0, 0.04, 0.112, 0.008, 0.061, 0, 0, -0.59);
-      oval(tip, 0.076, 0, 0.036, 0.097, 0.012, 0.049, 0, 0, -0.59);
-      oval(edge, 0.062, 0, -0.045, 0.071, 0.008, 0.054, 0, 0, 0.41);
-      oval(base, 0.057, 0, -0.043, 0.06, 0.012, 0.044, 0, 0, 0.41);
-      oval(0xfff7d7, 0.128, 0, 0.083, 0.018, 0.014, 0.016, 0, 0, 0, 6);
-    });
+    const wing = part(body, 'wing' + tip, (_, pieces) => pieces.push(butterflyWing(tip, base, edge)));
     wing.scale.x = s;
     wings.push(wing);
   }
@@ -226,7 +321,24 @@ export function gull() {
     }
   });
   for (const s of sides) {
-    const wing = part(body, 'gull-wing', (_, pieces) => pieces.push(gullWing()));
+    const wing = part(body, 'gull-wing', (_, pieces) => {
+      pieces.push(gullWing());
+      for (let i = 0; i < 13; i++) {
+        const f = i / 12;
+        pieces.push(
+          vane(
+            0.05 + 0.45 * f,
+            0.004 + 0.091 * sin(2.55 * f),
+            -0.025,
+            0.046 + 0.179 * f * f,
+            -0.016 - 0.037 * f,
+            -0.14 - 0.058 * f,
+            0.035,
+            i < 10 ? 0xd4e2ee : 0x384866,
+          ),
+        );
+      }
+    });
     wing.position.set(0.068 * s, 0.035, 0.014);
     wing.scale.x = s;
     wings.push(wing);

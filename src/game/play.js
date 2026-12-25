@@ -12,6 +12,8 @@ import { createFlashlight } from './flashlight.js';
 import { createLookout } from './lookout.js';
 import { createRooms } from '../features/houses/rooms.js';
 import { doorAt } from '../features/houses/doors.js';
+import { createExploration } from '../features/realms/explore.js';
+import { isRealm, destinations } from '../features/realms/routes.js';
 
 export function play(game, state, notify, save, voice) {
   const { scene, bear, jars, blocks } = game;
@@ -25,6 +27,8 @@ export function play(game, state, notify, save, voice) {
   const physics = createRigidBodies(scene, blocks, voice.sfx);
   const body = createPlayerBody(s, blocks, ladder, () => voice.jump());
   const partner = createPartner(s, blocks, ladder, quest, voice);
+  const realms = createExploration(game, s, quest, partner, voice, flashlight, save, notify);
+  const outside = () => (s.realm ? realms.camera : camera);
   const pad1 = { x: 0, y: 0, sprint: false },
     pad2 = { ...pad1 };
   let poseIndex = 0,
@@ -34,6 +38,7 @@ export function play(game, state, notify, save, voice) {
     if (enabled && s.sailing) return false;
     s.p2 = enabled;
     stop();
+    if (s.realm) return true;
     if (enabled) {
       if (!s.rescued) quest.reset();
       joinedInside = !!s.room;
@@ -48,13 +53,16 @@ export function play(game, state, notify, save, voice) {
   }
   function jumpP2() {
     if (!s.p2 || s.sailing) return;
-    if (!s.room) partner.body.jump();
+    if (s.realm) realms.jump(true);
+    else if (!s.room) partner.body.jump();
     else if (rooms.jump(true)) voice.jump('yier');
   }
   function poseP2() {
     if (!s.p2 || s.sailing) return;
     const id = [1, 4, 5, 8][poseIndex % 4];
-    if (s.room) {
+    if (s.realm) {
+      if (!realms.pose(id, true)) return;
+    } else if (s.room) {
       if (!rooms.poseP2(id)) return;
     } else {
       const q = partner.q;
@@ -72,6 +80,7 @@ export function play(game, state, notify, save, voice) {
     axis = { x: 0, y: 0 };
   function stop() {
     camera.stop();
+    realms.stop();
     keyboard.clear();
     axis.x = axis.y = 0;
     pad1.x = pad1.y = pad2.x = pad2.y = 0;
@@ -81,7 +90,8 @@ export function play(game, state, notify, save, voice) {
     if (s.room) rooms.stop();
   }
   function jump() {
-    if (!s.room) body.jump();
+    if (s.realm) realms.jump(false);
+    else if (!s.room) body.jump();
     else if (rooms.jump()) voice.jump();
   }
   function canPose() {
@@ -89,7 +99,10 @@ export function play(game, state, notify, save, voice) {
   }
   function perform(id, partnerId = id) {
     if (!canPose()) return;
-    if (s.room) rooms.perform(id, partnerId);
+    if (s.realm) {
+      realms.pose(id);
+      if (!s.p2) realms.pose(partnerId, true);
+    } else if (s.room) rooms.perform(id, partnerId);
     else {
       body.brake();
       body.heading = s.yaw;
@@ -100,14 +113,33 @@ export function play(game, state, notify, save, voice) {
   }
   function travel(index, arrival = false) {
     if (s.sailing) return;
+    if (isRealm(index)) {
+      if (!s.rescued || !s.onIsland || !ready(s) || s.room) return;
+      stop();
+      realms.enter(index);
+      save();
+      return;
+    }
+    if (index === 'friend' && (!s.rescued || !ready(s))) return;
     const isPier = index === 'harbor' || index === 'landing';
     if (isPier && (!ready(s) || s.onIsland !== (index === 'landing'))) return;
     if (index === 'boutique' && (!s.onIsland || !ready(s))) return;
-    const p = { mine, harbor, landing, boutique }[index] ?? places[index];
+    const p = { mine, harbor, landing, boutique, friend: destinations.friend }[index] ?? places[index];
     if (!p || (index === 'mine' && s.onIsland)) return;
     if (s.room) rooms.leave();
+    if (s.realm) {
+      realms.leave();
+      save();
+    }
+    if (index === 'friend') {
+      s.tracking = false;
+      if (!s.onIsland) {
+        s.onIsland = true;
+        save();
+      }
+    }
     if (index === 'mine' || index === 'boutique') s.tracking = false;
-    if (!isPier && index !== 'boutique' && s.onIsland) {
+    if (!isPier && index !== 'friend' && index !== 'boutique' && s.onIsland) {
       s.onIsland = false;
       save();
     }
@@ -136,6 +168,7 @@ export function play(game, state, notify, save, voice) {
   function interact(second = false) {
     const actor = second && s.p2 ? partner.q : s;
     const requested = interaction(s, actor);
+    if (s.realm || requested === 'gate') return requested;
     if (requested === 'enter' || requested === 'leave') {
       stop();
       body.brake();
@@ -171,7 +204,10 @@ export function play(game, state, notify, save, voice) {
     }
     return action;
   }
+  const resume = s.realm;
+  s.realm = null;
   travel(s.onIsland ? 'landing' : 0, s.onIsland);
+  if (resume) realms.enter(resume);
   function move(dt) {
     const key = (k) => (keyboard.has(k) ? 1 : 0);
     let x = axis.x + pad1.x + key('KeyD') + key('ArrowRight') - key('KeyA') - key('ArrowLeft'),
@@ -231,6 +267,10 @@ export function play(game, state, notify, save, voice) {
     }
   }
   function frame(dt, night, talking = false, dialogueOpen = false) {
+    if (s.realm) {
+      realms.frame(dt, night, keyboard, axis, pad1, pad2, talking);
+      return;
+    }
     if (s.room) {
       indoorTime += dt;
       if (game.weather.night !== night || (s.weather !== 'auto' && game.weather.current !== s.weather))
@@ -267,10 +307,14 @@ export function play(game, state, notify, save, voice) {
     if (talking) camera.talkCamera(talking);
     else if (!s.sailing) camera.follow(dt, s.airborne);
     flashlight(night, t, dt);
+    realms.island(t);
     game.render(t, night);
   }
   return {
     frame,
+    get scenery() {
+      return realms.scenery;
+    },
     canPose,
     perform,
     dress(looks) {
@@ -294,9 +338,10 @@ export function play(game, state, notify, save, voice) {
     },
     axis,
     jump,
-    drag: (x, y, touch) => (s.room ? rooms : camera).drag(x, y, touch),
-    scale: (d) => (s.room ? rooms : camera).scale(d),
-    resetCamera: () => (s.room ? rooms.resetCamera() : camera.reset(body.heading)),
+    drag: (x, y, touch) => (s.room ? rooms : outside()).drag(x, y, touch),
+    scale: (d) => (s.room ? rooms : outside()).scale(d),
+    resetCamera: () =>
+      s.room ? rooms.resetCamera() : outside().reset(s.realm ? bear.root.rotation.y : body.heading),
     stop,
   };
 }

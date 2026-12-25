@@ -590,8 +590,8 @@
     max-width: 95vw;
   }
   #pointer {
-    top: 137px;
-    left: 16px;
+    top: calc(170px + env(safe-area-inset-top));
+    left: calc(16px + env(safe-area-inset-left));
     transform: none;
     font-size: 14px;
   }
@@ -600,6 +600,13 @@
     max-width: 96vw;
     font-size: 13px;
     padding: 9px 13px;
+  }
+}
+@media (min-width: 531px) and (max-width: 760px) and (orientation: landscape) {
+  #pointer {
+    top: calc(64px + env(safe-area-inset-top));
+    max-width: calc(100vw - 340px);
+    font-size: 13px;
   }
 }
 @media (max-height: 590px) {

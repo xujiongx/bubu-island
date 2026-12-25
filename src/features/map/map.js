@@ -5,6 +5,8 @@ import { honeySpots, places, harbor, mine, landing, friend, boutique } from '../
 import { near, ready, interaction, honeyTotal, honeySources } from '../../game/progress.js';
 import { mainland, island, seaInk, legend, disk, poly, landscape, voyage } from './cartography.js';
 
+import { realmViews, localChart } from '../realms/chart.js';
+import { destinations, realmPins, bellCount } from '../realms/routes.js';
 const $ = (id) => document.getElementById(id);
 const mainPins = places.map((p, id) => ({ ...p, id }));
 const dock = { ...harbor, id: 'harbor', label: [83, 16] };
@@ -41,7 +43,7 @@ const doors = houses.map(({ id, name, x, z }) => ({
 }));
 const jars = honeySpots.map(([x, z]) => ({ x, z, name: '蜂蜜' }));
 
-export function maps(blocks, state, travel, close) {
+export function maps(blocks, state, travel, close, scenery) {
   const base = landscape(blocks, mainland),
     mini = $('mini').getContext('2d'),
     chart = $('chart').getContext('2d');
@@ -51,7 +53,7 @@ export function maps(blocks, state, travel, close) {
   finder.onchange = () => {
     select(doors.find((p) => p.id === finder.value) ?? localPlace());
   };
-  const pins = () => (state.onIsland ? islandPins : mainPins);
+  const pins = () => (state.realm ? realmPins(state.realm) : state.onIsland ? islandPins : mainPins);
   function destination() {
     if (state.sailing) return null;
     if (!state.tracking)
@@ -74,6 +76,8 @@ export function maps(blocks, state, travel, close) {
     return closest;
   }
   function unlocked(p) {
+    if (state.realm) return p.id === 'gate';
+    if (p === clearing) return state.rescued && state.onIsland;
     if (p === shop) return state.onIsland;
     if (p === minePin) return !state.onIsland;
     if (p === dock || p === jetty) return ready(state) && (p === jetty) === !!state.onIsland;
@@ -82,7 +86,7 @@ export function maps(blocks, state, travel, close) {
   function paint(ctx, small, target) {
     const { x, z, yaw, got } = state;
     const size = ctx.canvas.width,
-      view = state.onIsland ? island : mainland,
+      view = state.realm ? realmViews[state.realm] : state.onIsland ? island : mainland,
       range = small ? (state.onIsland && !state.sailing ? 13 : 28) : view.range,
       scale = size / (2 * range),
       k = range / (small ? 28 : 108);
@@ -97,68 +101,73 @@ export function maps(blocks, state, travel, close) {
       size / 2 - (small ? x : view.x) * scale,
       size / 2 - (small ? z : view.z) * scale,
     );
-    if (small || !state.onIsland)
-      ctx.drawImage(base, -mainland.range, -mainland.range, mainland.range * 2, mainland.range * 2);
-    if (state.onIsland || (small && x + range > island.x - island.range)) {
-      inset ??= landscape(blocks, island);
-      ctx.drawImage(
-        inset,
-        island.x - island.range,
-        island.z - island.range,
-        island.range * 2,
-        island.range * 2,
-      );
-    }
-    voyage(ctx);
-    if (!small) legend(ctx, view);
-    if (!state.onIsland) {
-      ctx.save();
-      ctx.translate(mine.mouth.x, mine.mouth.z);
-      const r = small ? 2.45 : 3.6;
-      disk(ctx, 0, 0, r, '#75422b', '#fff3bc', 0.45);
-      ctx.scale(r, r);
-      ctx.rotate(0.67);
-      ctx.lineWidth = 0.24;
-      ctx.strokeStyle = '#ffb531';
-      ctx.beginPath();
-      ctx.moveTo(0, -0.38);
-      ctx.lineTo(0, 0.68);
-      ctx.stroke();
-      ctx.lineWidth = 0.29;
-      ctx.strokeStyle = '#fff9d0';
-      ctx.beginPath();
-      ctx.moveTo(-0.64, -0.24);
-      ctx.quadraticCurveTo(0, -0.83, 0.64, -0.24);
-      ctx.stroke();
-      ctx.restore();
-    }
-    if (small && !state.onIsland) {
-      for (const p of doors) {
-        if (near(state, p) > range || p === target) continue;
-        ctx.save();
-        ctx.translate(p.x, p.z);
-        ctx.scale(k, k);
-        poly(
-          ctx,
-          [
-            [-1.65, -0.28],
-            [0, -1.8],
-            [1.65, -0.28],
-            [1.4, -0.28],
-            [1.4, 1.4],
-            [0.42, 1.4],
-            [0.42, 0.14],
-            [-0.42, 0.14],
-            [-0.42, 1.4],
-            [-1.4, 1.4],
-            [-1.4, -0.28],
-          ],
-          '#326d61',
-          '#fffae4',
-          0.46,
+    if (state.realm) localChart(ctx, state, scenery());
+    else {
+      if (small || !state.onIsland)
+        ctx.drawImage(base, -mainland.range, -mainland.range, mainland.range * 2, mainland.range * 2);
+      if (state.onIsland || (small && x + range > island.x - island.range)) {
+        inset ??= landscape(blocks, island);
+        ctx.drawImage(
+          inset,
+          island.x - island.range,
+          island.z - island.range,
+          island.range * 2,
+          island.range * 2,
         );
+      }
+      voyage(ctx);
+      if (!small) legend(ctx, view);
+      if (!state.onIsland) {
+        ctx.save();
+        ctx.translate(mine.mouth.x, mine.mouth.z);
+        const r = small ? 2.45 : 3.6;
+        disk(ctx, 0, 0, r, '#75422b', '#fff3bc', 0.45);
+        ctx.scale(r, r);
+        ctx.rotate(0.67);
+        ctx.lineWidth = 0.24;
+        ctx.strokeStyle = '#ffb531';
+        ctx.beginPath();
+        ctx.moveTo(0, -0.38);
+        ctx.lineTo(0, 0.68);
+        ctx.stroke();
+        ctx.lineWidth = 0.29;
+        ctx.strokeStyle = '#fff9d0';
+        ctx.beginPath();
+        ctx.moveTo(-0.64, -0.24);
+        ctx.quadraticCurveTo(0, -0.83, 0.64, -0.24);
+        ctx.stroke();
         ctx.restore();
       }
+      if (small && !state.onIsland) {
+        for (const p of doors) {
+          if (near(state, p) > range || p === target) continue;
+          ctx.save();
+          ctx.translate(p.x, p.z);
+          ctx.scale(k, k);
+          poly(
+            ctx,
+            [
+              [-1.65, -0.28],
+              [0, -1.8],
+              [1.65, -0.28],
+              [1.4, -0.28],
+              [1.4, 1.4],
+              [0.42, 1.4],
+              [0.42, 0.14],
+              [-0.42, 0.14],
+              [-0.42, 1.4],
+              [-1.4, 1.4],
+              [-1.4, -0.28],
+            ],
+            '#326d61',
+            '#fffae4',
+            0.46,
+          );
+          ctx.restore();
+        }
+      }
+      if (small && state.onIsland && state.rescued)
+        disk(ctx, friend.x, friend.z, 1.35, '#18bbb4', '#fff1bf', 0.37);
     }
     if (target) {
       ctx.strokeStyle = '#c75424';
@@ -250,14 +259,19 @@ export function maps(blocks, state, travel, close) {
     const venue = p === shop ? 'boutique' : p.game;
     const stars = state.roomBest[venue];
     const reward = stars ? '最佳 ' + '★'.repeat(stars) : '首次通关得 1 罐蜂蜜。';
-    $('description').textContent = p.text + (venue ? reward : '');
+    const rounds = state.roomEndless[venue];
+    $('description').textContent =
+      p.text +
+      (venue ? reward : '') +
+      (rounds ? ' · 无尽 ' + rounds + ' 轮' : '') +
+      (p.bell && p.bell & state.bells ? ' 已摇响。' : '');
     $('walk').textContent = destination() === p ? '取消指引' : '指引方向';
     $('travel').disabled = !known || !!state.sailing;
     $('travel').textContent = known
       ? '传送到这里'
       : p === dock
         ? '集齐蜂蜜后传送'
-        : p === clearing || p.door
+        : state.realm || p === clearing || p.door
           ? '步行前往'
           : '发现后可传送';
     for (const [i, place] of pins().entries()) {
@@ -274,24 +288,36 @@ export function maps(blocks, state, travel, close) {
   };
   $('travel').onclick = () => {
     if (!state.sailing && unlocked(selected)) {
-      travel(selected.id);
+      travel(selected.id === 'gate' ? state.realm : selected.id);
       close();
     }
   };
   function localPlace() {
+    if (state.realm) return pins().reduce((a, b) => (near(state, a) < near(state, b) ? a : b));
     const current = region(state.x, state.z);
     if (state.onIsland) return state.rescued ? jetty : clearing;
     return mainPins.find((p) => p.name === current) ?? mainPins[0];
   }
   function show() {
-    $('mapName').textContent = state.onIsland ? landing.name + '地图' : '风铃岛地图';
+    $('mapName').textContent = state.realm
+      ? destinations[state.realm].name + '地图'
+      : state.onIsland
+        ? landing.name + '地图'
+        : '风铃岛地图';
     finder.hidden = state.onIsland;
     for (const option of finder.options) {
       const door = doors.find((p) => p.id === option.value);
       if (!door) continue;
       option.text = door.name + '  ' + '★'.repeat(state.roomBest[door.game] ?? 0);
     }
-    $('discovered').textContent = state.seen.size + ' / ' + places.length;
+    $('discovered').textContent =
+      state.realm === 'town'
+        ? '风铃 ' + bellCount(state) + '/3'
+        : state.realm === 'mountain'
+          ? state.summited
+            ? '已登顶'
+            : '海拔 ' + Math.round(state.y) + ' 米'
+          : state.seen.size + ' / ' + places.length;
     $('collection').title = honeySources(state);
     $('collection').textContent =
       honeyTotal(state) > honeySpots.length
@@ -300,9 +326,9 @@ export function maps(blocks, state, travel, close) {
     dock.text = ready(state)
       ? '前往栈桥尽头，乘船去星贝岛。'
       : `拾取、挖矿或玩房间小游戏攒够 ${honeySpots.length} 罐蜂蜜，就能乘船去救一二宝。`;
-    clearing.name = state.rescued ? '贝壳广场' : friend.name;
+    clearing.name = state.rescued ? '星贝传送阵' : friend.name;
     clearing.text = state.rescued
-      ? '一二宝获救了！一起去海边找贝壳吧。'
+      ? '星星拱门下的传送阵已开启，可前往风铃镇和白松雪山。'
       : '沿沙路穿过贝壳拱门，用蜂蜜救出一二宝。';
     const points = pins();
     $('pins').replaceChildren(
@@ -325,6 +351,7 @@ export function maps(blocks, state, travel, close) {
   let last = '';
   function refresh() {
     const name =
+      destinations[state.realm]?.name ??
       state.room?.name ??
       (state.sailing
         ? '薄荷海'

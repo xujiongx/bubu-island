@@ -107,7 +107,9 @@ export function ambience(name) {
   });
 }
 
-export function environment({ x, z, sailing, swim }, { night, rain, wind }, { indoor, mine }) {
+export function environment({ x, z, sailing, swim, realm }, { night, rain, wind }, { indoor, mine }) {
+  if (realm === 'mountain') return { wind: 0.145, rain: 0, surf: 0, accent: null };
+  if (realm === 'town') return { wind: 0.073, rain: 0, surf: 0, accent: night ? 'cricket' : 'chime' };
   const water = sailing || swim ? 1 : smooth(11, 0, x > 106 ? isletGround(x, z) * 8 : shore(x, z));
   const shelter = mine ? 0 : indoor ? 0.16 : 1;
   return {
@@ -128,8 +130,9 @@ export function environment({ x, z, sailing, swim }, { night, rain, wind }, { in
   };
 }
 
-export function footstep({ x, z, swim, climbing }, { indoor }) {
+export function footstep({ x, z, swim, climbing, realm }, { indoor }) {
   if (climbing) return 'climb';
+  if (realm) return realm === 'town' ? 'path' : 'grass';
   if (swim) return 'splash';
   if (
     indoor ||

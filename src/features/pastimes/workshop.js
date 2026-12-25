@@ -234,13 +234,14 @@ function canvasArt(p, r, t, cursor) {
   if (!r.finished) text('?', 644, 245, 26);
   wood(38, 288, 470, 16);
   rect(45, 321, 630, 119, 53, ['#ffe0a3', '#d8a36a'], ink, 4);
-  paint.forEach(([name, color], i) => {
+  r.palette.forEach((slot, i) => {
+    const [name, color] = paint[slot];
     const [x, y] = cell(r.id, i);
     oval(x, y + 3, 50, 49, '#814837');
     oval(x, y, 48, 47, color, '#b37448', 3);
     oval(x - 18, y - 29, 14, 6, '#fffbe287', null, 0, -0.58);
-    if (i === r.mixed[0]) oval(x, y, 54, 54, null, '#72e5cd', 6);
-    text(name, x, y + 3, 28, i === 0 || i === 2 ? '#fff8da' : ink);
+    if (slot === r.mixed[0]) oval(x, y, 54, 54, null, '#72e5cd', 6);
+    text(name, x, y + 3, 28, slot === 0 || slot === 2 ? '#fff8da' : ink);
     if (cursor && i === r.index) focus(x, y, 111, 98, t);
   });
 }

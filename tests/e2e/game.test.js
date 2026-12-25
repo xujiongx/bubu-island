@@ -9,6 +9,8 @@ import { build } from 'vite';
 import { houses } from '../../src/features/houses/doors.js';
 import { floor } from '../../src/world/land.js';
 import { boutique } from '../../src/world/locations.js';
+import { guide } from './guide.js';
+import { realms } from './realms.js';
 import { venues } from './venues.js';
 import { labels } from '../../src/characters/looks.js';
 import { swatches } from '../../src/features/wardrobe/outfits.js';
@@ -87,6 +89,12 @@ async function runInChrome(t, url) {
     });
   }
   try {
+    await scenario('discovery book, touch, gamepad, fishing and reload', mobile, (p) =>
+      guide(p, { position, reloadGame, connectPads }),
+    );
+    await scenario('portal unlock, bells, three ascents, skiing and shared saves', desktop, (p) =>
+      realms(p, { loadIsland, reloadGame, connectPads }),
+    );
     await scenario(
       'fullscreen button, browser exit and F11 keep HUD and camera in sync',
       desktop,

@@ -8,17 +8,76 @@ import { tree, shrub } from './canopy.js';
 import { finish, timber } from './surfaces.js';
 import { seed, sin, cos, TAU } from '../shared/math.js';
 
-function mushroom() {
+// The stem flares at the base and opens into a pleated veil. Rings share
+// normals on the cap but alternate in height under its rim to form gills.
+function mushroom(detailed = true) {
   const o = new Sculpture();
-  o.part('beam', 0xffe8bc, 0, 0.44, 0, 0.26, 1, 0.26);
-  o.part('orb', 0xffd9ae, 0, 0.85, 0, 0.72, 0.19, 0.72);
-  o.part('orb', 0xeb3826, 0, 1.03, 0, 0.77, 0.49, 0.77);
-  o.part('orb', 0xffefd0, 0.04, 1.505, 0.02, 0.184, 0.032, 0.18);
-  for (let i = 0; i < 7; i++) {
-    const a = (i * TAU) / 7;
-    o.part('ball', 0xffefd0, 0.62 * sin(a), 1.316, 0.62 * cos(a), 0.136, 0.051, 0.152, 0.74, a);
+  const n = detailed ? 32 : 16,
+    tint = new T.Color();
+  const rings = [
+    [-0.094, 0.282, 0xbb8653],
+    [0.1, 0.27, 0xd4a36f],
+    [0.39, 0.188, 0xffe5b7],
+    [0.5, 0.164, 0xe0ae7b],
+    [0.47, 0.25, 0xb4754d],
+    [0.54, 0.234, 0xf4d6a5],
+    [0.63, 0.153, 0xf1c08e],
+    [0.95, 0.15, 0xaf7757],
+    [0.913, 0.338, 0xf4c799],
+    [0.878, 0.673, 0xffddac],
+    [0.87, 0.76, 0xf7ab71],
+    [0.915, 0.78, 0xca3219],
+    [1.04, 0.746, 0xe4381f],
+    [1.226, 0.626, 0xe44324],
+    [1.4, 0.417, 0xf25032],
+    [1.487, 0.205, 0xff712e],
+    [1.516, 0, 0xff8846],
+  ];
+  for (const [i, [y, r, c]] of rings.entries())
+    for (let j = 0; j < n; j++) {
+      const a = (j * TAU) / n,
+        k = i * n + j,
+        l = i * n + ((j + 1) % n);
+      const pleat = (i === 8 || i === 9 || i === 5) && j % 2;
+      const radius = r * (1 + 0.019 * cos(a * 3) + 0.029 * sin(5 * a + y));
+      o.pos.push(
+        radius * sin(a) + 0.054 * sin(y * 2),
+        y + (0.045 * sin(a * 3) + 0.021 * cos(a * 7)) * r + (pleat ? 0.038 : 0),
+        radius * cos(a),
+      );
+      tint.set(c).multiplyScalar(pleat ? 0.56 : 1 + 0.071 * sin(a * 12));
+      o.col.push(tint.r, tint.g, tint.b);
+      if (i) o.idx.push(k - n, l - n, k, k, l - n, l);
+    }
+  // Distribute irregular cream scales on the actual cap, following its slope.
+  for (let i = 0; i < 28; i++) {
+    if (!detailed && i % 2) continue;
+    const a = i * 2.4,
+      r = 0.674 * Math.sqrt(i / 28),
+      radius = 0.049 + 0.028 * cos(i * 1.78) + 0.019 * sin(i * 5);
+    const j = rings.findIndex(([, v], index) => index >= 12 && v <= r);
+    const [y0, r0] = rings[j - 1],
+      [y1, r1] = rings[j];
+    const y = y0 + ((y1 - y0) * (r - r0)) / (r1 - r0);
+    const tilt = Math.atan2(y1 - y0, r0 - r1),
+      dist = r * (1 + 0.019 * cos(a * 3) + 0.029 * sin(5 * a + y));
+    o.part(
+      'peb',
+      0xffedca,
+      dist * sin(a) + 0.054 * sin(y * 2),
+      y + (0.045 * sin(a * 3) + 0.021 * cos(a * 7)) * r + 0.009,
+      dist * cos(a),
+      radius,
+      0.018 + radius * 0.36,
+      radius * 1.1,
+      tilt,
+      a,
+    );
   }
-  return o.geo();
+  const geometry = o.geo().deleteAttribute('normal');
+  geometry.computeVertexNormals();
+  geometry.userData.guide = 'mushroom';
+  return geometry;
 }
 function flower(color, type = 'wild') {
   const sunflower = type === 'sunflower',
@@ -52,6 +111,12 @@ function flower(color, type = 'wild') {
   // Build each flower face-up, then lean the whole bloom toward the light.
   // Petal coordinates stay local to each flower as the wind bends the stem.
   const bloom = new Array((o.pos.length / 3) * 2).fill(0);
+  // Negative x identifies leaf veins. Keep stem and flower coordinates distinct.
+  for (let i = 0; i < 3; i++) {
+    const leaf = bloom.length - (3 - i) * 14;
+    const coords = [0.5, 0, 0, 0, 0.33, -1, 0.67, -0.686, 1, 0, 0.67, 0.686, 0.33, 1];
+    for (let j = 0; j < 14; j++) bloom[leaf + j] = coords[j] - (j % 2 ? 0 : 4);
+  }
   const tint = new T.Color();
   function point(x, y, z, rgb, light = 1) {
     o.pos.push(r * x, h + r * (y * cos(tilt) + z * sin(tilt)), r * (z * cos(tilt) - y * sin(tilt)));
@@ -62,18 +127,18 @@ function flower(color, type = 'wild') {
   for (let i = 0; i < n; i++) {
     const a = (i * TAU) / n,
       k = o.pos.length / 3,
-      curl = 0.15 + 0.19 * sin(2.3 * i);
+      curl = 0.18 + 0.24 * sin(2.3 * i) + (island ? 0.16 : 0);
     function petal(x, rise, z, light) {
       bloom.push(x, z);
       point(z * sin(a) + width * x * cos(a), rise, z * cos(a) - width * x * sin(a), color, light);
     }
-    petal(0, 0.01, 1.19, 0.85);
-    petal(0, 0, 0.38, 0.49);
-    petal(-1, 0.14, 1.16, 1.12);
-    petal(-0.74, curl, 1.64, 1.2);
-    petal(0, curl, 1.84 + 0.09 * cos(i * 3.4), 1.3);
-    petal(0.74, curl, 1.64, 1.16);
-    petal(1, 0.14, 1.16, 1.04);
+    petal(0, 0.01, 1.19, 0.91);
+    petal(0, 0, 0.36, 0.46);
+    petal(-1, 0.17, 1.23, 1.12);
+    petal(-0.76, curl + 0.09, 1.62, 1.22);
+    petal(0, curl - 0.023, 1.81 + 0.136 * cos(i * 3.4), 1.31);
+    petal(0.74, curl - 0.03, 1.62, 1.18);
+    petal(1, 0.12, 1.24, 1.04);
     for (let j = 0; j < 6; j++) o.idx.push(k, k + 1 + j, k + 1 + ((j + 1) % 6));
   }
   const core = o.pos.length / 3;
@@ -88,9 +153,39 @@ function flower(color, type = 'wild') {
     point(0.8 * sin(a), -0.08, 0.8 * cos(a), sunflower ? 0xd07c18 : 0xe08709);
     o.idx.push(core, p, q, p, p + 1, q, q, p + 1, q + 1);
   }
+  if (sunflower || island) {
+    // A green receptacle connects the leaning bloom to the stem. Its pointed
+    // bracts are visible when the player walks around the back of the flower.
+    for (let i = 0; i < n; i++) {
+      const a = (i * TAU) / n,
+        k = o.pos.length / 3;
+      for (const [x, y, z, c] of [
+        [0, -0.344, 0.01, 0x365728],
+        [-0.21, -0.07, 0.72, 0x598636],
+        [0, -0.15, 1.12, 0x879e34],
+        [0.21, -0.07, 0.72, 0x5f8129],
+        [0, -0.29, 0.59, 0x618a35],
+      ]) {
+        bloom.push(0, 0);
+        point(z * sin(a) + x * cos(a), y, z * cos(a) - x * sin(a), c);
+      }
+      for (let j = 0; j < 4; j++) o.idx.push(k + 4, k + ((j + 1) % 4), k + j);
+    }
+  }
+  if (island) {
+    for (let j = 0; j < 8; j++) {
+      const a = j * 2.4;
+      const pos = (y, r) => [r * sin(a), h + y * cos(tilt), r * cos(a) - y * sin(tilt)];
+      const tip = pos(0.154 + 0.032 * sin(j * 7.4), 0.042);
+      o.beam('stem', 0xf78d43, pos(0.034, 0.01), tip, 0.006);
+      o.part('peb', 0xffdd35, ...tip, 0.013, 0.015, 0.013);
+    }
+    while (bloom.length < (o.pos.length * 2) / 3) bloom.push(0, 0);
+  }
   const geometry = o.geo().deleteAttribute('normal');
   geometry.setAttribute('bloom', new T.Float32BufferAttribute(bloom, 2));
   geometry.computeVertexNormals();
+  geometry.userData.guide = type === 'wild' ? 'wildflower' : type;
   return geometry;
 }
 function stone() {
@@ -138,11 +233,14 @@ function cattails() {
       );
     }
   }
-  return o.geo();
+  const geo = o.geo();
+  geo.userData.guide = 'cattail';
+  return geo;
 }
 
 function grass(rand) {
   const pos = [],
+    indices = [],
     color = [];
   for (let i = 0; i < 9; i++) {
     const a = rand() * TAU,
@@ -152,7 +250,22 @@ function grass(rand) {
       dx = s * cos(a),
       dz = s * sin(a),
       h = 0.09 + rand() * 0.25;
+    const base = pos.length / 3;
     pos.push(x + dx, -0.044, z + dz, x + dz * 4.1, h, z - dx * 4.1, x - dx, -0.044, z - dz);
+    if (i % 3) indices.push(base, base + 1, base + 2);
+    else {
+      // Tall blades bow to one side, with a twist above the shaded root.
+      const mid = h * 0.82;
+      pos.push(
+        x + 0.67 * dx + 1.44 * dz,
+        mid,
+        z + 0.67 * dz - 1.44 * dx,
+        x - 0.67 * dx + 0.76 * dz,
+        mid,
+        z - 0.67 * dz - 0.76 * dx,
+      );
+      indices.push(base, base + 3, base + 2, base + 2, base + 3, base + 4, base + 4, base + 3, base + 1);
+    }
     const age = 0.5 + 0.5 * sin(a + 13 * i);
     color.push(
       0.044,
@@ -165,8 +278,11 @@ function grass(rand) {
       0.261,
       0.035,
     );
+    if (i % 3 === 0) color.push(0.142, 0.31, 0.047, 0.26, 0.431, 0.058);
   }
   const g = new T.BufferGeometry();
+  g.userData.guide = 'grass';
+  g.setIndex(indices);
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new T.Float32BufferAttribute(color, 3));
   const n = new Float32Array(pos.length);
@@ -418,8 +534,15 @@ export function flora(scene, blocks, shade, garden) {
     }
   }
   const petals = petalDrift(scene, cherries);
+  const distant = new Map([
+      [bush, shrub(false)],
+      [mush, mushroom(false)],
+    ]),
+    crowns = [];
+  for (const [id, geo] of Object.entries(trees)) distant.set(geo, tree(id, false));
   const sunflowers = [];
   const cull = finish((m, geo) => {
+    if (distant.has(geo)) crowns.push([m, geo, distant.get(geo)]);
     if (!m.castShadow && geo !== reeds) m.layers.set(mainView);
     if (geo === sun) sunflowers.push(m);
     if (geo === trees.pine) wind.conifer(m);
@@ -430,6 +553,14 @@ export function flora(scene, blocks, shade, garden) {
   });
   function tick(camera, t, weather, player, lowPower) {
     cull(camera, lowPower);
+    // Switch whole instanced stands. The far mesh retains every shoot and
+    // the exact trunk profile, dropping only folds and small internal twigs.
+    for (const [m, near, far] of crowns) {
+      if (!m.visible) continue;
+      const { center, radius } = m.boundingSphere;
+      const reach = radius + 14 + (m.geometry === near ? 3 : 0);
+      m.geometry = !lowPower && camera.distanceToSquared(center) < reach * reach ? near : far;
+    }
     for (const patch of sunflowers) {
       const { center, radius } = patch.boundingSphere;
       patch.castShadow = !lowPower && player.distanceToSquared(center) < (radius + 12) ** 2;

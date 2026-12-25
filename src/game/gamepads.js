@@ -6,6 +6,7 @@ const A = 1,
   Y = 8,
   LB = 16,
   RB = 32,
+  LT = 1 << 6,
   RT = 1 << 7,
   VIEW = 1 << 8,
   START = 1 << 9,
@@ -75,6 +76,7 @@ function navigate(dialog, pressed, direction, key, p1 = 0, p2 = 0) {
     pressed & B ||
     (dialog.id === 'atlas' && pressed & VIEW) ||
     (dialog.id === 'mission' && pressed & LB) ||
+    (dialog.id === 'guidebook' && pressed & LT) ||
     (dialog.id === 'gestures' && pressed & Y)
   )
     return key('Escape');
@@ -127,7 +129,7 @@ function navigate(dialog, pressed, direction, key, p1 = 0, p2 = 0) {
 }
 
 export function bindGamepads(
-  { controls, state, shortcut, setP2, onChange, unlock, pairedMine },
+  { controls, state, shortcut, setP2, onChange, unlock, pairedMine, skiPads },
   browser = window,
 ) {
   const { document, navigator } = browser;
@@ -215,12 +217,20 @@ export function bindGamepads(
     const dt = Math.min(0.085, (now - (last ?? now)) / 1000);
     last = now;
     read();
-    if (!pads.size) return;
+    const dialog = panel();
+    if (!pads.size) {
+      if (dialog?.id === 'skiRoom') skiPads(null, null);
+      return;
+    }
     const [first, second] = pads.values();
     const p1 = first === partner ? second : first;
     const pressed = first.pressed | second?.pressed;
     if (pressed) unlock?.();
-    const dialog = panel();
+    if (dialog?.id === 'skiRoom') {
+      clear();
+      skiPads(p1 ?? null, partner ?? second ?? null);
+      return;
+    }
     const direction = first.direction || second?.direction || 0;
     // A stick held while walking must not start scrolling the newly opened menu.
     const navigateNow =
@@ -248,6 +258,7 @@ export function bindGamepads(
     if (pressed & B) key('Escape');
     else if (pressed & VIEW) key('KeyM');
     else if (pressed & LB) key('KeyJ');
+    else if (pressed & LT) key('KeyI');
     else if (pressed & RB) key('KeyP');
     else if (p1?.pressed & X) key('KeyF');
     else if (partner?.pressed & X) controls.interactP2();

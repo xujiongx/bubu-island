@@ -1,5 +1,6 @@
 import { seed, TAU, wrap } from '../../shared/math.js';
 import { pastimes } from './catalog.js';
+import { challenge } from './endless.js';
 
 const pick = (r, n) => Math.floor(r.random() * n);
 function shuffled(r, values) {
@@ -38,8 +39,27 @@ const routes = [
   [0, 4, 8, 9, 10, 6, 5, 1, 2, 3, 7, 11],
 ];
 const bits = { '-4': 1, 1: 2, 4: 4, '-1': 8 };
+// Build a fresh winding route in endless mode. Keep the entrance and the
+// outlet fixed so the same illustration works at every difficulty.
+function pipeRoute(r) {
+  const path = [0];
+  const target = r.tier >= 9 ? 12 : r.tier >= 4 ? 10 : 8;
+  function extend(i) {
+    if (i === 11) return path.length >= target;
+    for (const d of shuffled(r, [1, -1, 4, -4])) {
+      const j = i + d;
+      if (j < 0 || j >= 12 || Math.abs((j % 4) - (i % 4)) > 1 || path.includes(j)) continue;
+      path.push(j);
+      if (extend(j)) return true;
+      path.pop();
+    }
+    return false;
+  }
+  extend(0);
+  return path;
+}
 function pipes(r) {
-  r.route = routes[pick(r, routes.length)];
+  r.route = r.round ? pipeRoute(r) : routes[pick(r, routes.length)];
   r.pipes = Array.from({ length: 12 }, () => [3, 6, 9, 12, 10, 5][pick(r, 6)]);
   r.par = 0;
   r.route.forEach((i, k) => {
@@ -55,6 +75,7 @@ function pipes(r) {
       mask = rotate(mask);
     }
   });
+  if (r.round) r.maxMoves = r.par + 15 - r.tier;
   irrigate(r);
 }
 function irrigate(r) {
@@ -77,7 +98,7 @@ function irrigate(r) {
 // Build a connected board by walking it once. The retained route is only
 // a construction witness. A different valid route is just as good.
 function trail(r) {
-  const n = 13 + pick(r, 4);
+  const n = r.round ? 13 + Math.ceil(r.tier / 2) : 13 + pick(r, 4);
   const path = [pick(r, 20)];
   function extend(i) {
     if (path.length === n) return true;
@@ -101,17 +122,18 @@ const neighbor = (a, b) =>
 
 function mark(r) {
   r.target = (r.angle + 1.25 + 3.7 * r.random()) % TAU;
-  r.width = 0.52 - r.score * 0.037;
-  r.rate = (r.score % 2 ? -1 : 1) * (1.42 + 0.16 * r.score);
+  r.width = 0.52 - r.score * 0.037 - r.tier * 0.007;
+  r.rate = (r.score % 2 ? -1 : 1) * (1.42 + 0.16 * r.score + 0.055 * r.tier);
 }
 function signal(r) {
-  r.pattern = Array.from({ length: r.score + 2 }, () => pick(r, 4));
+  r.beat = 0.77 - r.tier * 0.018;
+  r.pattern = Array.from({ length: r.score + 2 + Math.floor(r.tier / 4) }, () => pick(r, 4));
   r.heard = 0;
   r.pulse = -1;
   r.playback = 0;
 }
 export function litBuoy(r) {
-  const beat = (r.playback - 0.32) / 0.77;
+  const beat = (r.playback - 0.32) / r.beat;
   return beat >= 0 && beat % 1 < 0.65 ? (r.pattern[Math.floor(beat)] ?? -1) : -1;
 }
 function cast(r) {
@@ -128,13 +150,13 @@ function crane(r) {
 function oven(r, i) {
   r.heat[i] = -0.2 - r.random() * 1.4;
 }
-export function createRound(id, initialSeed = Math.random() * 4294967296) {
+export function createRound(id, initialSeed = Math.random() * 4294967296, round = 0) {
   const p = pastimes[id];
   if (!p) throw new RangeError('Unknown room ' + id);
   const r = {
     id,
     random: seed(initialSeed),
-    goal: p.goal,
+    ...challenge(id, round),
     time: 0,
     score: 0,
     index: 0,
@@ -161,6 +183,7 @@ export function createRound(id, initialSeed = Math.random() * 4294967296) {
       break;
     case 'art':
       r.mixed = [];
+      r.palette = [0, 1, 2, 3];
       r.order = shuffled(r, [0, 1, 2, 3, 4, 5]);
       break;
     case 'light':
@@ -170,7 +193,7 @@ export function createRound(id, initialSeed = Math.random() * 4294967296) {
       cast(r);
       break;
     case 'cabin':
-      r.stack = [{ x: 360, w: 272 }];
+      r.stack = [{ x: 360, w: 272 - r.tier * 5 }];
       crane(r);
       break;
     case 'books':
@@ -194,8 +217,10 @@ function note(r, text, ok = true, cue = 'honey') {
 function fault(r, text) {
   r.errors++;
   note(r, text, false);
+  if (r.errors >= r.maxErrors) finish(r, 0, '失误达到上限');
 }
-function finish(r, stars) {
+function finish(r, stars, reason) {
+  r.reason = reason;
   r.stars = stars;
   r.finished = true;
 }
@@ -206,11 +231,11 @@ function score(r, text, stars = r.errors === 0 ? 3 : r.errors <= 2 ? 2 : 1) {
 }
 function placeBeam(r) {
   const top = r.stack.at(-1);
-  const offset = Math.abs(top.x - r.beam) < 10 ? 0 : r.beam - top.x;
+  const offset = Math.abs(top.x - r.beam) < 10 - r.tier / 3 ? 0 : r.beam - top.x;
   const w = top.w - Math.abs(offset);
   if (w < 18) {
     fault(r, '木料滑落了');
-    finish(r, 0);
+    finish(r, 0, '木料滑落了');
     return;
   }
   if (offset)
@@ -255,6 +280,7 @@ function walk(r, i) {
     r.index = i;
     r.errors++;
     note(r, '退回一步', true, 'switch');
+    if (r.errors >= r.maxErrors) finish(r, 0, '回退次数已用完');
   } else if (r.visited.includes(i)) note(r, '星星只能经过一次', false);
   else if (i === r.route.at(-1) && r.visited.length !== r.goal) note(r, '先点亮全部星星', false);
   else {
@@ -274,7 +300,7 @@ function pair(r, i) {
       r.open = [];
       score(r, '配对成功', r.moves <= 10 ? 3 : r.moves <= 15 ? 2 : 1);
     } else {
-      r.turnBack = r.time + 0.88;
+      r.turnBack = r.time + 0.88 - r.tier * 0.025;
       note(r, '', false);
     }
   }
@@ -295,8 +321,15 @@ function mix(r, i) {
     ([, , a, b]) => Math.min(i, r.mixed[0]) === a && Math.max(i, r.mixed[0]) === b,
   );
   r.mixed = [];
-  if (k === color) score(r, swatches[k][0] + '画好了');
-  else fault(r, '调出了' + swatches[color][0] + '，再试试');
+  if (k !== color) return fault(r, '调出了' + swatches[color][0] + '，再试试');
+  score(r, swatches[k][0] + '画好了');
+  if (r.round && !r.finished && r.score % (3 - Math.floor(r.tier / 5)) === 0) {
+    // Keep the palette stable until both colours have been picked.
+    const first = r.palette[0];
+    r.palette = shuffled(r, r.palette);
+    if (r.palette[0] === first) r.palette.push(r.palette.shift());
+    r.note = '颜料换位啦';
+  }
 }
 const grids = {
   mill: [5, 1],
@@ -346,7 +379,7 @@ export function act(r, i = r.index) {
         if (!r.finished) mark(r);
       } else {
         fault(r, '错过刻度');
-        if (r.errors >= 5) finish(r, 0);
+        if (!r.round && r.errors >= 5) finish(r, 0, '校时失败');
       }
       break;
     }
@@ -357,7 +390,7 @@ export function act(r, i = r.index) {
       irrigate(r);
       break;
     case 'art':
-      mix(r, i);
+      mix(r, r.palette[i]);
       break;
     case 'light':
       if (r.playback !== null) break;
@@ -385,6 +418,7 @@ export function act(r, i = r.index) {
       pair(r, i);
       break;
   }
+  if (!r.finished && r.moves >= r.maxMoves) finish(r, 0, '次数已用完');
 }
 
 export const lane = (i) => 80 + 140 * i;
@@ -392,8 +426,14 @@ function harvest(r, dt) {
   r.x += Math.sign(lane(r.index) - r.x) * Math.min(980 * dt, Math.abs(lane(r.index) - r.x));
   while (r.time >= r.next) {
     const i = pick(r, 5);
-    r.drops.push({ i, stone: r.spawned++ % 4 === 3, born: r.next, duration: 2.35 - r.time * 0.018 });
-    r.next += 1.04 - r.time * 0.011;
+    const interval = r.tier >= 7 ? 3 : 4;
+    const stone = ++r.spawned % interval === 0;
+    const duration = Math.max(1.22, 2.35 - r.time * 0.018 - 0.06 * r.tier);
+    r.drops.push({ i, stone, born: r.next, duration });
+    // Leave enough time to cross all four lanes using the controller's
+    // 370 ms initial delay and 130 ms repeat interval.
+    const cadence = 1.04 - r.time * 0.011 - r.tier * 0.025;
+    r.next += r.round ? Math.max(0.8, cadence) : cadence;
   }
   while (r.drops.length && r.time >= r.drops[0].born + r.drops[0].duration) {
     const drop = r.drops.shift();
@@ -407,7 +447,7 @@ function harvest(r, dt) {
 }
 function fishing(r, dt) {
   if (r.stage === 'reel') {
-    r.tension -= dt * (0.22 + 0.035 * r.score + 0.08 * Math.sin(r.time * 4));
+    r.tension -= dt * (0.22 + 0.035 * r.score + 0.08 * Math.sin(r.time * 4) + r.tier * 0.014);
     if (r.tension <= 0) {
       fault(r, '线松了，鱼儿游走了');
       cast(r);
@@ -415,7 +455,7 @@ function fishing(r, dt) {
   } else if ((r.delay -= dt) <= 0) {
     if (r.stage === 'wait') {
       r.stage = 'bite';
-      r.delay = 1.35;
+      r.delay = 1.35 - 0.05 * r.tier;
       note(r, '快提竿！', true, 'splash');
     } else {
       fault(r, '错过了，等下一条');
@@ -431,7 +471,7 @@ function tick(r, dt) {
       break;
     case 'bakery':
       r.heat.forEach((v, i) => {
-        const next = v + dt * (0.19 + 0.018 * (i % 3) + 0.004 * r.score);
+        const next = v + dt * (0.19 + 0.018 * (i % 3) + 0.004 * r.score) * (1 + 0.041 * r.tier);
         r.heat[i] = next;
         if (next >= 1.53) {
           oven(r, i);
@@ -447,7 +487,7 @@ function tick(r, dt) {
       break;
     case 'cabin': {
       const top = r.stack.at(-1);
-      r.swing += dt * (1.61 + 0.15 * r.score);
+      r.swing += dt * (1.61 + 0.15 * r.score + 0.075 * r.tier);
       // Remain centred on the last successful cut, even with a narrow beam.
       const amplitude = Math.min(190, 357 - top.w / 2 - Math.abs(top.x - 360));
       r.beam = top.x + (r.score % 2 ? -1 : 1) * Math.cos(r.swing) * amplitude;
@@ -459,7 +499,7 @@ function tick(r, dt) {
         r.playback += dt;
         const next = litBuoy(r);
         if (next >= 0 && next !== prev) note(r, '', true, 'chime');
-        if (r.playback >= 0.32 + 0.77 * r.pattern.length) {
+        if (r.playback >= 0.32 + r.beat * r.pattern.length) {
           r.playback = null;
           note(r, '轮到你了', true, 'switch');
         }
@@ -469,7 +509,7 @@ function tick(r, dt) {
       fishing(r, dt);
       break;
   }
-  if (!r.finished && r.time >= pastimes[r.id].seconds) finish(r, 0);
+  if (!r.finished && r.time >= r.seconds) finish(r, 0, '时间到');
 }
 export function advance(r, dt) {
   if (!Number.isFinite(dt)) return;

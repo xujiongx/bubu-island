@@ -6,7 +6,7 @@
 
 ## 入口与运行流程
 
-[页面入口](../index.html) 提供画布和对话框。[main.js](../src/main.js) 插入 SVG 图标，显示加载画面后调用 [startGame()](../src/game/start.js)。它读取存档、创建场景，将同一份 `state` 交给角色控制、地图、矿场、换装屋和界面，并启动主循环。
+[页面入口](../index.html) 提供画布和对话框。[main.js](../src/main.js) 插入 SVG 图标，显示加载画面后调用 [startGame()](../src/game/start.js)。它读取存档、创建场景，将同一份 `state` 交给角色控制、地图、图鉴、矿场、房间小游戏、滑雪、换装屋和界面，并启动主循环。
 
 ```mermaid
 flowchart TD
@@ -21,6 +21,9 @@ flowchart TD
   Start --> Shop["房主对话与试衣 · shop.js"]
   Shop -->|确认穿搭| Play
   Shop --> Preview["试衣镜与合照 · preview.js"]
+  Start --> Book["探索图鉴 · book.js / entries.js"]
+  Play --> Realms["传送、城镇和攀登 · explore.js"]
+  Start --> Ski["滑雪比赛 · ski.js / race.js"]
   Start --> Activities["室内小游戏 · pastimes.js"]
   Activities -->|最佳星级| Rules
   Shop -->|穿搭委托| Rules
@@ -47,8 +50,8 @@ flowchart TD
 ```
 
 - **探索时**，[input.js](../src/game/input.js) 与 [gamepads.js](../src/game/gamepads.js) 把键鼠、触屏和手柄操作传给 [play.js](../src/game/play.js)。每帧先计算移动、碰撞、地点发现和蜂蜜拾取，再更新任务、角色动作、特效与镜头，最后由 [scene.js](../src/game/scene.js) 渲染。小地图和状态栏按较低频率刷新。
-- **对话时**，`panelOpen()` 屏蔽探索输入，主线信件、岩叔和绒绒的交谈仍调用 `controls.frame()`。户外天气、角色动作、刚体和镜头继续更新，跳起的角色会落地。对话期间跳过地点发现和拾取。室内读信时房间动画照常运行。
-- **地图、设置、动作菜单、房间游戏、试衣或下井时**，暂停外景，切换设置与调整窗口时仍可按零时间步重绘。房间游戏、矿场和换装屋复用主循环，由 `activity.frame(now)`、`mineGame.frame(now)` 和 `shop.frame(now)` 更新各自的画面和计时。隐藏页面会停止声音并清除计时基准。
+- **对话时**，`panelOpen()` 屏蔽探索输入，主线信件、岩叔、绒绒、阿梨和小松的交谈仍调用 `controls.frame()`。户外天气、角色动作、刚体和镜头继续更新，跳起的角色会落地。岛上对话期间跳过普通地点发现和拾取，图鉴仍能识别身边经过的动物。室内读信时房间动画照常运行。
+- **地图、图鉴、传送菜单、设置、动作菜单、滑雪、房间游戏、试衣或下井时**，暂停外景，切换设置与调整窗口时仍可按零时间步重绘。房间游戏、矿场、滑雪和换装屋复用主循环，由 `activity.frame(now)`、`mineGame.frame(now)`、`ski.frame(now)` 和 `shop.frame(now)` 更新各自的画面和计时。隐藏页面会停止声音并清除计时基准。
 - **航行时**，角色移动与传送暂时锁定。[quest.js](../src/features/rescue/quest.js) 控制船、角色和镜头，靠岸后由 `play.js` 的 `arrive()` 切换岛屿、放置角色并保存。
 
 ## 按改动定位代码
@@ -62,6 +65,9 @@ flowchart TD
 | 角色物理与手电 | [移动](../src/game/playerBody.js)、[刚体](../src/game/rigidBodies.js)、[手电](../src/game/flashlight.js) | [碰撞](../src/game/collision.js)、[攀爬](../src/game/climbing.js)、[瞭望台](../src/game/lookout.js)、[物理测试](../tests/unit/physics.test.js) |
 | 房屋 | [正门](../src/features/houses/doors.js)、[进出与移动](../src/features/houses/rooms.js) | [内景](../src/features/houses/interior.js)、[陈设](../src/features/houses/furniture.js)、[外景](../src/world/decor.js)、[房间测试](../tests/unit/houses.test.js) |
 | 表面材质与室内光照 | [几何合并](../src/render/art.js)、[材料与纹理](../src/world/surfaces.js)、[地面光影](../src/features/houses/lighting.js) | [建筑](../src/world/hamlet.js)、[材质测试](../tests/unit/artwork.test.js) |
+| 探索图鉴 | [目录](../src/features/guide/catalog.js)、[场景检测](../src/features/guide/entries.js)、[图鉴界面](../src/features/guide/book.js) | [插画入口](../src/features/guide/art.js)、[全图鉴收录测试](../tests/unit/guideEntries.test.js)、[交互测试](../tests/e2e/guide.js) |
+| 风铃镇与白松雪山 | [场景管理](../src/features/realms/explore.js)、[登山](../src/features/realms/hike.js)、[传送与对话](../src/features/realms/visits.js) | [地形](../src/features/realms/art/terrain.js)、[路线](../src/features/realms/routes.js)、[区域地图](../src/features/realms/chart.js)、[往返测试](../tests/e2e/realms.js) |
+| 滑雪 | [界面与控制](../src/features/ski/ski.js)、[比赛规则](../src/features/ski/race.js) | [雪道模型](../src/features/ski/piste.js)、[分屏绘制](../src/features/ski/view.js)、[计时测试](../tests/unit/ski.test.js) |
 | 房间小游戏 | [玩法目录](../src/features/pastimes/catalog.js)、[状态与判定](../src/features/pastimes/rules.js)、[界面](../src/features/pastimes/pastimes.js) | [规则测试](../tests/unit/pastimes.test.js)、[触屏与存档测试](../tests/e2e/venues.js)、[穿搭委托](../src/features/wardrobe/orders.js) |
 | 地图、指引和传送 | [map.js](../src/features/map/map.js) | [底图绘制](../src/features/map/cartography.js) 与 `play.js` 的 `travel()` |
 | 主线和交互 | [进度判断](../src/game/progress.js)、[救援流程](../src/features/rescue/quest.js) | [任务面板](../src/features/rescue/mission.js)、[状态栏与按钮](../src/ui/hud.js)、[帆船和码头](../src/features/rescue/ship.js) |
@@ -78,6 +84,19 @@ flowchart TD
 - 两人各自发现地点和拾取，`interaction(state, actor)` 按发起者的位置判断互动，共享主线、背包、所在房间和航行。救援前加入 P2 会使用一二的分身，星贝岛上的泡泡仍保留，只有完成救援才写入 `rescued`。救援后退出 P2 恢复跟随。
 - [全屏模块](../src/ui/fullscreen.js)对文档根元素请求全屏，保证画布、状态栏和弹窗同时可见。按钮、F11 和探索中的手柄方向键右共用切换逻辑。点击按钮后将焦点移回画布，F11 保留面板焦点。监听浏览器的全屏状态变化来更新图标、无障碍标签和画面尺寸。浏览器要求用户激活时，手柄操作会提示点击或按键。
 
+## 探索图鉴如何收录
+
+- [目录](../src/features/guide/catalog.js)以稳定字符串 ID 关联名称、类别、地点、线索、简介和[矢量插画](../src/features/guide/art.js)。房屋名称和游戏名引用门口与玩法配置。新增物种需同步提供图鉴项、插画和场景标记，再检查全图鉴用例。
+- [观察逻辑](../src/features/guide/entries.js)以场景为键缓存动物对象和植物实例批次。动物每次读取世界坐标，植被读取实例位置，靠近同类的任一株即可。夜间单独检查萤火虫。建筑、桥梁、旅途、房间和海湾垂钓按所在区域及活动判断，避免不同场景的同一坐标触发错误条目。
+- [图鉴](../src/features/guide/book.js)在探索帧约每 260 毫秒扫描一次，互动、打开图鉴和房间小游戏时立即检查。双人合并两人的发现，只在新增条目时写入进度。按钮红点和当前选中页属于本次会话。图鉴只读探索结果，不改变主线、地图传送权限和蜂蜜数。
+
+## 传送、登山与滑雪
+
+- 救援后，星星拱门的交互从救援变为传送。任务面板可回到星贝岛传送阵。`realm` 仅标记风铃镇与白松雪山，保留 `onIsland` 用作返程岛屿。当地地图只允许传送回入口，其余目标提供步行指引。三枚风铃各用一位记录，只有首次摇响写入进度。
+- [区域控制](../src/features/realms/explore.js)按需创建[风铃镇](../src/features/realms/art/town.js)或[白松雪山](../src/features/realms/art/mountain.js)，把两名角色、传送阵和手电移入当前场景。离开时先移回共享对象，再释放区域资源。回到同一区域的入口会重新放置角色并复用区域模型。当地光照和声音跟随夜景设置，岛上天气时钟暂停。
+- 山体网格、行走、手电和镜头共用地形高度函数。三段绳道共升高 22 米，坡脚主动抓绳，向下自动接绳。平台间恢复步行。单人时一二沿绳道并排跟随，双人时分别采样输入，复用间距约束和镜头。
+- [滑雪规则](../src/features/ski/race.js)按 1/120 秒步长计算 720 米赛道上的移动、过门、碰撞与冲线。各自计时，双人最后一人抵达后才结算。左右分屏共用同一雪道，视角各自跟随。手柄、键盘和触屏汇入每位选手的转向、控速与跳跃指令。退出或重开会清空输入。
+
 ## 天气如何影响两座岛
 
 [天气模块](../src/world/weather.js)将玩家的选择 `state.weather` 和当前天气 `game.weather` 分开。每帧移动结束后，`play.js` 调用一次 `advanceWeather(dt, choice, night)`，再更新航行、动物和场景。「自动」每段持续 48 至 98 秒，最后 15 秒逐渐过渡。手动切换立即改变天空，地面湿度另行缓动，雨停后逐渐变干。暂停重绘时 `dt` 为零，天气时钟、累计风量和湿度不前进。
@@ -85,7 +104,7 @@ flowchart TD
 - **天空、地面和近岸**共用[天空模块](../src/render/sky.js)生成的噪声纹理和着色器参数。太阳方向同时决定树影和林间光束。[雨滴与光尘](../src/render/weatherEffects.js)在两座岛的树冠都注册后创建。雨滴和涟漪共用落点，高度取自 `floor()` 与水面中较高的一方。
 - **水面**按[两岛地形](../src/world/land.js)生成的水深图绘制泡沫和浅滩。靠岸时用 Three.js 的 `Reflector` 更新 448×256 的倒影。主相机额外启用 `mainView` 图层，镜面相机跳过雨滴、光束、草花与碎石。缺少浮点渲染支持或开启省电模式时，保留波纹和水色，跳过实时倒影。
 - **植物和建筑**读取同一份风力和湿度。[树冠](../src/world/canopy.js)与[花草](../src/world/flora.js)按区域批量绘制，顶点和阴影共用[风摆代码](../src/world/wind.js)。[村落](../src/world/decor.js)更新风车、风铃、[营火和炊烟](../src/world/hearths.js)，[星贝岛](../src/world/islet.js)更新椰叶和海星。省电模式减少雨量特效、缩短小型植被的绘制距离，并关闭光束和向日葵投影。
-- **动物**由[行为模块](../src/world/animals.js)根据角色距离、碰撞体、花朵位置、昼夜和天气选择行动，再由[动物模型](../src/characters/wildlife.js)驱动关节。蝴蝶共享花朵占用记录，小鸭跟随前一只鸭，兔子检查落点和跳跃路径，海鸥在水域内起落。远离玩家的动物暂停自身时钟，重新进入范围后继续行动。
+- **动物**由[行为模块](../src/world/animals.js)根据角色距离、碰撞体、花朵位置、昼夜和天气选择行动，再由[动物模型](../src/characters/wildlife.js)驱动关节。[绒毛与羽翼](../src/characters/plumage.js)让纹理随局部关节运动。蝴蝶共享花朵占用记录，小鸭跟随前一只鸭，兔子检查落点和跳跃路径，海鸥在水域内起落。远离玩家的动物暂停自身时钟，重新进入范围后继续行动。
 - **地图**由[底图绘制模块](../src/features/map/cartography.js)沿三维地形的网格和三角形对角线采样，缓存地形晕渲、海岸和地标。星贝岛底图按需创建。[地图控制](../src/features/map/map.js)在底图上叠加玩家、蜂蜜和目的地，全岛地图另绘指北针和比例尺。
 
 ## 物理、攀爬与手电
@@ -111,6 +130,7 @@ flowchart TD
 
 - `state.room.id` 同时关联房屋、小游戏目录与通关记录。地图、室内入口和对话框共用目录里的标题。`G`、手柄方向键左和屏幕按钮都调用 `playRoom()`，释放移动输入后才打开面板。
 - `createRound` 生成局面，`move`、`act`、`advance` 分别处理移动、操作与计时。[绘制与点击区域](../src/features/pastimes/illustration.js)、[工坊玩法](../src/features/pastimes/workshop.js)和[户外主题玩法](../src/features/pastimes/landscape.js)共用 720 × 456 的逻辑画布。切换屏幕方向保留局面，失焦时自动暂停。返回后恢复原房间和角色位置。
+- [无尽挑战](../src/features/pastimes/endless.js)以当前轮数生成目标、时限和操作容错。第 12 轮后沿用最高难度，轮数继续累计。每轮胜利更新该房的最高通过轮数，独立于经典模式的 `rewardRoom` 和蜂蜜奖励。重开从第 1 轮开始。
 - 换装屋的委托走原有试衣预览。临时搭配只在副本中修改，完成三份订单后调用同一结算回调。正常试衣仍由「确认穿上」写入正式穿搭。
 
 ## 探索镜头如何跟随布布
@@ -145,7 +165,7 @@ flowchart TD
 
 [配乐](../src/audio/score.js)按音频时钟提前排程，用钢琴、竖琴、钟琴和低音合成原创 6/8 拍旋律。下雨、入夜、进屋和下井会改变速度或配器。[环境声与音效](../src/audio/effects.js)按岸线距离和天气混合风、雨、海浪，按实际移动距离和地面材质触发脚步。
 
-[对话控件](../src/features/dialogue/line.js)统一触发台词与重听。[本地朗读](../src/audio/dialogue.js)只选 `localService === true` 的中文语音。没有可用语音、启动超时、报错或关闭朗读时，按角色和台词节奏合成拟声。切换台词、离开或隐藏页面会取消旧语音。拟声以波形能量驱动口型，设备朗读以节奏近似口型。
+[对话控件](../src/features/dialogue/line.js)统一触发台词与重听。[本地朗读](../src/audio/dialogue.js)只选 `localService === true` 的中文语音，优先增强声线，按六个角色的偏好、句意和标点调整语速与音高。没有可用语音、启动超时、报错或关闭朗读时，按角色和台词节奏合成拟声。切换台词、离开或隐藏页面会取消旧语音。拟声以波形能量驱动口型，设备朗读使用词边界事件校准口型，缺少边界事件时随语速估算。
 
 ## 矿场如何结算
 
@@ -164,7 +184,7 @@ flowchart TD
 
 1. **在岛上拾取蜂蜜时**，`play.js` 的 `discover()` 检测距离，调用 `collectHoney(state, index)` 将点位下标加入 `got`，隐藏对应罐子并调用保存回调。重复拾取不增加数量。
 2. **在矿场挖矿时**，`dig.js` 计算抓钩运动、得分和胜负。`mine.js` 的 `finish()` 在通关时按玩法调用一次 `rewardMining` 或 `rewardEndless`，累加配置中的奖励、更新最高层并立即保存。领取奖励不会隐藏地图上的蜂蜜。离井和打开结算面板都不再发奖。
-3. **首次完成房间挑战时**，`rewardRoom` 只接受已知场所和 1 至 3 的整星。按最佳星级记录中的地点数计算蜂蜜，每个地点最多计一次。刷新纪录只更新星级。
+3. **首次完成房间经典挑战或穿搭委托时**，`rewardRoom` 只接受已知场所和 1 至 3 的整星。按最佳星级记录中的地点数计算蜂蜜，每个地点最多计一次。刷新纪录只更新星级。
 4. **检查出航条件时**，三种来源共用 `unlockVoyage`。首次达标会清空手动目的地并开启任务指引，地图把目标切换到码头。
 5. **出航和救援时**，`interaction(state)` 根据位置、游泳状态和任务进度决定当前操作。靠近码头可查看条件、出航或返航。到达星贝岛后，靠近一二宝并互动会移除泡泡碰撞体，写入 `rescued` 并启用同伴跟随。救援保留蜂蜜。
 
@@ -177,12 +197,15 @@ flowchart TD
 | `got`、`seen` | 运行时为集合，保存时转为数组。读档过滤无效下标并去重，风铃草甸（下标 0）默认已发现。 |
 | `mineHoney`、`mineBest`、`endlessBest` | 共用矿场累计奖励，经典与无尽分别保存最高层。旧存档的无尽纪录为 0。再次下井从第一层开始。 |
 | `roomBest` | 按房间 ID 或 `boutique` 记录最佳星级。旧档默认为空对象，读档时先过滤未知地点与非法星级，再检查出航条件。 |
-| `onIsland`、`rescued` | 分别表示身处星贝岛和已救出一二宝。只有蜂蜜达标才恢复这两个标记。航行途中刷新会回到出发岛。 |
+| `roomEndless` | 十个房间分开记录最高通过轮数，只读取正安全整数。失效的地点、星级和无尽成绩分别过滤。 |
+| `guide` | 保存为条目 ID 数组，读取时过滤未知 ID、去重，再按可确认的主线和活动成绩补录。旧档没有野外观察记录，保留再次探索的过程。 |
+| `realm`、`bells`、`summited`、`skiBest` | 救援后恢复三位风铃标记、登顶标记、最快完赛毫秒数。在星贝岛一侧且区域为 `town` 或 `mountain` 时从该地传送阵附近继续。没有区域记录时沿用原出生点。 |
+| `onIsland`、`rescued` | 分别表示在星贝岛一侧和已救出一二宝。只有蜂蜜达标才恢复这两个标记。航行途中刷新会回到出发岛。 |
 | `looks.bubu`、`looks.yier` | 每只按服装、头饰、配饰保存三组 `[款式下标, 颜色下标]`。旧存档采用[默认造型](../src/characters/looks.js)，损坏的款式或颜色单独回退。试穿、动作和旋转角度不保存。 |
 | `night`、`quality`、`tipsOpt` | 分别控制夜景、省电模式和操作提示。 |
 | `weather` | 仅保存 `auto`、`sunny`、`cloudy`、`rain` 或 `mist`。缺失或无效时回退到自动。自动模式重载后从晴天开始，不保存阶段时长、风量、湿度或动物位置。 |
 | `voices`、`narration`、`music`、`effects` | 分别控制角色声音、本地朗读、背景音乐、环境与音效。仅接受布尔值，默认开启。若旧档关闭角色声音且没有单独的音乐或音效设置，相应声道默认静音。 |
-| 手柄分配、P2、全屏、房间、攀爬、体力、角色与道具位置、`sailing`、`target`、`tracking`、本次抓钩状态 | 不写入存档。加载时依所在岛屿确定出生位置，并根据主线进度重新计算指引。 |
+| 手柄分配、P2、全屏、房间、攀爬、体力、角色与道具位置、`sailing`、`target`、`tracking`、本次抓钩状态 | 不写入存档。加载时依所在区域确定出生位置，并根据主线进度重新计算指引。 |
 
 **扩建地图时注意旧存档。** `places` 和 `honeySpots` 的下标已经写入存档。新增条目优先追加，重排或删除前先设计下标迁移。即使只追加一个蜂蜜点，门槛也会从 24 变成 25，原有 24 罐的玩家可能在读档时失去获救标记。改动前先确定旧玩家的解锁规则，并用已通关的旧记录做回归测试。
 

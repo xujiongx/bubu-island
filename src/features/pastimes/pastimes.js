@@ -1,4 +1,5 @@
 import { pastimes } from './catalog.js';
+import { challenge } from './endless.js';
 import { act, advance, createRound, move, swatches } from './rules.js';
 import { hit, pen, width, height } from './illustration.js';
 import { workshop } from './workshop.js';
@@ -18,8 +19,13 @@ function description(r) {
   return pastimes[r.id].action;
 }
 function count(r) {
-  if (pastimes[r.id].seconds)
-    return '剩余 ' + Math.max(0, Math.ceil(pastimes[r.id].seconds - r.time)) + ' 秒';
+  if (r.seconds) {
+    const seconds = Math.max(0, Math.ceil(r.seconds - r.time));
+    if (r.maxMoves) return seconds + '秒 · 余' + (r.maxMoves - r.moves) + '次';
+    if (r.maxErrors)
+      return seconds + '秒 · ' + (r.id === 'tent' ? '退' : '错') + r.errors + '/' + r.maxErrors;
+    return '剩余 ' + seconds + ' 秒';
+  }
   if (r.id === 'clock') return '失误 ' + r.errors + ' / 5';
   if (r.id === 'books' || r.id === 'flowers') return '操作 ' + r.moves + ' 次';
   if (r.id === 'tent') return '回退 ' + r.errors + ' 步';
@@ -50,7 +56,7 @@ function write(el, value) {
 
 // Only the island's animation loop advances a round. Inactive dialogs own no
 // timers, rendering loops or in-progress inputs. The room remains in place.
-export function createPastimes({ voice, close, best, won }) {
+export function createPastimes({ voice, close, best, won, record, cleared }) {
   const $ = (id) => document.getElementById('pastime' + id);
   const panel = $('');
   panel.innerHTML = `
@@ -64,6 +70,10 @@ export function createPastimes({ voice, close, best, won }) {
     <div class="pastimeStatus"><span id="pastimeCount"></span><span id="pastimeProgress"></span></div>
     <div class="pastimeView">
       <canvas id="pastimeBoard" tabindex="-1" aria-describedby="pastimeTip"></canvas>
+      <div id="pastimeModes" role="group" aria-label="选择模式，按左右方向键切换">
+        <button id="pastimeClassic">经典</button>
+        <button id="pastimeEndless"><span aria-hidden="true">∞</span> 无尽挑战</button>
+      </div>
     </div>
     <div class="pastimeBottom">
       <div class="pastimeCopy">
@@ -93,13 +103,26 @@ export function createPastimes({ voice, close, best, won }) {
     drag = null;
   function show(action) {
     phase = panel.dataset.phase = action;
+    panel.dataset.mode = r.round ? 'endless' : 'classic';
+    $('Modes').hidden = phase !== 'ready';
+    $('Classic').setAttribute('aria-pressed', String(!r.round));
+    $('Endless').setAttribute('aria-pressed', String(!!r.round));
+    write($('House'), r.round ? '无尽 · 第 ' + r.round + ' 轮' : houses.find((h) => h.id === r.id).name);
     last = 0;
     drag = null;
     pause.hidden = phase !== 'play';
     start.hidden = phase === 'play';
     retry.hidden = phase === 'play' || phase === 'ready';
-    retry.textContent = phase === 'paused' ? '重开' : '再玩一次';
-    start.textContent = phase === 'ready' ? '开始挑战' : phase === 'paused' ? '继续' : '回到房间';
+    retry.textContent =
+      phase === 'cleared' ? '回到房间' : r.round ? '从头挑战' : phase === 'paused' ? '重开' : '再玩一次';
+    start.textContent =
+      phase === 'cleared'
+        ? '下一轮'
+        : phase === 'ready'
+          ? '开始挑战'
+          : phase === 'paused'
+            ? '继续'
+            : '回到房间';
     note.hidden = true;
     if (phase === 'play') canvas.focus({ preventScroll: true });
     else start.focus({ preventScroll: true });
@@ -108,7 +131,8 @@ export function createPastimes({ voice, close, best, won }) {
   function sync() {
     const initial = phase === 'ready';
     write($('Progress'), r.score + ' / ' + r.goal + ' ' + game.unit);
-    write($('Count'), initial ? '最佳 ' + stars(best(r.id)) : count(r));
+    const summary = r.round ? '纪录 ' + record(r.id) + ' 轮' : '最佳 ' + stars(best(r.id));
+    write($('Count'), initial || (r.round && r.finished) ? summary : count(r));
     const recent = phase === 'play' && !!r.note && r.time - r.noted < 0.78;
     if (note.hidden === recent) note.hidden = !recent;
     write(note, recent ? r.note : '');
@@ -116,9 +140,10 @@ export function createPastimes({ voice, close, best, won }) {
     const tip = {
       ready: game.help,
       play: description(r),
-      paused: '已暂停 · 继续或重新挑战',
+      paused: r.round ? '已暂停 · 从头挑战会回到第 1 轮' : '已暂停 · 继续或重新挑战',
+      cleared: '第 ' + r.round + ' 轮通过' + feedback,
       won: '挑战成功　' + stars(r.stars),
-      lost: '再试一次吧',
+      lost: r.round ? '本次通过 ' + (r.round - 1) + ' 轮' : '再试一次吧',
     };
     write($('Tip'), tip[phase]);
     write(
@@ -126,10 +151,14 @@ export function createPastimes({ voice, close, best, won }) {
       phase === 'play'
         ? hint(r.id) + ' · P/Start 暂停'
         : initial
-          ? '空格或 A 开始 · ' + (best(r.id) ? grades[r.id] : '首次通关奖励 1 罐蜂蜜')
-          : phase === 'paused'
-            ? 'P / Start 继续 · Esc 或 B 退出'
-            : feedback,
+          ? r.round
+            ? '首轮 ' + r.seconds + ' 秒 · ' + r.hint
+            : '← → 切模式 · ' + (best(r.id) ? grades[r.id] : '首次通关奖励 1 罐蜂蜜')
+          : phase === 'cleared'
+            ? '下一轮 ' + challenge(r.id, r.round + 1).seconds + ' 秒 · ' + game.action
+            : phase === 'paused'
+              ? 'P / Start 继续 · Esc 或 B 退出'
+              : feedback,
     );
   }
   function render() {
@@ -138,20 +167,7 @@ export function createPastimes({ voice, close, best, won }) {
     paint[r.id](drawing, r, time, cursor && phase === 'play');
     if (phase === 'paused' || phase === 'lost') {
       drawing.rect(0, 0, width, height, 0, '#19202c80');
-      drawing.text(
-        phase === 'paused'
-          ? '休息一下'
-          : r.id === 'clock'
-            ? '校时失败'
-            : r.id === 'cabin'
-              ? '木料滑落了'
-              : '时间到',
-        360,
-        228,
-        55,
-        '#fff7de',
-        '#5f3e2b',
-      );
+      drawing.text(phase === 'paused' ? '休息一下' : r.reason, 360, 228, 55, '#fff7de', '#5f3e2b');
     }
   }
   function resize() {
@@ -176,7 +192,6 @@ export function createPastimes({ voice, close, best, won }) {
     feedback = '';
     cursor = false;
     const room = houses.find((h) => h.id === id);
-    write($('House'), room.name);
     write($('Name'), game.title);
     panel.style.setProperty('--room-accent', '#' + room.accent.toString(16).padStart(6, '0'));
     canvas.setAttribute('aria-label', game.title + '，' + game.help);
@@ -193,19 +208,29 @@ export function createPastimes({ voice, close, best, won }) {
     close();
   }
   function begin() {
+    if (phase === 'cleared') return newRound(r.round + 1);
     if (phase === 'lost' || phase === 'won') return leave();
     if (phase === 'ready' || phase === 'paused') {
       voice.sfx('switch');
       show('play');
     }
   }
-  function restart() {
-    if (!r) return;
-    r = createRound(r.id);
+  function newRound(number, next = 'play') {
+    r = createRound(r.id, undefined, number);
     time = serial = 0;
     feedback = '';
-    voice.sfx('open');
-    show('play');
+    voice.sfx(next === 'play' ? 'open' : 'switch');
+    show(next);
+  }
+  function choose(endless) {
+    if (phase !== 'ready') return;
+    if (!!r.round !== endless) newRound(endless ? 1 : 0, 'ready');
+    else start.focus({ preventScroll: true });
+  }
+  function restart() {
+    if (!r) return;
+    if (phase === 'cleared') return leave();
+    newRound(r.round ? 1 : 0);
   }
   function suspend() {
     if (phase !== 'play') return;
@@ -217,10 +242,14 @@ export function createPastimes({ voice, close, best, won }) {
     if (r.finished) {
       if (r.stars) {
         voice.sfx('win');
+        if (r.round) {
+          feedback = cleared(r.id, r.round);
+          return show('cleared');
+        }
         feedback = [won(r.id, r.stars), r.stars < 3 ? grades[r.id] : ''].filter(Boolean).join(' · ');
       } else {
         voice.sfx('drop');
-        feedback = game.help;
+        feedback = r.round ? r.hint : game.help;
       }
       show(r.stars ? 'won' : 'lost');
     } else {
@@ -252,6 +281,12 @@ export function createPastimes({ voice, close, best, won }) {
     if (code === 'KeyP') return phase === 'play' ? suspend() : phase === 'paused' ? begin() : undefined;
     const confirm = code === 'Space' || code === 'Enter' || code === 'NumpadEnter';
     if (phase !== 'play') {
+      if (phase === 'ready') {
+        if (code === 'KeyE') return choose(!r.round);
+        if (code === 'ArrowLeft' || code === 'ArrowRight') return choose(code === 'ArrowRight');
+        if (confirm && document.activeElement === $('Classic')) return choose(false);
+        if (confirm && document.activeElement === $('Endless')) return choose(true);
+      }
       if (directions[code]) {
         const [x, y] = directions[code];
         if (!retry.hidden && (x < 0 || y < 0)) retry.focus();
@@ -299,6 +334,8 @@ export function createPastimes({ voice, close, best, won }) {
     drag = null;
   };
   start.onclick = begin;
+  $('Classic').onclick = () => choose(false);
+  $('Endless').onclick = () => choose(true);
   retry.onclick = restart;
   pause.onclick = suspend;
   $('Back').onclick = leave;

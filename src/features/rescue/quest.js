@@ -213,7 +213,7 @@ export function createQuest(game, s, save, notify, fx) {
       companion.join();
       fx.spark(t, friend.x, homeY + 1.04, friend.z);
       save();
-      notify('主线完成！一二宝加入了队伍', 'sprig', 4100);
+      notify('一二宝加入队伍！星星拱门的传送阵已开启', 'sprig', 4100);
       yier.emote(4, 2.8);
       bear.emote(1, 2.8);
     } else if (action === 'depart' || action === 'return') {

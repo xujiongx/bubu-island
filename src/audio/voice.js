@@ -43,8 +43,6 @@ export function createVoice(enabled, music = true, effects = true, narration = t
   for (const event of ['pointerdown', 'touchend', 'keydown']) {
     window.addEventListener(event, unlock, { capture: true, passive: true });
   }
-  // Populate the local list before the first tap on browsers which load it lazily.
-  window.speechSynthesis?.getVoices();
   function stop() {
     narrator.stop();
     mixer?.stop('voice');
@@ -89,11 +87,7 @@ export function createVoice(enabled, music = true, effects = true, narration = t
     return (narration && narrator.read(actor, text)) || say(actor, 'talk', null, text);
   }
   function speaking() {
-    // Browser speech has no PCM tap. Animate its syllabic rhythm separately.
-    if (narrator.active) {
-      const t = performance.now() / 1000;
-      return (0.55 + 0.37 * Math.sin(29 * t)) * (0.69 + 0.3 * Math.sin(9 * t));
-    }
+    if (narrator.active) return narrator.mouth();
     return mixer?.mouth() ?? 0;
   }
   function sfx(name, volume = 0.42, actor, surface) {

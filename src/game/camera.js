@@ -48,7 +48,7 @@ function treeOffset(blocks, lens, right, back, previous) {
 
 // Sweep the line from the bear's chest to the desired camera. Feather the
 // edges of obstacles so grazing a branch doesn't cause a full zoom-in.
-function clearDistance(blocks, s, y, bx, by, bz, distance, minimum, wallsOnly = false) {
+function clearDistance(blocks, s, y, bx, by, bz, distance, minimum, wallsOnly = false, terrain = ground) {
   const span = bx * bx + bz * bz;
   let limit = distance;
   for (const [x, z, r, h, crown, bottom, box] of blocks) {
@@ -80,14 +80,18 @@ function clearDistance(blocks, s, y, bx, by, bz, distance, minimum, wallsOnly = 
   }
   for (let i = 1; !wallsOnly && i <= 16; i++) {
     const f = i / 16;
-    const gap = y + by * f - ground(s.x + bx * f, s.z + bz * f);
+    const gap = y + by * f - terrain(s.x + bx * f, s.z + bz * f);
     const hit = lerp(distance, distance * (f - 0.08), smooth(0.65, 0.18, gap));
     limit = Math.min(limit, Math.max(minimum, hit));
   }
   return clamp(limit, 0.1, distance);
 }
 
-export function createCameraController({ camera, blocks, bear }, s, quest) {
+export function createCameraController(
+  { camera, blocks, bear, terrain = ground, support = floor },
+  s,
+  quest,
+) {
   const look = new Vector3(),
     arm = new Vector3();
   let yawGoal = 0,
@@ -198,7 +202,7 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
   function follow(dt, inAir) {
     // Follow terrain rather than every foot of a jump. At close zoom the
     // camera needs to rise more to keep the top of the character in frame.
-    const base = Math.max(-0.27, inAir ? Math.max(floor(s.x, s.z), s.y - 1.5) : s.y);
+    const base = Math.max(-0.27, inAir ? Math.max(support(s.x, s.z), s.y - 1.5) : s.y);
     const airborne = Math.max(0, s.y - base) * lerp(0.72, 0.18, smooth(3.6, 7.4, actual));
     followY = ease(followY, base + airborne, 11, dt);
     const right = cos(s.yaw),
@@ -251,6 +255,8 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
       bz,
       requested,
       minimum,
+      false,
+      terrain,
     );
     if (q) {
       // The middle of a two-shot may clear a tower while either bear is hidden.
@@ -311,7 +317,7 @@ export function createCameraController({ camera, blocks, bear }, s, quest) {
       look.z -= back * pan;
     }
     camera.position.y = Math.max(
-      ground(camera.position.x, camera.position.z) + 0.47,
+      terrain(camera.position.x, camera.position.z) + 0.47,
       0.52,
       camera.position.y,
     );

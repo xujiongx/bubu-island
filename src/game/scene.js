@@ -144,6 +144,7 @@ function fireflies(scene) {
     `,
   });
   const dots = new T.Points(g, m);
+  dots.name = '萤火虫';
   dots.frustumCulled = false;
   scene.add(dots);
   return (t, night, rain, x, z) => {

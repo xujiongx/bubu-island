@@ -2,6 +2,7 @@ import { honeySpots } from '../world/locations.js';
 import { honeySources, honeyTotal, interaction, ready } from '../game/progress.js';
 import { doorAt } from '../features/houses/doors.js';
 import { pastimes } from '../features/pastimes/catalog.js';
+import { bellCount } from '../features/realms/routes.js';
 const $ = (id) => document.getElementById(id);
 
 let timer;
@@ -22,6 +23,13 @@ export function updateHoney(state) {
 }
 
 export const actionLabels = {
+  gate: '使用传送阵',
+  market: '与阿梨交谈 · 摇铃',
+  clocktower: '摇响钟楼风铃',
+  garden: '摇响花园风铃',
+  guide: '询问登山向导',
+  ski: '进入滑雪场',
+  summit: '从山顶滑雪',
   enter: '进入房屋',
   leave: '回到屋外',
   mine: '与矿场主岩叔交谈',
@@ -65,7 +73,16 @@ export function updateHud(state, partner) {
   $('climbHint').classList.toggle('gripping', !!actor?.climbing);
   const jump = $('jump');
   jump.classList.toggle('climb', climb && actor === state);
-  jump.setAttribute('aria-label', state.climbing ? '跳离' : climb && actor === state ? '攀爬' : '跳跃');
+  jump.setAttribute(
+    'aria-label',
+    state.climbKind === 'snow'
+      ? '攀登雪坡'
+      : state.climbing
+        ? '跳离'
+        : climb && actor === state
+          ? '攀爬'
+          : '跳跃',
+  );
   if (climb) {
     const key =
       actor === partner
@@ -75,12 +92,17 @@ export function updateHud(state, partner) {
           : matchMedia('(pointer: coarse)').matches || innerWidth <= 760
             ? '点跳跃'
             : '按空格';
+    const snow = actor.climbKind === 'snow';
     const ladder = actor.climbKind === 'ladder';
     text(
       'climbHint',
-      actor.climbing
-        ? (ladder ? '前后上下，到顶登台' : '前后上下，左右绕树') + ' · ' + key + '跳离'
-        : key + (actor.canDescend ? '沿梯子下去' : ladder ? '爬上瞭望台' : '爬树'),
+      snow
+        ? actor.climbing
+          ? '沿绳索前进或后退 · 海拔 ' + Math.round(actor.y) + ' / 22 米'
+          : key + '攀登雪坡'
+        : actor.climbing
+          ? (ladder ? '前后上下，到顶登台' : '前后上下，左右绕树') + ' · ' + key + '跳离'
+          : key + (actor.canDescend ? '沿梯子下去' : ladder ? '爬上瞭望台' : '爬树'),
     );
   }
   $('hud').classList.toggle('sailing', state.sailing);
@@ -88,7 +110,19 @@ export function updateHud(state, partner) {
   if (state.sailing) text('routeName', state.onIsland ? '返航风铃岛…' : '驶向星贝岛…');
   text(
     'objective',
-    state.rescued ? '主线完成' : state.onIsland ? '解开泡泡' : ready(state) ? '前往码头' : '拯救一二宝',
+    state.realm === 'town'
+      ? '风铃 ' + bellCount(state) + ' / 3'
+      : state.realm === 'mountain'
+        ? state.summited
+          ? '已登顶'
+          : '攀登白松峰'
+        : state.rescued
+          ? '主线完成'
+          : state.onIsland
+            ? '解开泡泡'
+            : ready(state)
+              ? '前往码头'
+              : '拯救一二宝',
   );
   $('fill').style.transform = 'scaleX(' + state.energy + ')';
   if (partner) $('partnerFill').style.transform = 'scaleX(' + partner.energy + ')';
