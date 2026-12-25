@@ -1,0 +1,80 @@
+# 布布的风铃岛 · 项目架构说明
+
+[返回 README](../README.md) · [需求开发进度](development-progress.md)
+
+游戏在浏览器里运行，使用原生 JavaScript 模块。Three.js 负责可探索的三维世界，Canvas 2D 绘制地图和井下抓钩小游戏，HTML 与 CSS 负责对话、任务和操作界面。进度保存在当前浏览器的 `localStorage` 中。运行游戏无需后端服务。
+
+## 入口与运行流程
+
+[页面入口](../index.html) 提供画布和对话框。[main.js](../src/main.js) 插入 SVG 图标，显示加载画面后调用 [startGame()](../src/game/start.js)。它读取存档、创建场景，将同一份 `state` 交给角色控制、地图、矿场和界面，并启动主循环。
+
+```mermaid
+flowchart TD
+  Entry["index.html → main.js"] --> Start["startGame · 组装与主循环"]
+  Start --> Scene["场景与角色 · scene.js"]
+  Start --> Play["输入与移动 · input.js / play.js"]
+  Start --> Mine["矿场对话与结算 · mine.js"]
+  Start --> UI["地图、任务面板与界面提示"]
+  Play --> Quest["航行、救援与跟随 · quest.js"]
+  Play -->|拾取| Rules["进度与交互规则 · progress.js"]
+  Mine -->|通关奖励| Rules
+  Quest -->|判断互动| Rules
+  UI -->|读取进度| Rules
+  Start -->|读档与保存回调| Save["save.js ↔ localStorage"]
+```
+
+- **探索时**，[input.js](../src/game/input.js) 把键鼠和触屏操作传给 [play.js](../src/game/play.js)。每帧先计算移动、碰撞、地点发现和蜂蜜拾取，再更新任务、角色动作、特效与镜头，最后由 [scene.js](../src/game/scene.js) 渲染。小地图和状态栏按较低频率刷新。
+- **打开面板时**，地图、设置、主线和矿场会暂停世界推进。窗口尺寸改变等情况仍可触发重绘。矿场打开且页面可见时，主循环继续调用 `mineGame.frame(now)`，由矿场自行管理对话、倒计时和暂停。
+- **航行时**，角色移动与传送暂时锁定。[quest.js](../src/features/rescue/quest.js) 控制船、角色和镜头，靠岸后由 `play.js` 的 `arrive()` 切换岛屿、放置角色并保存。
+
+## 按改动定位代码
+
+| 要改的内容 | 主要入口 | 需要一起检查的地方 |
+| --- | --- | --- |
+| 地点、蜂蜜和地形 | [locations.js](../src/world/locations.js)、[land.js](../src/world/land.js) | [地表绘制](../src/world/terrain.js)、[碰撞](../src/game/collision.js)、[蜂蜜模型](../src/world/honey.js) |
+| 布布、同伴、动物和镜头 | [角色模型与动作](../src/characters/)、[镜头](../src/game/camera.js) | [动物分布](../src/world/animals.js)、[遮挡与特效](../src/render/) |
+| 地图、指引和传送 | [map.js](../src/features/map/map.js) | [底图绘制](../src/features/map/cartography.js) 与 `play.js` 的 `travel()` |
+| 主线和交互 | [进度判断](../src/game/progress.js)、[救援流程](../src/features/rescue/quest.js) | [任务面板](../src/features/rescue/mission.js)、[状态栏与按钮](../src/ui/hud.js)、[帆船和码头](../src/features/rescue/ship.js) |
+| 井下玩法与奖励 | [矿层配置](../src/features/mining/levels.js)、[抓钩计算](../src/features/mining/dig.js)、[对话与结算](../src/features/mining/mine.js) | [矿口外景](../src/features/mining/mineArt.js)、[井下绘制](../src/features/mining/digArt.js)、[存档](../src/game/save.js) |
+| 界面、图标和设置 | [页面结构](../index.html)、[界面逻辑](../src/ui/)、[样式入口](../src/styles/index.css) | 按钮与对话框通过元素 ID 绑定，改名时检查事件监听、样式和浏览器测试 |
+
+## 矿场如何结算
+
+矿场有两组状态。[mine.js](../src/features/mining/mine.js) 管理对话、游戏、暂停和结算面板。[dig.js](../src/features/mining/dig.js) 管理抓钩与计时。每次进入新矿层都会创建新的抓钩状态，暂停时则保留原状态。
+
+- 抓钩在 `swing` 阶段摆动。第一次放钩进入 `down` 并开始倒计时，命中后进入 `haul`，落空或丢石则进入 `up`。
+- 矿石回到绞盘才计分。倒计时结束时，已经钩住的矿石仍允许收回，收回后再判断是否过关。
+- 通过一层先结算奖励，再展示通关动画和结果。重试会重新创建本层，离井会结束本趟挑战。处理动画或面板切换时，避免再次调用奖励函数。
+
+## 从获得蜂蜜到救出一二宝
+
+[progress.js](../src/game/progress.js) 统一计算 `honeyTotal(state) = state.got.size + state.mineHoney`。当总数达到 `honeySpots.length` 时，`ready(state)` 返回真。当前门槛为 24 罐。背包保留超额蜂蜜，任务面板的进度最多显示 24 / 24。
+
+1. **在岛上拾取蜂蜜时**，`play.js` 的 `discover()` 检测距离，调用 `collectHoney(state, index)` 将点位下标加入 `got`，隐藏对应罐子并调用保存回调。重复拾取不增加数量。
+2. **在矿场挖矿时**，`dig.js` 计算抓钩运动、得分和胜负。`mine.js` 的 `finish()` 在通关时调用一次 `rewardMining(state, floor)`，累加配置中的奖励、更新最高层并立即保存。领取奖励不会隐藏地图上的蜂蜜。离井和打开结算面板都不再发奖。
+3. **判断是否开启出航指引时**，`collectHoney` 和 `rewardMining` 的返回值都表示本次操作是否首次达到门槛。即使返回 `false`，背包数量也可能已经增加。首次达标会清空手动目的地并开启任务指引，地图把目标切换到码头。
+4. **出航和救援时**，`interaction(state)` 根据位置、游泳状态和任务进度决定当前操作。靠近码头可查看条件、出航或返航。到达星贝岛后，靠近一二宝并互动会移除泡泡碰撞体，写入 `rescued` 并启用同伴跟随。救援保留蜂蜜。
+
+## 存档与兼容性
+
+[save.js](../src/game/save.js) 使用键 `bubu-windbell-v1`。`loadState(storage)` 和 `saveState(state, storage)` 默认使用浏览器存储，测试可以传入模拟存储。读取失败时使用初始状态，写入失败时仍可在本次会话继续游玩。
+
+| 数据 | 保存方式与恢复规则 |
+| --- | --- |
+| `got`、`seen` | 运行时为集合，保存时转为数组。读档过滤无效下标并去重，风铃草甸（下标 0）默认已发现。 |
+| `mineHoney`、`mineBest` | 保存累计奖励和最高通关层数。重新下井从第一层开始，已获得的蜂蜜保留。 |
+| `onIsland`、`rescued` | 分别表示身处星贝岛和已救出一二宝。只有蜂蜜达标才恢复这两个标记。航行途中刷新会回到出发岛。 |
+| `night`、`quality`、`tipsOpt` | 分别控制夜景、省电模式和操作提示。 |
+| 位置、体力、`sailing`、`target`、`tracking`、本次抓钩状态 | 不写入存档。加载时依所在岛屿确定出生位置，并根据主线进度重新计算指引。 |
+
+**扩建地图时注意旧存档。** `places` 和 `honeySpots` 的下标已经写入存档。新增条目优先追加，重排或删除前先设计下标迁移。即使只追加一个蜂蜜点，门槛也会从 24 变成 25，原有 24 罐的玩家可能在读档时失去获救标记。改动前先确定旧玩家的解锁规则，并用已通关的旧记录做回归测试。
+
+## 常见迭代与验证
+
+| 迭代 | 实现与验证要点 |
+| --- | --- |
+| 新增地点 | 在 `places` 中填写世界坐标 `x/z`、初始朝向 `angle` 和地图标签百分比 `label`。检查碰撞范围、传送落点、横竖屏标签及[可达性测试](../tests/unit/reachability.test.js)。 |
+| 调整矿层 | 在 `floors` 配置目标分、限时、奖励和 4 行 5 列的布局。`N`、`H`、`G`、`O`、`.` 依次表示金块、蜜晶、蓝宝石、岩石、空位。`createDig` 接收从 0 开始的下标，`rewardMining` 接收从 1 开始的层号。同步检查[矿场测试](../tests/unit/mining.test.js)、界面奖励与 README 矿层表。 |
+| 扩展任务或存档 | 在进度模块定义条件，玩法模块处理行动，界面读取结果。需要持久化时同步增加默认值、读取校验和写入字段，在[进度测试](../tests/unit/progress.test.js)中覆盖旧存档缺少字段的情况。 |
+
+命令以 [package.json](../package.json) 为准。日常用 `pnpm dev`，逻辑改动可先跑 `pnpm test:unit`，完整回归用 `pnpm test`。[浏览器测试](../tests/e2e/game.test.js) 在临时目录构建测试版，只有测试模式会挂载 `window.__game`。需要离线文件时，`pnpm build` 按 [Vite 配置](../vite.config.js) 生成 `dist/index.html`。
