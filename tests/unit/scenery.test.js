@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Scene } from 'three';
+import { Scene, Vector3, Matrix4 } from 'three';
+import { hearths } from '../../src/world/hearths.js';
 import { decor } from '../../src/world/decor.js';
 import { createWeather } from '../../src/world/weather.js';
 
@@ -53,4 +54,42 @@ test('rain extinguishes the fire and accelerates the windmill, paused redraws ho
   assert.equal(light.intensity, 0);
   advance(60, 'sunny');
   assert.ok(fire.visible && light.intensity > 0);
+});
+
+test('rain puts out the campfire, snow shortens it, and dry summer or autumn gusts feed the flames', () => {
+  const scene = new Scene(),
+    camp = new Vector3(11, 3, 8);
+  const tick = hearths(scene, [], camp);
+  const fire = scene.getObjectByName('营火');
+  const lamp = scene.getObjectByName('营火暖光');
+  const fx = scene.getObjectByName('炊烟与营火余烬').material.uniforms;
+  function sample(weather, season, night = 0, player = camp) {
+    tick(2, { ...createWeather(weather, season).state, night }, player);
+    const matrix = new Matrix4();
+    fire.getMatrixAt(0, matrix);
+    return {
+      height: new Vector3().setFromMatrixScale(matrix).y,
+      intensity: lamp.intensity,
+      distance: lamp.distance,
+      color: lamp.color.getHex(),
+    };
+  }
+  const spring = sample('sunny', 'spring');
+  const summer = sample('sunny', 'summer');
+  assert.ok(summer.height > spring.height && summer.intensity > spring.intensity);
+  const cloudy = sample('cloudy', 'spring');
+  assert.equal(fx.gust.value, 0);
+  const autumn = sample('cloudy', 'autumn');
+  assert.ok(autumn.height > cloudy.height && autumn.intensity > cloudy.intensity && fx.gust.value > 0);
+  sample('rain', 'autumn');
+  assert.ok(fx.steam.value > 0 && !fire.visible && lamp.intensity === 0);
+  const snow = sample('snow', 'winter');
+  assert.ok(fire.visible && snow.height < spring.height && snow.intensity < spring.intensity);
+  assert.equal(fx.steam.value, 0);
+  const clear = sample('sunny', 'winter', 1),
+    fog = sample('mist', 'winter', 1);
+  assert.ok(fog.distance > clear.distance && fog.intensity > clear.intensity && fog.color !== clear.color);
+  assert.deepEqual(sample('mist', 'winter', 1), fog);
+  sample('mist', 'winter', 1, { x: 80, z: 10 });
+  assert.ok(!fire.visible && !lamp.intensity);
 });

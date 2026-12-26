@@ -1,5 +1,6 @@
 import { createHarvest } from './harvest.js';
 import { createCapture } from './capture.js';
+import { goods } from './goods.js';
 import { icon } from './icons.js';
 import { collect } from './ledger.js';
 import { tasks, tasksFor } from './tasks.js';
@@ -42,7 +43,8 @@ export function createField({ state, game, book, save, notify, voice, show, bloc
       notify(result.message, 'sprig');
       return false;
     }
-    book.discover(id);
+    if (goods[id].kind !== 'material') book.discover(id);
+    if (options?.label) result.message += ' · ' + options.label;
     const saved = save();
     const ready = tasksFor(state).find((t) => t.status === 'ready' && !before.some((old) => old.id === t.id));
     const extra = !saved ? ' · 未能存档' : ready ? ' · ' + ready.name + ' 可领奖' : '';
@@ -53,7 +55,7 @@ export function createField({ state, game, book, save, notify, voice, show, bloc
   const capture = createCapture({ state, game, award, notify, voice });
   // Only offer the locked-animal shortcut if there is nothing the player can take now.
   function choose(actor) {
-    if (!actor) return;
+    if (!actor || state.driving) return;
     const plant = harvest.target(actor);
     const animal = capture.target(actor);
     const hit = chooseTarget(plant, animal);
@@ -63,7 +65,7 @@ export function createField({ state, game, book, save, notify, voice, show, bloc
     if (blocked() || !actor || (actor !== state && actor !== state.other)) return;
     const hit = selection ?? choose(actor)?.hit;
     if (!hit) {
-      notify('找闪光的花、小蘑菇、苹果树或动物', 'sprig');
+      notify('找带金星的成熟植株、落果或动物', 'sprig');
       return;
     }
     if (hit.tool && !hit.ready) {

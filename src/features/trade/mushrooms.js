@@ -123,6 +123,36 @@ export function sparkle() {
   return star.mesh(false, new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
 }
 
+function cutStems() {
+  const o = new Sculpture();
+  o.part('orb', 0xb8946d, 0, 0.031, 0, 0.163, 0.111, 0.157);
+  o.part('beam', 0xe5c08c, 0.012, 0.086, 0, 0.118, 0.21, 0.119, 0.02);
+  o.part('disc', 0xffeac3, 0.012, 0.191, 0, 0.082, 0.015, 0.082);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4;
+    o.part(
+      'peb',
+      i % 2 ? 0x976632 : 0x799147,
+      0.165 * Math.sin(a),
+      0.041,
+      0.165 * Math.cos(a),
+      0.054,
+      0.035,
+      0.11,
+      -0.29,
+      a,
+    );
+  }
+  const stems = new T.InstancedMesh(
+    o.geo(),
+    new T.MeshLambertMaterial({ vertexColors: true }),
+    clearings.length,
+  );
+  stems.receiveShadow = true;
+  stems.name = '采后菌柄';
+  return stems;
+}
+
 export function createMushrooms({ state, game }) {
   const { bag } = state;
   const turns = (bag.mushroomTurns ??= []);
@@ -130,7 +160,31 @@ export function createMushrooms({ state, game }) {
     body = fruitBody(),
     mark = sparkle();
   const lots = new Map();
+  const stems = cutStems(),
+    pose = new T.Object3D();
+  game.scene.add(stems);
+  // Turns already point to the next pocket while a crop rests. Recover the
+  // previous location from the same permutation, including after a reload.
+  function updateStems() {
+    stems.count = 0;
+    for (const { mesh, order, index } of lots.values()) {
+      if (mesh.visible) continue;
+      const prev = ((turns[index] ?? 0) + order.length - 1) % order.length;
+      const [x, z] = order[prev];
+      pose.position.set(x, ground(x, z), z);
+      pose.scale.copy(mesh.scale);
+      pose.rotation.copy(mesh.rotation);
+      pose.updateMatrix();
+      stems.setMatrixAt(stems.count++, pose.matrix);
+    }
+    stems.visible = stems.count > 0;
+    if (stems.visible) {
+      stems.instanceMatrix.needsUpdate = true;
+      stems.computeBoundingSphere();
+    }
+  }
   let time = 0;
+  const initial = Date.now();
   for (const [index, sites] of clearings.entries()) {
     // Shuffle only at creation. A saved turn advances through that same
     // permutation, even if the cooldown expires while the game is closed.
@@ -152,7 +206,8 @@ export function createMushrooms({ state, game }) {
     const lot = { mesh, glint, key, index, order };
     lots.set(key, lot);
     move(lot);
-    mesh.visible = false;
+    mesh.visible = !(bag.cooldowns[key] > initial);
+    if (mesh.visible) delete bag.cooldowns[key];
   }
   function move({ mesh, index, order }) {
     const [x, z] = order[turns[index] ?? 0];
@@ -164,6 +219,7 @@ export function createMushrooms({ state, game }) {
     lot.last = null;
     move(lot);
     lot.mesh.visible = true;
+    updateStems();
   }
   function frame(dt) {
     time += dt;
@@ -200,13 +256,14 @@ export function createMushrooms({ state, game }) {
     }
     return hit;
   }
-  function take(hit) {
+  function take(hit, ms = 90000) {
     const lot = lots.get(hit?.key);
     if (!lot?.mesh.visible || !lot.mesh.position.equals(hit)) return false;
     lot.mesh.visible = false;
     lot.last = hit;
     turns[lot.index] = ((turns[lot.index] ?? 0) + 1) % lot.order.length;
-    bag.cooldowns[lot.key] = Date.now() + 90000;
+    bag.cooldowns[lot.key] = Date.now() + ms;
+    updateStems();
     return true;
   }
   function restore(hit) {
@@ -216,8 +273,10 @@ export function createMushrooms({ state, game }) {
     lot.last = null;
     lot.mesh.visible = true;
     delete bag.cooldowns[lot.key];
+    updateStems();
     return true;
   }
   frame(0);
+  updateStems();
   return { frame, target, take, restore };
 }

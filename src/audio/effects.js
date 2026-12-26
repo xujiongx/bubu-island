@@ -9,6 +9,69 @@ import { foley } from './foley.js';
 // Layer a pitched transient with friction, a second impact, and/or a ringing
 // overtone. Times in seconds, frequencies in Hz. No downloaded audio assets.
 const gestures = {
+  latch: (tone, air) => {
+    air(0, 0.061, 0.45, 0.49);
+    tone(0.004, 0.095, 378, 126, 0.226);
+    air(0.064, 0.091, 0.47, 0.314);
+    tone(0.064, 0.191, 176, 68, 0.353);
+  },
+  ignition: (tone, air) => {
+    for (let i = 0; i < 4; i++) {
+      const at = i * 0.088 - 0.008 * i * i;
+      air(at, 0.114, 0.385, 0.17);
+      tone(at, 0.098, 94 + 14 * i, 53 + 20 * i, 0.27);
+    }
+    tone(0.155, 0.289, 69, 201, 0.342);
+    tone(0.159, 0.208, 155, 350, 0.116);
+  },
+  release: (tone, air) => {
+    air(0, 0.126, 0.51, 0.47);
+    tone(0.008, 0.147, 294, 148, 0.165);
+    air(0.04, 0.25, 0.317, 0.26);
+  },
+  brake: (tone, air) => {
+    air(0, 0.25, 0.432, 0.56);
+    tone(0.008, 0.186, 891, 429, 0.116);
+    tone(0.027, 0.197, 876, 415, 0.068);
+    tone(0.149, 0.186, 202, 71, 0.293);
+    air(0.149, 0.13, 0.343, 0.21);
+  },
+  slash: (tone, air) => {
+    for (let i = 0; i < 5; i++) air(0.018 * i, 0.138, 0.18 + 0.15 * Math.sin(i * 0.79), 0.136 + 0.092 * i);
+    tone(0.023, 0.172, 293, 71, 0.166);
+    tone(0.059, 0.164, 142, 39, 0.175);
+    air(0.094, 0.18, 0.291, 0.349);
+  },
+  arrow: (tone, air) => {
+    air(0, 0.087, 0.352, 0.56);
+    for (let h = 1; h <= 4; h++) tone(0.004, 0.217 / h, 432 * h, 184 * h, 0.258 / h);
+    air(0.049, 0.313, 0.329, 0.304);
+    tone(0.077, 0.256, 1351, 839, 0.039);
+  },
+  hit: (tone, air) => {
+    air(0, 0.094, 0.453, 0.58);
+    tone(0.001, 0.115, 345, 76, 0.269);
+    tone(0.018, 0.156, 132, 49, 0.278);
+    air(0.029, 0.159, 0.315, 0.21);
+  },
+  burn: (tone, air, random) => {
+    air(0, 0.512, 0.543, 0.093);
+    tone(0.027, 0.29, 128, 66, 0.18);
+    for (let i = 0; i < 11; i++) {
+      const at = i * 0.032 + random() * 0.029;
+      air(at, 0.037, 0.241, 0.45);
+      tone(at, 0.043, 216 + random() * 395, 110, 0.093);
+    }
+  },
+  freeze: (tone, air, random) => {
+    air(0, 0.223, 0.294, 0.71);
+    for (let i = 0; i < 6; i++) {
+      const at = i * 0.034 + random() * 0.022,
+        hz = 1168 + random() * 1827;
+      tone(at, 0.258, hz, hz + 21, 0.107);
+      air(at, 0.042, 0.161, 0.58);
+    }
+  },
   map: (tone, air) => {
     air(0, 0.15, 0.52, 0.46);
     air(0.064, 0.19, 0.35, 0.29);

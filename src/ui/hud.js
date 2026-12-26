@@ -16,7 +16,8 @@ export function notify(message, icon = 'jar', duration = 1750) {
 }
 export function updateHoney(state) {
   $('count').textContent = honeyLeft(state);
-  $('loot').title = '主线任务 (J) · 累计收集 · ' + honeySources(state) + ' · 已兑换 ' + state.bag.exchanged + ' 罐';
+  $('loot').title =
+    '主线任务 (J) · 累计收集 · ' + honeySources(state) + ' · 已兑换 ' + state.bag.exchanged + ' 罐';
 }
 
 export const actionLabels = {
@@ -37,9 +38,9 @@ export const actionLabels = {
   return: '乘船回风铃岛',
   rescue: '用蜂蜜救出一二宝',
 };
-export function updateHud(state, partner) {
-  const first = interaction(state);
-  const second = !first && partner && interaction(state, partner);
+export function updateHud(state, partner, nearNpc) {
+  const first = nearNpc?.(state) || interaction(state);
+  const second = !first && partner && (nearNpc?.(partner) || interaction(state, partner));
   const action = first || second;
   $('interact').hidden = !action;
   const play = $('roomPlay');
@@ -61,35 +62,41 @@ export function updateHud(state, partner) {
     if ($(id).textContent !== value) $(id).textContent = value;
   };
   if (action) {
-    const label = action === 'enter' ? '进入' + doorAt(second ? partner : state).name : actionLabels[action];
+    const label = action.name
+      ? '与' + action.name + '交谈'
+      : action === 'enter'
+      ? '进入' + doorAt(second ? partner : state).name
+      : actionLabels[action];
     text('actionText', second ? 'P2 · ' + label : label);
     $('interact').querySelector('kbd').textContent = second || state.pad1 ? 'X' : 'F';
   }
   const actor = state.canClimb || state.climbing ? state : partner;
-  const climb = !action && !state.sailing && !!(actor?.canClimb || actor?.climbing);
+  const climb = !action && !state.driving && !state.sailing && !!(actor?.canClimb || actor?.climbing);
   $('climbHint').hidden = !climb;
   $('climbHint').classList.toggle('gripping', !!actor?.climbing);
   const jump = $('jump');
   jump.classList.toggle('climb', climb && actor === state);
   jump.setAttribute(
     'aria-label',
-    state.climbKind === 'snow'
+    state.driving
+      ? '刹车'
+      : state.climbKind === 'snow'
       ? '攀登雪坡'
       : state.climbing
-        ? '跳离'
-        : climb && actor === state
-          ? '攀爬'
-          : '跳跃',
+      ? '跳离'
+      : climb && actor === state
+      ? '攀爬'
+      : '跳跃',
   );
   if (climb) {
     const key =
       actor === partner
         ? 'P2 按 A '
         : state.pad1
-          ? '按 A '
-          : matchMedia('(pointer: coarse)').matches || innerWidth <= 760
-            ? '点跳跃'
-            : '按空格';
+        ? '按 A '
+        : matchMedia('(pointer: coarse)').matches || innerWidth <= 760
+        ? '点跳跃'
+        : '按空格';
     const snow = actor.climbKind === 'snow';
     const ladder = actor.climbKind === 'ladder';
     text(
@@ -99,8 +106,8 @@ export function updateHud(state, partner) {
           ? '沿绳索前进或后退 · 海拔 ' + Math.round(actor.y) + ' / 22 米'
           : key + '攀登雪坡'
         : actor.climbing
-          ? (ladder ? '前后上下，到顶登台' : '前后上下，左右绕树') + ' · ' + key + '跳离'
-          : key + (actor.canDescend ? '沿梯子下去' : ladder ? '爬上瞭望台' : '爬树'),
+        ? (ladder ? '前后上下，到顶登台' : '前后上下，左右绕树') + ' · ' + key + '跳离'
+        : key + (actor.canDescend ? '沿梯子下去' : ladder ? '爬上瞭望台' : '爬树'),
     );
   }
   $('hud').classList.toggle('sailing', state.sailing);
@@ -111,16 +118,16 @@ export function updateHud(state, partner) {
     state.realm === 'town'
       ? '风铃 ' + bellCount(state) + ' / 3'
       : state.realm === 'mountain'
-        ? state.summited
-          ? '已登顶'
-          : '攀登白松峰'
-        : state.rescued
-          ? '主线完成'
-          : state.onIsland
-            ? '解开泡泡'
-            : ready(state)
-              ? '前往码头'
-              : '拯救一二宝',
+      ? state.summited
+        ? '已登顶'
+        : '攀登白松峰'
+      : state.rescued
+      ? '主线完成'
+      : state.onIsland
+      ? '解开泡泡'
+      : ready(state)
+      ? '前往码头'
+      : '拯救一二宝',
   );
   $('fill').style.transform = 'scaleX(' + state.energy + ')';
   if (partner) $('partnerFill').style.transform = 'scaleX(' + partner.energy + ')';

@@ -54,6 +54,15 @@
         <button id="bagButton" aria-haspopup="dialog" aria-keyshortcuts="K" title="背包与商店 (K)"><span>背包</span><b id="coins">0</b><i hidden></i></button>
         </div>
         <button id="commission" aria-haspopup="dialog" aria-keyshortcuts="T" hidden><span></span><b></b></button>
+        <div id="journeyActions">
+          <button id="ride" title="小笨汽车 (V)" aria-keyshortcuts="V"><svg viewBox="0 0 32 30" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M4 14L8 6Q16 4 24 6L28 14M4 14H28Q31 14 30 23H2Q1 14 4 14Z" fill="#f7b443"/><path d="M6 23v4m20-4v4M6 18h4m12 0h4M16 6v8" stroke-linecap="round"/></svg><span>小笨汽车</span><kbd>V</kbd></button>
+          <button id="swap" title="换驾驶员 (H)" hidden>换驾<kbd>H</kbd></button>
+          <button id="jobs" title="营地任务手册 (N)" aria-haspopup="dialog"><svg><use href="#pin"/></svg><span>营地任务</span><kbd>N</kbd></button>
+        </div>
+      </div>
+      <div id="combatActions" hidden>
+        <button id="weapon" title="切换武器 (L)"><span>换弓</span><kbd>L</kbd></button>
+        <button id="attack" title="攻击 (Z)"><span>火焰剑</span><kbd>Z</kbd></button>
       </div>
       <div id="tools">
         <button
@@ -79,6 +88,8 @@
             ><svg><use href="#pin" /></svg><b id="region">风铃草甸</b></span
           >
         </button>
+        <button id="miniIn" class="miniZoom" aria-label="放大小地图">+</button>
+        <button id="miniOut" class="miniZoom" aria-label="缩小小地图">−</button>
       </div>
       <div id="tips">
         <span><kbd>W A S D</kbd> 移动</span><span><kbd>Shift</kbd> 奔跑</span><span><kbd>空格</kbd> 跳跃</span
@@ -267,6 +278,7 @@
       </button>
       <button id="tailorLink" hidden>去贝壳换装屋找绒绒 ›</button>
     </dialog>
+    <dialog id="errands"></dialog>
     <dialog id="atlas" aria-labelledby="maptitle">
       <button class="close" aria-label="关闭地图">
         <svg><use href="#cross" /></svg>
@@ -276,9 +288,22 @@
       </h1>
       <select id="findHouse" aria-label="寻找房屋"><option value="">寻找房屋</option></select>
       <div id="mapBody">
-        <div id="mapbox">
-          <canvas id="chart" width="1152" height="1152"></canvas>
-          <div id="pins"></div>
+        <div id="chartStack">
+          <div id="mapbox">
+            <canvas id="chart" width="1152" height="1152"></canvas>
+            <div id="pins"></div>
+            <div id="flags"></div>
+            <div id="scaleBar" hidden></div>
+            <div id="pinHelp" hidden role="status"></div>
+          </div>
+          <div id="mapBar" aria-label="地图工具">
+            <button id="zoomOut" aria-label="缩小地图" title="缩小地图 (−)">−</button>
+            <button id="zoomHome" title="重置地图 (0)" aria-label="重置地图">1×</button>
+            <button id="zoomIn" aria-label="放大地图" title="放大地图 (+)">+</button>
+            <button id="locate" title="定位到我" aria-label="定位到我"><svg><use href="#focus" /></svg></button>
+            <button id="addPin" title="隐藏地名，在任意位置放标记" aria-pressed="false"><svg><use href="#pin" /></svg>标点</button>
+            <select id="savedPins" aria-label="标记与地点"></select>
+          </div>
         </div>
         <div id="summary">
           <button id="worldMap" class="soft"><svg><use href="#pin" /></svg><span>世界地图</span></button>
@@ -291,8 +316,14 @@
           </div>
           <h2 id="selected"></h2>
           <p id="description"></p>
+          <div id="editPin" hidden>
+            <input id="pinName" aria-label="标记名称" maxlength="12" placeholder="标记名称" autocomplete="off" />
+            <div id="pinColors" aria-label="标记颜色"></div>
+          </div>
           <button id="walk" class="primary">标记路线</button
           ><button id="travel" class="soft">传送到这里</button>
+          <button id="erasePin" class="soft" hidden>删除标记</button>
+          <p id="mapHint">滚轮或双指缩放，拖动查看<br>轻点空白处添加标记</p>
         </div>
       </div>
     </dialog>
@@ -327,7 +358,7 @@
         <button id="hearYier">试听一二</button>
       </div>
       <p id="help">
-        方向键或 WASD 移动，Shift 奔跑，空格跳跃。靠近粗树或爬梯按空格攀爬，前后上下，再按空格跳离。拖动或按 Q、E 转动视角，滚轮缩放，R 回正。按 F 互动，G 玩房间游戏。按 X 采集或捕捉，自动使用已解锁的工具。K 背包，U 商店，T 委托，J 主线，I 图鉴，B 动作，M 地图。
+        方向键或 WASD 移动，Shift 奔跑，空格跳跃。靠近粗树或爬梯按空格攀爬，前后上下，再按空格跳离。拖动或按 Q、E 转动视角，滚轮缩放，R 回正。按 F 互动，G 玩房间游戏。按 X 采集或捕捉，自动使用已解锁的工具。K 背包，U 商店，T 委托，J 主线，I 图鉴，B 动作，M 地图。V 上下车，H 换驾，空格刹车。N 营地任务，Z 攻击，L 切换火焰剑与冰霜弓。
       </p>
       <div id="actions">
         <button class="soft" id="home">回到草甸</button><button class="primary" id="resume">继续探索</button>

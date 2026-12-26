@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 const pages = { bag: '背包', store: '商店', tasks: '委托' };
 const keys = { bag: 'K', store: 'U', tasks: 'T' };
 const modes = { buy: '购买', sell: '出售', exchange: '兑换' };
-const kinds = { supply: '消耗品', upgrade: '永久升级', plant: '植物', animal: '动物' };
+const kinds = { supply: '消耗品', upgrade: '永久升级', plant: '植物', animal: '动物', material: '战利品' };
 const statuses = { active: '进行中', ready: '可领取', claimed: '已领取', locked: '未解锁' };
 const portraits = { 绒绒: 'tailor', 阿梨: 'town', 岩叔: 'miner', 小松: 'guide', 一二宝: 'yier' };
 const honey = {
@@ -232,7 +232,7 @@ export function createSatchel({ state, voice, save }) {
           .join('');
         tip = {
           buy: '永久升级只需买一次，香草饵购买后在背包里使用。',
-          sell: '卖出动植物会保留图鉴和委托进度。',
+          sell: '出售保留图鉴与累计记录，交付任务需留足材料。',
           exchange: '每罐蜂蜜兑换 ' + honeyPrice + ' 金币，每罐只能兑换一次。',
         }[mode];
       }

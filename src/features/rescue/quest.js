@@ -190,7 +190,7 @@ export function createQuest(game, s, save, notify, fx) {
     pet.visible = s.rescued || !!s.p2 || s.x > 46;
     yier.aboard = s.sailing;
     bubble(t, floatY + 0.82, camera, s.rescued ? age : 0);
-    if (s.p2 && !s.sailing) return;
+    if ((s.p2 || (s.driving && s.rescued)) && !s.sailing) return;
     let speed = 0,
       swim = false;
     if (s.speed > 0.08 || s.sailing || s.swim) poseUntil = 0;

@@ -73,7 +73,7 @@ test('only marked plants enter the bag and each wildlife catch requires the righ
         .filter((g) => g.sell)
         .map((g) => g.id),
     ),
-    new Set(nature.map((e) => e.id)),
+    new Set([...nature.map((e) => e.id), 'moss', 'sand', 'bog', 'frost', 'crystal']),
   );
   const required = {
     butterfly: 'net',

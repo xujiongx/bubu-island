@@ -1,0 +1,296 @@
+#hud.fighting #tips {
+  display: none;
+}
+#hud.fighting #worldActions {
+  bottom: calc(129px + env(safe-area-inset-bottom));
+}
+#battleHud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.battleStatus {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: max-content;
+  background: #312621e8;
+  color: #fff9ea;
+  border: 2px solid #ffedba;
+  border-radius: 18px;
+  padding: 10px 17px;
+  box-shadow: var(--shadow);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  font-size: 14px;
+}
+.battleStatus strong {
+  display: block;
+  color: #ffda7b;
+  letter-spacing: 0.05em;
+}
+.bearStatus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 5px;
+  white-space: nowrap;
+}
+.bearStatus span {
+  color: #ffba73;
+}
+.bearStatus.bow span {
+  color: #9ee6ff;
+}
+.bearStatus em {
+  font-style: normal;
+  color: #fff0c5;
+  min-width: 4em;
+  text-align: left;
+}
+.bearStatus em:empty {
+  display: none;
+}
+.bearStatus b {
+  min-width: 52px;
+  font-size: 0.92em;
+  text-align: right;
+}
+.battleTrack {
+  width: 130px;
+  height: 8px;
+  border-radius: 7px;
+  background: #170d0cb3;
+  overflow: hidden;
+}
+.battleTrack i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: left;
+  background: linear-gradient(#ffc090, #ea5548 65%);
+}
+.battleTrack + .battleTrack {
+  height: 3px;
+  margin-top: 3px;
+}
+.battleTrack + .battleTrack i {
+  background: #ffb758;
+}
+.bow .battleTrack + .battleTrack i {
+  background: #7eeaff;
+}
+.hurt .battleTrack:first-child i {
+  background: #fff7cb;
+}
+.bearStatus.danger b {
+  color: #ff9a8e;
+}
+.monsterStatus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  text-align: center;
+  color: #fffcea;
+  font-size: 12px;
+}
+.monsterStatus span:not(:empty) {
+  display: inline-block;
+  padding: 2px 7px;
+  background: #9a3827;
+  border-radius: 9px;
+  margin-bottom: 3px;
+}
+.monsterStatus .battleTrack {
+  width: clamp(46px, 6vw, 74px);
+  height: 9px;
+  border: 2px solid #482932;
+  background: #401e19;
+  box-shadow: 0 0 0 1px #fff2c8bd;
+}
+.monsterStatus.windup .battleTrack i {
+  background: #ffc052;
+}
+.monsterStatus.frozen span {
+  background: #286497;
+}
+.monsterStatus.frozen .battleTrack i {
+  background: #7cecff;
+}
+@media (pointer: coarse), (max-width: 760px), (max-height: 530px) {
+  .battleStatus {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .battleTrack {
+    width: 66px;
+  }
+  .bearStatus {
+    gap: 6px;
+  }
+  #hud.fighting #combatActions {
+    bottom: calc(185px + env(safe-area-inset-bottom));
+  }
+  #hud.fighting #worldActions {
+    bottom: calc(101px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 275px);
+  }
+}
+@media (max-width: 530px) {
+  .battleStatus {
+    font-size: 11px;
+    padding: 6px 7px;
+    left: 52%;
+    border-radius: 13px;
+  }
+  .battleStatus strong {
+    letter-spacing: 0;
+  }
+  .bearStatus {
+    gap: 4px;
+    position: relative;
+    justify-content: space-between;
+    margin-top: 3px;
+    padding-bottom: 10px;
+    line-height: 1.2;
+  }
+  .bearStatus > div {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+  }
+  .bearStatus b {
+    min-width: 0;
+  }
+  .bearStatus .battleTrack {
+    height: 5px;
+    width: 100%;
+  }
+  .bearStatus .battleTrack + .battleTrack {
+    height: 2px;
+    margin-top: 1px;
+  }
+  #hud.fighting #worldActions {
+    bottom: calc(148px + env(safe-area-inset-bottom));
+    left: 43%;
+    max-width: 67vw;
+  }
+  #hud.fighting #recenter {
+    right: calc(20px + env(safe-area-inset-right));
+    bottom: calc(124px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 420px) {
+  #hud.fighting #joystick {
+    left: calc(9px + env(safe-area-inset-left));
+    width: 86px;
+    height: 86px;
+  }
+  #hud.fighting #jump {
+    right: calc(12px + env(safe-area-inset-right));
+  }
+  .battleStatus {
+    left: 51%;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #hud.fighting #combatActions {
+    bottom: calc(122px + env(safe-area-inset-bottom));
+  }
+  #hud.fighting #recenter {
+    right: calc(118px + env(safe-area-inset-right));
+    bottom: calc(45px + env(safe-area-inset-bottom));
+  }
+  .battleStatus {
+    bottom: calc(9px + env(safe-area-inset-bottom));
+    font-size: 11px;
+  }
+  .bearStatus .battleTrack {
+    width: 64px;
+  }
+  #hud.fighting #worldActions {
+    bottom: calc(94px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 335px);
+  }
+}
+@media (max-width: 360px) {
+  .battleWeapon {
+    display: none;
+  }
+}
+@media (min-width: 531px) and (max-width: 610px) and (max-height: 460px) {
+  #hud.fighting #recenter {
+    right: calc(96px + env(safe-area-inset-right));
+  }
+  #hud.fighting #jump {
+    right: calc(16px + env(safe-area-inset-right));
+  }
+  .battleStatus {
+    left: 48%;
+  }
+  .bearStatus .battleTrack {
+    width: 50px;
+  }
+}
+@media (orientation: landscape) and (max-width: 530px) {
+  #hud.fighting #pointer,
+  #hud.fighting #toast {
+    left: 54%;
+    top: calc(8px + env(safe-area-inset-top));
+    max-width: calc(100vw - 312px);
+    padding: 5px 8px;
+    gap: 4px;
+    font-size: 11px;
+    transform: translateX(-50%);
+  }
+  #hud.fighting #pointer {
+    top: calc(64px + env(safe-area-inset-top));
+  }
+  #hud.fighting #pointer span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #hud.fighting #pointer svg {
+    width: 19px;
+    height: 19px;
+  }
+  #hud.fighting #tools,
+  #hud.fighting #identity {
+    transform: scale(0.61);
+  }
+  #hud.fighting #tools .round {
+    margin-top: 10px;
+  }
+  #hud.fighting #combatActions {
+    bottom: calc(113px + env(safe-area-inset-bottom));
+  }
+  #hud.fighting #joystick {
+    left: calc(16px + env(safe-area-inset-left));
+    bottom: calc(17px + env(safe-area-inset-bottom));
+    width: 95px;
+    height: 95px;
+  }
+  #hud.fighting #jump {
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  #hud.fighting #recenter {
+    right: calc(96px + env(safe-area-inset-right));
+    bottom: calc(27px + env(safe-area-inset-bottom));
+  }
+  #hud.fighting #worldActions {
+    bottom: calc(101px + env(safe-area-inset-bottom));
+    left: 47%;
+    max-width: calc(100vw - 296px);
+  }
+  .battleStatus {
+    left: 47%;
+  }
+  .bearStatus .battleTrack {
+    width: 100%;
+  }
+}

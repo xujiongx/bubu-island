@@ -2,6 +2,7 @@ import { studioTake } from './studio.js';
 import { synthesize } from './synthesis.js';
 import { createNarrator } from './dialogue.js';
 import { createMixer } from './mixer.js';
+import { startMotor } from './motor.js';
 import { createScore, instrument } from './score.js';
 import { ambience, ambientLayers, effect, environment, footstep } from './effects.js';
 
@@ -23,7 +24,8 @@ const calls = { bubu: 'callYier', yier: 'callBubu' };
 const other = { bubu: 'yier', yier: 'bubu' };
 
 export function createVoice(enabled, music = true, effects = true, narration = true) {
-  let context, mixer, reader;
+  let context, mixer, reader, motor;
+  let driving = false;
   let nextHop = 0,
     nextFind = 0,
     take = 0,
@@ -64,6 +66,7 @@ export function createVoice(enabled, music = true, effects = true, narration = t
   }
   function stopEffects() {
     mixer?.stop('effects');
+    motor = null;
     layers.clear();
     cooldown.clear();
     nextScene = nextAccent = 0;
@@ -184,6 +187,8 @@ export function createVoice(enabled, music = true, effects = true, narration = t
     }
   }
   function update(state, weather, options = {}) {
+    const starting = state.driving && !driving;
+    driving = !!state.driving;
     if (!mixer || document.hidden || context.state !== 'running') return;
     const now = context.currentTime;
     const active = busy();
@@ -198,7 +203,16 @@ export function createVoice(enabled, music = true, effects = true, narration = t
         nextScene = now + 0.15;
       }
       const { partner, paused, position } = options;
-      if (paused || state.sailing) walkers.bubu = walkers.yier = null;
+      if (driving && !paused) {
+        const speed = Math.abs(state.speed || 0);
+        if (starting) sfx('ignition', 0.31);
+        motor ??= startMotor(mixer, now, speed);
+        motor.update(now, speed, sfx);
+      } else if (motor) {
+        motor.stop(now);
+        motor = null;
+      }
+      if (paused || state.sailing || driving) walkers.bubu = walkers.yier = null;
       else {
         const player = position ?? state;
         steps('bubu', state, player, options, weather, partner ? 0.85 : 1);

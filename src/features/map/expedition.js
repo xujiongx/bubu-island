@@ -5,17 +5,14 @@ import { bridge, crossing, flights, halfStep, width } from '../../world/vertical
 import { disk, poly } from './cartography.js';
 
 export const worldView = { x: 0, z: 0, range: worldLimit };
-const localRange = 80;
+
 const interval = 20;
 const paper = '#fff5cf';
 const ink = '#20525c';
 
-// The large atlas samples every 32 m. The local chart follows the same 2 m
-// grid and triangle diagonals as the walkable surface. Its 25 m border lets
-// the player pan across several terrain cells without redrawing the relief.
-function relief(ctx, cx, cz, small) {
-  const range = small ? localRange : worldLimit;
-  const n = small ? range : 256;
+// Sample the overview at 32 m and refine down to the same two-metre grid
+// and triangle diagonals as the walkable surface. Overscan for shared normals.
+function relief(ctx, cx, cz, range, n, spacing) {
   const step = (range * 2) / n;
   const stride = n + 3,
     count = stride * stride;
@@ -73,7 +70,6 @@ function relief(ctx, cx, cz, small) {
   const image = ctx.createImageData(size, size),
     data = image.data;
   const grain = seed(1685);
-  const spacing = small ? 2 : interval;
   // Interpolate a triangle from its right angle. Trace the surf and isolines
   // after interpolation so neither becomes a chunky band on a steep slope.
   for (let j = 0, offset = 0; j < size; j++) {
@@ -317,7 +313,7 @@ function key(ctx) {
   ctx.restore();
 }
 
-function stairways(ctx, x, z) {
+function stairways(ctx, x, z, localRange) {
   if (Math.abs(x) > localRange + crossing.end) return;
   ctx.fillStyle = '#e8bf83';
   for (const sign of [-1, 1]) {
@@ -354,11 +350,11 @@ function stairways(ctx, x, z) {
 
 // Outlying props are streamed in and out independently of the paper relief.
 // Project their current collision footprints instead of inventing map-only trees.
-function nearby(ctx, blocks, x, z) {
+function nearby(ctx, blocks, x, z, range) {
   const s = {};
   for (const block of blocks) {
     const [u, v, radius, top, crown, base, box] = block;
-    if (Math.abs(x - u) > 60 || Math.abs(z - v) > 60 || !outlying(u, v)) continue;
+    if (Math.abs(x - u) > range || Math.abs(z - v) > range || !outlying(u, v)) continue;
     if (crown) {
       if ((top - base) / crown > 3) fir(ctx, u, v, crown, top > 120);
       else {
@@ -388,50 +384,137 @@ function nearby(ctx, blocks, x, z) {
   }
 }
 
-function paint(base, x, z, small) {
-  const ctx = base.getContext('2d');
-  const scale = base.width / (2 * (small ? localRange : worldLimit));
-  relief(ctx, x, z, small);
-  ctx.save();
-  ctx.setTransform(scale, 0, 0, scale, base.width / 2 - x * scale, base.height / 2 - z * scale);
-  ctx.lineJoin = ctx.lineCap = 'round';
-  if (small) {
-    stairways(ctx, x, z);
-    ctx.strokeStyle = '#f6e4ae';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([3, 3]);
-    ctx.strokeRect(-worldLimit, -worldLimit, worldLimit * 2, worldLimit * 2);
-  } else {
-    sketch(ctx);
-    key(ctx);
+// A 256 px tile at the next power-of-two level covers half the distance.
+// Only allocate tiles intersecting the viewport. Keep a small reuse margin for
+// a drag followed by a pan back. The base chart stays available at all times.
+const cacheSize = 36;
+export function visibleTiles(view) {
+  const level = Math.min(64, 2 ** Math.floor(Math.log2(view.scale)));
+  const span = worldLimit / (2 * level);
+  const tiles = [];
+  if (level < 2) return tiles;
+  for (let j = Math.floor((view.z - view.range) / span); j < (view.z + view.range) / span; j++) {
+    for (let i = Math.floor((view.x - view.range) / span); i < (view.x + view.range) / span; i++) {
+      const x = (i + 0.5) * span,
+        z = (j + 0.5) * span;
+      tiles.push({
+        x,
+        z,
+        span,
+        level,
+        id: [level, i, j].join('/'),
+        distance: (x - view.x) ** 2 + (z - view.z) ** 2,
+      });
+    }
   }
-  ctx.restore();
+  return tiles.sort((a, b) => a.distance - b.distance);
+}
+
+function createDetail() {
+  const cache = new Map();
+  let queue = [],
+    scheduled = false;
+  function build(view) {
+    scheduled = false;
+    if (!queue.length || view.scale < 2) return;
+    const deadline = performance.now() + 6;
+    while (queue.length) {
+      const { id, x, z, span, level } = queue.shift();
+      let base;
+      if (cache.size === cacheSize) {
+        const oldest = cache.keys().next().value;
+        base = cache.get(oldest);
+        cache.delete(oldest);
+      } else {
+        base = document.createElement('canvas');
+        base.width = base.height = 256;
+      }
+      relief(base.getContext('2d'), x, z, span / 2, Math.min(64, span / 2), level >= 16 ? 2 : interval);
+      cache.set(id, base);
+      if (performance.now() >= deadline) break;
+    }
+    view.redraw();
+  }
+  return (ctx, view) => {
+    // New gestures replace the pending list. Snap shared edges to whole canvas
+    // pixels so neighbouring images don't expose a line of the old relief.
+    queue = [];
+    if (!view || view.scale < 2) return;
+    const size = ctx.canvas.width;
+    const px = (offset) => Math.round(size * (0.5 + offset / (2 * view.range)));
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (const tile of visibleTiles(view)) {
+      const { id, span, x, z } = tile;
+      const base = cache.get(id);
+      if (!base) {
+        queue.push(tile);
+        continue;
+      }
+      cache.delete(id);
+      cache.set(id, base);
+      const a = px(x - view.x - span / 2),
+        b = px(z - view.z - span / 2);
+      ctx.drawImage(base, a, b, px(x - view.x + span / 2) - a, px(z - view.z + span / 2) - b);
+    }
+    ctx.restore();
+    if (queue.length && !scheduled) {
+      scheduled = true;
+      requestAnimationFrame(() => build(view));
+    }
+  };
 }
 
 export function createExpeditionChart(blocks = []) {
-  let atlas, local, cx, cz;
-  return (ctx, small, { x, z }) => {
+  const detail = createDetail();
+  let atlas, local, cx, cz, extent;
+  return (ctx, small, { x, z }, view) => {
     if (small) {
-      if (!local || Math.max(Math.abs(x - cx), Math.abs(z - cz)) > localRange - 56) {
-        if (!local) {
-          local = document.createElement('canvas');
-          local.width = local.height = 480;
+      const range = view?.range ?? 55;
+      const radius = range <= 56 ? 80 : 144;
+      if (extent !== radius || Math.max(Math.abs(x - cx), Math.abs(z - cz)) > radius - range - 1) {
+        if (extent !== radius) {
+          extent = radius;
+          local ??= document.createElement('canvas');
+          local.width = local.height = extent * (extent === 80 ? 6 : 4);
         }
         cx = Math.round(x / 2) * 2;
         cz = Math.round(z / 2) * 2;
-        paint(local, cx, cz, true);
+        relief(local.getContext('2d'), cx, cz, extent, extent, 2);
       }
-      ctx.drawImage(local, cx - localRange, cz - localRange, localRange * 2, localRange * 2);
+      ctx.drawImage(local, cx - extent, cz - extent, extent * 2, extent * 2);
       ctx.save();
-      nearby(ctx, blocks, x, z);
+      ctx.lineJoin = ctx.lineCap = 'round';
+      stairways(ctx, x, z, range);
+      ctx.strokeStyle = '#f6e4ae';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(-worldLimit, -worldLimit, worldLimit * 2, worldLimit * 2);
+      ctx.setLineDash([]);
+      nearby(ctx, blocks, x, z, range + 5);
       ctx.restore();
     } else {
       if (!atlas) {
         atlas = document.createElement('canvas');
         atlas.width = atlas.height = 1024;
-        paint(atlas, 0, 0, false);
+        const art = atlas.getContext('2d');
+        relief(art, 0, 0, worldLimit, 256, interval);
+        const scale = atlas.width / (2 * worldLimit);
+        art.setTransform(scale, 0, 0, scale, atlas.width / 2, atlas.height / 2);
+        art.lineJoin = art.lineCap = 'round';
+        sketch(art);
       }
       ctx.drawImage(atlas, -worldLimit, -worldLimit, worldLimit * 2, worldLimit * 2);
+      detail(ctx, view);
+      ctx.save();
+      ctx.lineJoin = ctx.lineCap = 'round';
+      if (!view || view.scale === 1) key(ctx);
+      if (view?.scale >= 4) {
+        stairways(ctx, view.x, view.z, view.range);
+        drawCauseways(ctx);
+        if (view.scale >= 16) nearby(ctx, blocks, view.x, view.z, view.range + 5);
+      }
+      ctx.restore();
     }
   };
 }

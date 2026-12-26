@@ -1,3 +1,4 @@
+import { createRide } from './ride.js';
 import { createEffects } from '../render/effects.js';
 import { biomeAt, sitesById, worldSites, outlying, wetFeet } from '../world/frontier.js';
 import { cavernDepth } from '../world/vertical/profile.js';
@@ -22,6 +23,7 @@ export function play(game, state, notify, save, voice) {
   const s = state;
   const fx = createEffects(scene);
   const quest = createQuest(game, s, save, notify, fx);
+  game.yier = quest.yier;
   const camera = createCameraController(game, s, quest);
   const flashlight = createFlashlight(scene, bear);
   const rooms = createRooms(game, s, quest.yier);
@@ -30,6 +32,7 @@ export function play(game, state, notify, save, voice) {
   const body = createPlayerBody(s, blocks, ladder, () => voice.jump());
   const partner = createPartner(s, blocks, ladder, quest, voice);
   const realms = createExploration(game, s, quest, partner, voice, flashlight, save, notify);
+  const ride = createRide({ game, s, body, quest, partner, camera, notify, voice, save, stop });
   const outside = () => (s.realm ? realms.camera : camera);
   const pad1 = { x: 0, y: 0, sprint: false },
     pad2 = { ...pad1 };
@@ -40,6 +43,14 @@ export function play(game, state, notify, save, voice) {
     if (enabled && s.sailing) return false;
     s.p2 = enabled;
     stop();
+    if (s.driving) {
+      if (enabled) {
+        partner.body.reset(ride.car.yaw);
+        Object.assign(partner.q, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, onIsland: s.onIsland });
+      }
+      ride.seat();
+      return true;
+    }
     if (s.realm) return true;
     if (enabled) {
       if (!s.rescued) quest.reset();
@@ -55,12 +66,14 @@ export function play(game, state, notify, save, voice) {
   }
   function jumpP2() {
     if (!s.p2 || s.sailing) return;
+    if (s.driving) return ride.brake();
     if (s.realm) realms.jump(true);
     else if (!s.room) partner.body.jump();
     else if (rooms.jump(true)) voice.jump('yier');
   }
   function poseP2() {
     if (!s.p2 || s.sailing) return;
+    if (s.driving) return ride.swap();
     const id = [1, 4, 5, 8][poseIndex % 4];
     if (s.realm) {
       if (!realms.pose(id, true)) return;
@@ -81,6 +94,7 @@ export function play(game, state, notify, save, voice) {
   const keyboard = new Set(),
     axis = { x: 0, y: 0 };
   function stop() {
+    ride.release();
     camera.stop();
     realms.stop();
     keyboard.clear();
@@ -92,11 +106,13 @@ export function play(game, state, notify, save, voice) {
     if (s.room) rooms.stop();
   }
   function jump() {
+    if (s.driving) return ride.brake();
     if (s.realm) realms.jump(false);
     else if (!s.room) body.jump();
     else if (rooms.jump()) voice.jump();
   }
   function canPose() {
+    if (s.driving) return false;
     return s.room ? rooms.canPose() : !s.swim && !s.airborne && !s.sailing && !s.climbing;
   }
   function perform(id, partnerId = id) {
@@ -119,6 +135,7 @@ export function play(game, state, notify, save, voice) {
     if (isRealm(index)) {
       if (!s.rescued || !s.onIsland || !ready(s) || s.room) return;
       stop();
+      ride.cancel();
       realms.enter(index);
       save();
       return;
@@ -135,6 +152,8 @@ export function play(game, state, notify, save, voice) {
       { mine, harbor, landing, boutique, friend: destinations.friend }[index] ??
       places[index];
     if (!p || (index === 'mine' && s.onIsland)) return;
+    ride.cancel();
+    game.combat?.reset();
     if (s.room) rooms.leave();
     if (s.realm) {
       realms.leave();
@@ -182,6 +201,7 @@ export function play(game, state, notify, save, voice) {
     notify(s.onIsland ? '抵达星贝岛' : '回到风铃岛', 'pin');
   }
   function interact(second = false) {
+    if (s.driving) return;
     const actor = second && s.p2 ? partner.q : s;
     const requested = interaction(s, actor);
     if (s.realm || requested === 'gate') return requested;
@@ -236,13 +256,19 @@ export function play(game, state, notify, save, voice) {
       z /= len;
     }
     const sprint = pad1.sprint || key('ShiftLeft') || key('ShiftRight') || Math.hypot(axis.x, axis.y) > 0.88;
-    camera.steer(dt, key('KeyQ') - key('KeyE'), len > 0.03 || s.airborne || body.jumping);
-    if (s.p2) {
+    if (s.driving) ride.step(dt, x, z, pad2, key('Space') || key('Brake') || key('PadBrake'));
+    camera.steer(
+      dt,
+      key('KeyQ') - key('KeyE'),
+      len > 0.03 || s.airborne || body.jumping,
+      s.driving ? ride.car : null,
+    );
+    if (!s.driving && s.p2) {
       walkPair(s, partner.q, blocks, dt, () => {
         body.step(dt, x, z, sprint);
         partner.step(dt, pad2);
       });
-    } else body.step(dt, x, z, sprint);
+    } else if (!s.driving) body.step(dt, x, z, sprint);
     if (s.rescued) {
       const onIslet = Math.hypot(s.x - 127, s.z + 48) < 24;
       if (onIslet !== s.onIsland) {
@@ -251,7 +277,7 @@ export function play(game, state, notify, save, voice) {
       }
     }
     discover(s);
-    if (s.p2) discover(partner.q);
+    if (s.p2 && !s.driving) discover(partner.q);
   }
   function discover(actor) {
     const { x: u, z: v } = actor;
@@ -351,20 +377,26 @@ export function play(game, state, notify, save, voice) {
     }
     const light = Math.max(night, cavernDepth(s.x, s.z));
     quest.update(t, dt, night, arrive, camera.posing, dialogueOpen);
-    if (s.p2 && !s.sailing) partner.render(t, dt);
-    bear.root.position.set(s.x, s.y, s.z);
-    if (!s.sailing) bear.root.rotation.y = body.heading;
-    bear.swim = s.swim;
-    bear.update(t, dt, s.speed, s.airborne, body.verticalSpeed, s.swim, false, s.climbing, light, s.grip);
+    if (s.driving) ride.frame(t, dt, light);
+    else {
+      if (s.p2 && !s.sailing) partner.render(t, dt);
+      bear.root.position.set(s.x, s.y, s.z);
+      if (!s.sailing) bear.root.rotation.y = body.heading;
+      bear.swim = s.swim;
+      bear.update(t, dt, s.speed, s.airborne, body.verticalSpeed, s.swim, false, s.climbing, light, s.grip);
+    }
     fx.tick(t, s);
     if (talking) camera.talkCamera(talking);
     else if (!s.sailing) camera.follow(dt, s.airborne);
-    flashlight(light, t, dt);
+    game.errands?.frame(dialogueOpen ? 0 : dt);
+    game.combat?.frame(dialogueOpen ? 0 : dt);
+    flashlight(s.driving || game.combat?.active ? 0 : light, t, dt);
     realms.island(t);
     game.render(t, night);
   }
   return {
     frame,
+    ride,
     get scenery() {
       return realms.scenery;
     },
@@ -394,7 +426,9 @@ export function play(game, state, notify, save, voice) {
     drag: (x, y, touch) => (s.room ? rooms : outside()).drag(x, y, touch),
     scale: (d) => (s.room ? rooms : outside()).scale(d),
     resetCamera: () =>
-      s.room ? rooms.resetCamera() : outside().reset(s.realm ? bear.root.rotation.y : body.heading),
+      s.room
+        ? rooms.resetCamera()
+        : outside().reset(s.driving ? ride.car.yaw : s.realm ? bear.root.rotation.y : body.heading),
     stop,
   };
 }

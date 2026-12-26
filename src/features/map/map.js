@@ -1,3 +1,5 @@
+import { atlasTools, special } from './atlasTools.js';
+import { isMarker, inBounds } from './markers.js';
 import { worldView, createExpeditionChart, drawCauseways } from './expedition.js';
 import { worldSites, sitesById, outlying } from '../../world/frontier.js';
 import { region } from '../../world/land.js';
@@ -52,7 +54,7 @@ const home = {
 const worldPins = [home, ...worldSites];
 const jars = honeySpots.map(([x, z]) => ({ x, z, name: '蜂蜜' }));
 
-export function maps(blocks, state, travel, close, scenery) {
+export function maps(blocks, state, travel, close, scenery, save, notify) {
   const base = landscape(blocks, mainland),
     mini = $('mini').getContext('2d'),
     chart = $('chart').getContext('2d');
@@ -60,6 +62,12 @@ export function maps(blocks, state, travel, close, scenery) {
   let inset,
     selected,
     wide = false;
+  const tools = atlasTools(state, { save, select, refresh, repaint, localPlace, show });
+  const { viewport } = tools;
+  const localView = () => (state.realm ? realmViews[state.realm] : state.onIsland ? island : mainland);
+  function repaint() {
+    paint(chart, false, selected?.door || wide || special(selected) ? selected : destination());
+  }
   const toggle = $('worldMap');
   toggle.onclick = () => show(!wide);
   const finder = $('findHouse');
@@ -73,6 +81,7 @@ export function maps(blocks, state, travel, close, scenery) {
     if (state.sailing) return null;
     if (!state.tracking)
       return (
+        tools.lookup(state.target) ??
         (!state.realm ? sitesById.get(state.target) : null) ??
         pins().find((p) => state.target === p.id) ??
         (!state.realm ? mainPins.find((p) => p.id === state.target) : null) ??
@@ -94,6 +103,7 @@ export function maps(blocks, state, travel, close, scenery) {
     return closest;
   }
   function unlocked(p) {
+    if (special(p)) return false;
     if (state.realm) return p.id === 'gate';
     if (sitesById.has(p.id) || p === home) return true;
     if (p === clearing) return state.rescued && state.onIsland;
@@ -108,8 +118,10 @@ export function maps(blocks, state, travel, close, scenery) {
       ? !state.realm && !state.sailing && !state.onIsland && (outlying(x, z) || Math.abs(z) > 76)
       : wide;
     const size = ctx.canvas.width,
-      view = world ? worldView : state.realm ? realmViews[state.realm] : state.onIsland ? island : mainland,
-      range = small ? (world ? 55 : state.onIsland && !state.sailing ? 13 : 28) : view.range,
+      view = small ? state : viewport,
+      range = small
+        ? (world ? 55 : state.driving ? 42 : state.onIsland && !state.sailing ? 13 : 28) / state.miniZoom
+        : view.range,
       scale = size / (2 * range),
       k = range / (small ? 28 : 108);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -123,12 +135,12 @@ export function maps(blocks, state, travel, close, scenery) {
       size / 2 - (small ? x : view.x) * scale,
       size / 2 - (small ? z : view.z) * scale,
     );
-    if (world) expedition(ctx, small, state);
+    if (world) expedition(ctx, small, state, small ? { range } : viewport);
     if (state.realm) localChart(ctx, state, scenery());
-    else if (!world || (small && Math.hypot(x, z) < 206)) {
-      if (small || !state.onIsland)
+    else if (!world || ((small || viewport.scale >= 8) && Math.hypot(view.x, view.z) < range * 1.5 + 175)) {
+      if (small || world || !state.onIsland)
         ctx.drawImage(base, -mainland.range, -mainland.range, mainland.range * 2, mainland.range * 2);
-      if (state.onIsland || (small && x + range > island.x - island.range)) {
+      if (state.onIsland || ((small || world) && view.x + range > island.x - island.range)) {
         inset ??= landscape(blocks, island);
         ctx.drawImage(
           inset,
@@ -139,8 +151,8 @@ export function maps(blocks, state, travel, close, scenery) {
         );
       }
       voyage(ctx);
-      if (!state.onIsland) drawCauseways(ctx);
-      if (!small) legend(ctx, view);
+      if (!state.onIsland || world) drawCauseways(ctx);
+      if (!small && !world && viewport.scale === 1) legend(ctx, localView());
       if (!state.onIsland) {
         ctx.save();
         ctx.translate(mine.mouth.x, mine.mouth.z);
@@ -214,13 +226,14 @@ export function maps(blocks, state, travel, close, scenery) {
         }
       });
     if (!small) {
-      for (const p of pins()) {
-        const [a, b] = p.label;
+      for (const [i, p] of pins().entries()) {
+        const end = tools.position(p, $('pins').children[i]);
+        if (!end) continue;
         ctx.strokeStyle = '#fff6de';
         ctx.lineWidth = 1.09 * k;
         ctx.beginPath();
         ctx.moveTo(p.x, p.z);
-        ctx.lineTo(view.x + ((a - 50) * range) / 50, view.z + ((b - 50) * range) / 50);
+        ctx.lineTo(end.x, end.z);
         ctx.stroke();
         disk(
           ctx,
@@ -241,7 +254,8 @@ export function maps(blocks, state, travel, close, scenery) {
     } else if (state.onIsland && !state.rescued && !state.sailing && target !== clearing) {
       disk(ctx, friend.x, friend.z, 1.74 * k, '#f96835', '#fff6de', 0.58 * k);
     }
-    if (state.other && !state.sailing && !state.room) {
+    tools.overlay(ctx, small, k, world);
+    if (state.other && !state.sailing && !state.room && !state.driving) {
       disk(ctx, state.other.x, state.other.z, 2.14 * k, '#f897a0', '#fff6de', 0.8 * k);
     }
     ctx.save();
@@ -283,7 +297,8 @@ export function maps(blocks, state, travel, close, scenery) {
   function select(p) {
     selected = p;
     finder.value = p.door ? p.id : '';
-    paint(chart, false, p.door || wide ? p : destination());
+    tools.edit(p);
+    repaint();
     const known = unlocked(p);
     $('selected').textContent = p.name;
     $('selected').title = wide ? Math.round(near(state, p)) + ' 米' : '';
@@ -292,22 +307,27 @@ export function maps(blocks, state, travel, close, scenery) {
     const reward = stars ? '最佳 ' + '★'.repeat(stars) : '首次通关得 1 罐蜂蜜。';
     const rounds = state.roomEndless[venue];
     $('description').textContent =
-      (wide
+      (wide || special(p)
         ? (near(state, p) > 1000
             ? (near(state, p) / 1000).toFixed(1) + ' 公里'
             : Math.round(near(state, p)) + ' 米') + ' · '
         : '') +
-      p.text +
+      (isMarker(p)
+        ? '坐标 ' + Math.round(p.x) + '，' + Math.round(p.z)
+        : p.text ?? sitesById.get(p.home)?.name + '附近 · 红圈内有怪物') +
       (venue ? reward : '') +
       (rounds ? ' · 无尽 ' + rounds + ' 轮' : '') +
       (p.bell && p.bell & state.bells ? ' 已摇响。' : '');
     $('walk').textContent = destination() === p ? '取消指引' : '指引方向';
-    $('travel').disabled = !known || !!state.sailing;
-    $('travel').textContent = known
+    const camp = sitesById.get(p.home ?? p.site);
+    $('travel').disabled = !(known || camp) || !!state.sailing;
+    $('travel').textContent = camp
+      ? '传送至' + camp.name
+      : known
       ? '传送到这里'
       : p === dock
       ? '集齐蜂蜜后传送'
-      : state.realm || p === clearing || p.door
+      : state.realm || p === clearing || p.door || special(p)
       ? '步行前往'
       : '发现后可传送';
     for (const [i, place] of pins().entries()) {
@@ -321,12 +341,22 @@ export function maps(blocks, state, travel, close, scenery) {
       el.setAttribute('aria-pressed', String(place === p));
     }
   }
-  $('walk').onclick = () => {
-    state.target = destination() === selected ? null : selected.id;
+  function guide(id) {
+    state.target = id;
     state.tracking = false;
+  }
+  $('walk').onclick = () => {
+    guide(destination() === selected ? null : selected.id);
     close();
   };
   $('travel').onclick = () => {
+    const camp = sitesById.get(selected.home ?? selected.site);
+    if (!state.sailing && camp && wide) {
+      travel(camp.id);
+      guide(selected.id);
+      close();
+      return;
+    }
     if (!state.sailing && unlocked(selected)) {
       travel(selected.id === 'gate' ? state.realm : selected.id);
       close();
@@ -338,7 +368,10 @@ export function maps(blocks, state, travel, close, scenery) {
     if (state.onIsland) return state.rescued ? jetty : clearing;
     return mainPins.find((p) => p.name === current) ?? mainPins[0];
   }
-  function show(global = sitesById.has(state.target) || outlying(state.x, state.z)) {
+  function show(global) {
+    const goal = tools.lookup(state.target);
+    global ??=
+      sitesById.has(state.target) || outlying(state.x, state.z) || !!(goal && !inBounds(localView(), goal));
     toggle.hidden = !!(state.realm || (state.onIsland && !state.rescued));
     wide = !toggle.hidden && global;
     toggle.querySelector('span').textContent = wide
@@ -397,8 +430,15 @@ export function maps(blocks, state, travel, close, scenery) {
         return el;
       }),
     );
+    const bounds = wide ? worldView : localView();
+    tools.reset(bounds, wide);
     const active = destination();
-    select(points.includes(active) || (!wide && active?.door) ? active : localPlace());
+    if (special(active) && inBounds(bounds, active)) tools.focus(active);
+    select(
+      points.includes(active) || (!wide && active?.door) || (special(active) && inBounds(bounds, active))
+        ? active
+        : localPlace(),
+    );
   }
   let last = '';
   function refresh() {
@@ -420,6 +460,12 @@ export function maps(blocks, state, travel, close, scenery) {
       p = destination();
     paint(mini, true, p);
     const distance = p && near(state, p);
+    if (special(p) && !state.room && distance < (state.driving ? 5 : 2.9)) {
+      guide(null);
+      el.hidden = true;
+      notify('到达' + p.name, 'pin');
+      return;
+    }
     el.hidden =
       !!state.room ||
       !p ||
@@ -434,5 +480,5 @@ export function maps(blocks, state, travel, close, scenery) {
       el.querySelector('span').textContent = p.name + ' · ' + Math.ceil(distance) + ' 米';
     }
   }
-  return { refresh, show };
+  return { refresh, show, guide, viewport };
 }

@@ -1,3 +1,5 @@
+import { readErrands } from '../features/errands/data.js';
+import { readMarkers, miniLevels } from '../features/map/markers.js';
 import { honeySpots, places } from '../world/locations.js';
 import { floors } from '../features/mining/levels.js';
 import { copyLooks } from '../features/wardrobe/outfits.js';
@@ -56,6 +58,11 @@ export function loadState(storage) {
     tracking: false,
     seen: new Set([0]),
     target: null,
+    markers: [],
+    errands: readErrands(),
+    weapons: ['sword', 'bow'],
+    odometer: 0,
+    miniZoom: 1,
     night: false,
     weather: 'auto',
     season: 'auto',
@@ -78,6 +85,15 @@ export function loadState(storage) {
     return state;
   }
   if (!save || typeof save !== 'object') return state;
+  state.errands = readErrands(save.errands);
+  if (Number.isFinite(save.odometer) && save.odometer >= 0 && save.odometer <= Number.MAX_SAFE_INTEGER)
+    state.odometer = save.odometer;
+  if (Array.isArray(save.weapons))
+    state.weapons = state.weapons.map((w, i) =>
+      ['sword', 'bow'].includes(save.weapons[i]) ? save.weapons[i] : w,
+    );
+  state.markers = readMarkers(save.markers);
+  if (miniLevels.includes(save.miniZoom)) state.miniZoom = save.miniZoom;
   state.looks = copyLooks(save.looks);
   if (typeof save.season === 'string' && Object.hasOwn(seasonNames, save.season)) state.season = save.season;
   if (Number.isFinite(save.yearTime) && save.yearTime >= 0 && save.yearTime < yearLength)
@@ -115,8 +131,8 @@ export function loadState(storage) {
   }
   if (!state.onIsland) state.expedition = expedition(save.expedition);
   state.bag = readBag(state, save.bag);
-  for (const id of Object.keys(state.bag.found)) state.guide.add(id);
   const known = new Set(entries.map((e) => e.id));
+  for (const id of Object.keys(state.bag.found)) if (known.has(id)) state.guide.add(id);
   if (Array.isArray(save.guide)) for (const id of save.guide) if (known.has(id)) state.guide.add(id);
   for (const id of infer(state)) state.guide.add(id);
   // A muted legacy save should still be silent when the two new buses are introduced.
@@ -131,6 +147,11 @@ export function saveState(state, storage) {
   try {
     const data = JSON.stringify({
       got: [...got],
+      markers: state.markers,
+      errands: state.errands,
+      weapons: state.weapons,
+      odometer: state.odometer,
+      miniZoom: state.miniZoom,
       bag: writeBag(state.bag),
       looks: state.looks,
       seen: [...seen],

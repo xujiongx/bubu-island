@@ -311,7 +311,13 @@ export function flora(scene, blocks, shade, garden) {
     buildings.some(([, cx, cz, , cr]) => Math.hypot(x - cx, z - cz) < cr + r + 1.4) ||
     honeySpots.some(([cx, cz]) => Math.abs(x - cx) < r + 0.9 && Math.abs(z - cz) < r + 0.9) ||
     places.some((p) => Math.hypot(x - p.x, z - p.z) < r + 2);
+  // Keep the north/south path between the bridges clear. Use the original
+  // samples for spacing so moving these trunks doesn't reseed later plantings
+  // or change the location-based keys of saved apple trees and flower beds.
+  const spacing = blocks.slice();
   function plant(type, x, z, s) {
+    spacing.push([x, z]);
+    if (type !== 'apple' && z < 0 && Math.abs(x) < 2.35) x = x < 0 ? -2.8 : 2.8;
     const y = ground(x, z),
       pine = type === 'pine',
       yaw = rand() * TAU;
@@ -371,11 +377,12 @@ export function flora(scene, blocks, shade, garden) {
       continue;
     const sakura = Math.hypot(x - 39, z + 46) < 22,
       grove = Math.hypot(x + 46, z + 36) < 17;
-    if (blocks.some(([cx, cz]) => Math.abs(x - cx) < 3.95 && Math.abs(z - cz) < 3.95)) continue;
+    if (spacing.some(([cx, cz]) => Math.abs(x - cx) < 3.95 && Math.abs(z - cz) < 3.95)) continue;
     if (grove && rand() < 0.53) {
       const s = 1 + rand() * 2.8,
         y = ground(x, z);
       put(mush, x, y, z, s, rand(), 80);
+      spacing.push([x, z]);
       // A tall cap clears the player. Lower caps need their full width.
       blocks.push([x, z, (s > 3 ? 0.31 : 0.75) * s, y + 1.53 * s]);
       shade.push([x, z, 1 * s, 0.5]);
@@ -432,6 +439,10 @@ export function flora(scene, blocks, shade, garden) {
       continue;
     }
     if (y > 0.9 && rand() < 0.65) continue;
+    if ((z < 0 || z > 75) && Math.abs(x) < 2.55) {
+      x += x < 0 ? -2.55 : 2.55;
+      y = ground(x, z);
+    }
     put(
       rock,
       x,

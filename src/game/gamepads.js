@@ -45,7 +45,7 @@ function sample(pad, prev) {
 function inputs(axis, pad) {
   axis.x = pad?.move.x ?? 0;
   axis.y = pad?.move.y ?? 0;
-  axis.sprint = !!(pad?.held & (RT | L3));
+  axis.sprint = !!(pad?.held & RT);
 }
 
 // Rank buttons in the requested direction, favouring the same row or column.
@@ -133,7 +133,7 @@ function navigate(dialog, pressed, direction, key, p1 = 0, p2 = 0) {
 }
 
 export function bindGamepads(
-  { controls, state, shortcut, setP2, onAction, onChange, unlock, pairedMine, skiPads },
+  { controls, state, shortcut, fighting, setP2, onAction, onChange, unlock, pairedMine, skiPads },
   browser = window,
 ) {
   const { document, navigator } = browser;
@@ -144,11 +144,12 @@ export function bindGamepads(
     previous,
     repeatAt,
     blurred = false;
-  const key = (code) => shortcut({ code, repeat: false, preventDefault() {} });
+  const key = (code, second = false) => shortcut({ code, second, repeat: false, preventDefault() {} });
   const panel = () => document.querySelector('dialog[open]');
   function clear() {
     inputs(controls.pad1);
     inputs(controls.pad2);
+    controls.keyboard?.delete('PadBrake');
   }
   function release() {
     clear();
@@ -171,7 +172,7 @@ export function bindGamepads(
   function toggleP2() {
     if (!pads.size || state.sailing || !setP2(!partner)) return false;
     const [first, second] = pads.values();
-    partner = partner ? undefined : (second ?? first);
+    partner = partner ? undefined : second ?? first;
     changed();
     return true;
   }
@@ -228,7 +229,7 @@ export function bindGamepads(
     }
     const [first, second] = pads.values();
     const p1 = first === partner ? second : first;
-    const pressed = first.pressed | second?.pressed;
+    let pressed = first.pressed | second?.pressed;
     if (pressed) unlock?.();
     if (dialog?.id === 'skiRoom') {
       clear();
@@ -263,15 +264,38 @@ export function bindGamepads(
       return;
     }
     if (pressed & START) return toggleP2();
+    // Menus are shared. World shortcuts only belong to assigned players, even
+    // when a lone P2 pad is in the first slot or P1 reconnects in a later slot.
+    pressed = p1?.pressed | partner?.pressed;
+    if (pressed & L3 && controls.ride && !state.room && !state.realm) {
+      clear();
+      return key('KeyV', !(p1?.pressed & L3));
+    }
+    if (state.driving && pressed & Y) {
+      key('KeyH');
+      pressed &= ~Y;
+    }
+    if (state.driving && (p1?.held | partner?.held) & A) {
+      controls.keyboard.add('PadBrake');
+      if (pressed & A) controls.ride.brake();
+    } else controls.keyboard?.delete('PadBrake');
+    if (!state.driving && pressed & (RB | Y) && fighting?.()) {
+      for (const pad of [p1, partner]) {
+        if (pad?.pressed & (RB | Y)) key(pad.pressed & Y ? 'KeyL' : 'KeyZ', pad === partner);
+      }
+      // Keep sampling motion, camera and the other player's input on attack frames.
+      pressed &= ~(RB | Y);
+    }
     if (state.room && pressed & LEFT) return key('KeyG');
     if (pressed & RIGHT) return key('F11');
-    if (pressed & LEFT) key('KeyK');
+    if ((p1?.held & RT && p1.pressed & LB) || (partner?.held & RT && partner.pressed & LB)) key('KeyN');
+    else if (pressed & LEFT) key('KeyK');
     else if (pressed & B) key('Escape');
     else if (pressed & VIEW) key('KeyM');
     else if (pressed & LB) key('KeyJ');
     else if (pressed & LT) key('KeyI');
     else if (pressed & RB) key('KeyP');
-    else if (pressed & X) {
+    else if (!state.driving && pressed & X) {
       const { room, rescued } = state;
       if (p1?.pressed & X) onAction(false);
       // Both can gather in one frame. Never reinterpret P2's press as an exit
@@ -284,8 +308,10 @@ export function bindGamepads(
         !state.sailing
       )
         onAction(true);
-    } else if (p1?.pressed & Y) key('KeyB');
-    else if (partner?.pressed & Y) controls.poseP2();
+    } else if (pressed & Y) {
+      if (p1?.pressed & Y) key('KeyB');
+      else controls.poseP2();
+    }
     const opened = pressed && panel();
     if (opened || state.sailing) {
       clear();
@@ -294,8 +320,8 @@ export function bindGamepads(
     }
     inputs(controls.pad1, p1);
     inputs(controls.pad2, partner);
-    if (p1?.pressed & A) controls.jump();
-    if (partner?.pressed & A) controls.jumpP2();
+    if (!state.driving && p1?.pressed & A) controls.jump();
+    if (!state.driving && partner?.pressed & A) controls.jumpP2();
     if (pressed & R3) controls.resetCamera();
     else {
       const look = p1?.look.x || p1?.look.y ? p1.look : partner?.look;

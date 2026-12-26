@@ -3,7 +3,7 @@ import test from 'node:test';
 import { bindGamepads } from '../../src/game/gamepads.js';
 
 const idle = { x: 0, y: 0, sprint: false };
-function setup({ command, act } = {}) {
+function setup({ command, act, fighting } = {}) {
   const devices = [],
     changes = [],
     events = [];
@@ -25,9 +25,10 @@ function setup({ command, act } = {}) {
     {
       controls,
       state,
-      shortcut({ code }) {
+      fighting,
+      shortcut({ code, second }) {
         events.push(code);
-        command?.(code);
+        command?.(code, second);
       },
       onAction(second) {
         events.push(second ? 'act2' : 'act1');
@@ -397,4 +398,145 @@ test('co-op miners can cast simultaneously and keep their roles after the keyboa
   frame();
   frame();
   assert.deepEqual(events, ['Enter', 'Space', 'Enter']);
+});
+
+test('RT sprints and a single L3 press calls the car for the pad owner without reusing sprint', () => {
+  const commands = [];
+  const { state, controls, plug, frame, toggleP2 } = setup({ command: (...args) => commands.push(args) });
+  controls.ride = {};
+  const pad = plug(1);
+  frame();
+  pad.axes[1] = -1;
+  pad.buttons[7].pressed = true;
+  frame();
+  assert.equal(controls.pad1.sprint, true);
+  assert.deepEqual(commands, []);
+  pad.buttons[7].pressed = false;
+  pad.buttons[10].pressed = true;
+  frame();
+  frame();
+  assert.equal(controls.pad1.sprint, false);
+  assert.deepEqual(commands, [['KeyV', false]]);
+  pad.buttons[10].pressed = false;
+  frame();
+  toggleP2();
+  pad.buttons[10].pressed = true;
+  frame();
+  frame();
+  assert.equal(controls.pad2.sprint, false);
+  assert.deepEqual(commands, [
+    ['KeyV', false],
+    ['KeyV', true],
+  ]);
+  for (const key of ['room', 'realm', 'sailing']) {
+    state[key] = true;
+    pad.buttons[10].pressed = false;
+    frame();
+    pad.buttons[10].pressed = true;
+    frame();
+    state[key] = false;
+  }
+  assert.equal(commands.length, 2);
+});
+
+test('driving A brakes until release or disconnect, Y swaps once, and passengers cannot trigger X', () => {
+  const { controls, plug, frame, state, events, toggleP2, devices, browser } = setup({
+    fighting: () => true,
+  });
+  controls.keyboard = new Set(['KeyW']);
+  controls.ride = { brake: () => events.push('brake') };
+  const a = plug(0),
+    b = plug(1);
+  frame();
+  toggleP2();
+  state.driving = true;
+  a.buttons[3].pressed = b.buttons[3].pressed = b.buttons[0].pressed = a.buttons[2].pressed = true;
+  frame();
+  frame();
+  assert.deepEqual(events, ['KeyH', 'brake']);
+  assert.ok(controls.keyboard.has('PadBrake'));
+  b.buttons[0].pressed = false;
+  frame();
+  assert.deepEqual(controls.keyboard, new Set(['KeyW']));
+  a.buttons[0].pressed = true;
+  frame();
+  browser.dispatchEvent(new Event('blur'));
+  assert.deepEqual(controls.keyboard, new Set(['KeyW']));
+  browser.dispatchEvent(new Event('focus'));
+  frame();
+  assert.ok(controls.keyboard.has('PadBrake'));
+  devices[0] = null;
+  frame();
+  assert.deepEqual(controls.keyboard, new Set(['KeyW']));
+  state.driving = false;
+  b.buttons[0].pressed = true;
+  frame();
+  assert.equal(events.at(-1), 'jump2');
+});
+
+test('battle shortcuts follow player assignment and leave concurrent movement and jumping live', () => {
+  let fighting = true;
+  const commands = [];
+  const { controls, plug, frame, toggleP2, events } = setup({
+    command: (...args) => commands.push(args),
+    fighting: () => fighting,
+  });
+  controls.ride = {};
+  const a = plug(2),
+    b = plug(0);
+  frame();
+  a.buttons[5].pressed = a.buttons[3].pressed = a.buttons[10].pressed = true;
+  frame();
+  assert.deepEqual(commands, []);
+  a.buttons[5].pressed = a.buttons[3].pressed = a.buttons[10].pressed = false;
+  frame();
+  toggleP2();
+  a.buttons[5].pressed = b.buttons[3].pressed = b.buttons[0].pressed = true;
+  a.axes[0] = 1;
+  b.axes[1] = -1;
+  frame();
+  assert.equal(controls.pad2.x, 1);
+  assert.equal(controls.pad1.y, -1);
+  frame();
+  assert.deepEqual(commands, [
+    ['KeyL', false],
+    ['KeyZ', true],
+  ]);
+  assert.deepEqual(events, ['KeyL', 'KeyZ', 'jump']);
+  a.buttons[5].pressed = b.buttons[3].pressed = b.buttons[0].pressed = false;
+  frame();
+  a.buttons[5].pressed = b.buttons[5].pressed = true;
+  frame();
+  frame();
+  assert.deepEqual(commands.slice(2), [
+    ['KeyZ', false],
+    ['KeyZ', true],
+  ]);
+  a.buttons[5].pressed = b.buttons[5].pressed = false;
+  frame();
+  fighting = false;
+  b.buttons[5].pressed = true;
+  frame();
+  assert.equal(events.at(-1), 'KeyP');
+  a.buttons[3].pressed = true;
+  frame();
+  assert.equal(events.at(-1), 'pose2');
+});
+
+test('two players cannot accidentally chord sprint and mission into a camp journal shortcut', () => {
+  const { plug, frame, toggleP2, events } = setup();
+  const a = plug(0),
+    b = plug(1);
+  frame();
+  toggleP2();
+  a.buttons[7].pressed = b.buttons[4].pressed = true;
+  frame();
+  frame();
+  assert.deepEqual(events, ['KeyJ']);
+  b.buttons[4].pressed = false;
+  frame();
+  b.buttons[7].pressed = b.buttons[4].pressed = true;
+  frame();
+  frame();
+  assert.deepEqual(events, ['KeyJ', 'KeyN']);
 });

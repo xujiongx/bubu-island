@@ -128,7 +128,14 @@ export function bindInput(canvas, controls, { blocked, shortcut, onRelease }) {
           $('stick').style.transform = 'none';
         }
       };
-  $('jump').onpointerdown = () => controls.jump();
+  $('jump').onpointerdown = (e) => {
+    if (controls.ride?.car.active) {
+      $('jump').setPointerCapture(e.pointerId);
+      controls.keyboard.add('Brake');
+    }
+    controls.jump();
+  };
+  $('jump').onlostpointercapture = () => controls.keyboard.delete('Brake');
   $('jump').onclick = (e) => {
     if (e.detail === 0) controls.jump();
     canvas.focus();

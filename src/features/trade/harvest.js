@@ -1,3 +1,4 @@
+import { growth } from '../../world/reactions.js';
 import * as T from 'three';
 import { playerRadius, resolveSolids } from '../../game/collision.js';
 import { gravity } from '../../game/playerBody.js';
@@ -28,6 +29,13 @@ export function createHarvest({ state, game, award, notify, voice, save }) {
     scene,
     dropId = 0,
     clock = 0;
+  const growing = (id) =>
+    growth(
+      state.realm
+        ? { season: game.weather?.season, biome: state.realm === 'mountain' ? 'alpine' : 'meadow' }
+        : game.weather ?? {},
+      id,
+    );
   function sync() {
     const place = state.realm ? game.bear.root.parent : game.scene;
     const wild = game.wilderness && !state.realm && outlying(state.x, state.z);
@@ -138,7 +146,7 @@ export function createHarvest({ state, game, award, notify, voice, save }) {
     }
     burst(tree, 2.6);
     delete appleStock[key];
-    cooldowns[key] = Date.now() + 90000;
+    cooldowns[key] = Date.now() + growing('apple').ms;
     rest(tree);
     save();
     voice.sfx('wood', 0.44);
@@ -185,6 +193,7 @@ export function createHarvest({ state, game, award, notify, voice, save }) {
   function free(actor) {
     return (
       actor &&
+      !state.driving &&
       !state.room &&
       !state.sailing &&
       !actor.swim &&
@@ -212,7 +221,13 @@ export function createHarvest({ state, game, award, notify, voice, save }) {
     }
     if (hit) return hit;
     const plant = nearby(current, actor, appleStock);
-    return plant?.remaining ? plant : mushrooms.target(actor) ?? plant;
+    hit = plant?.remaining ? plant : mushrooms.target(actor) ?? plant;
+    if (hit) {
+      hit.growth = growing(hit.id);
+      const { label, count } = hit.growth;
+      if (label) hit.label += ' · ' + label + (count > 1 ? ' +1' : '');
+    }
+    return hit;
   }
   function act(actor, choice) {
     // Re-check distance, shared cooldowns and scene identity at the input edge.
@@ -223,8 +238,8 @@ export function createHarvest({ state, game, award, notify, voice, save }) {
       if (!award('apple', 1, { fallen: true })) return false;
       remove(fallen.get(hit.key));
     } else if (hit.mushroom) {
-      if (!mushrooms.take(hit)) return false;
-      if (!award(hit.id, 1)) {
+      if (!mushrooms.take(hit, hit.growth.ms)) return false;
+      if (!award(hit.id, hit.growth.count, hit.growth)) {
         mushrooms.restore(hit);
         return false;
       }
@@ -236,9 +251,9 @@ export function createHarvest({ state, game, award, notify, voice, save }) {
       if (remaining > 1) appleStock[key] = remaining - 1;
       else {
         delete appleStock[key];
-        cooldowns[key] = Date.now() + (id === 'apple' ? 90000 : 45000);
+        cooldowns[key] = Date.now() + hit.growth.ms;
       }
-      if (!award(id, 1)) {
+      if (!award(id, hit.growth.count, hit.growth)) {
         delete cooldowns[key];
         if (remaining && remaining < 3) appleStock[key] = remaining;
         else delete appleStock[key];

@@ -1,4 +1,5 @@
 import { portrait } from '../features/wardrobe/art.js';
+import { climateHint } from '../world/reactions.js';
 import { weatherNames } from '../world/weather.js';
 import { seasonLength, seasonNames } from '../world/seasons.js';
 
@@ -8,8 +9,10 @@ export function bindSettings(state, { save, resize, redraw, voice }) {
   function pressed(group) {
     for (const el of $(group).children) el.setAttribute('aria-pressed', String(el.value === state[group]));
   }
-  function showWeather(current, season) {
-    $('forecast').textContent = state.weather === 'auto' ? '随探索变化 · 当前' + weatherNames[current] : '';
+  function showWeather(weather) {
+    const { current, season } = weather;
+    const sky = state.weather === 'auto' ? weatherNames[current] + ' · ' : '';
+    $('forecast').textContent = state.realm ? '返回户外后生效' : sky + climateHint(weather);
     $('calendar').textContent =
       state.season === 'auto'
         ? '每季 ' + seasonLength / 60 + ' 分钟 · 当前' + seasonNames[season]
@@ -68,6 +71,6 @@ export function bindSettings(state, { save, resize, redraw, voice }) {
     };
   if (matchMedia('(pointer:coarse)').matches || innerWidth <= 760)
     $('help').textContent =
-      '摇杆推到底奔跑。点双箭头跳跃，靠近粗树或梯子时点它攀爬，再点跳离。单指转向，双指缩放，点准星回正。点门前提示进屋，点头像做动作，点蜂蜜罐看主线。';
+      '摇杆推到底奔跑，双箭头跳跃或攀爬。单指转向，双指缩放。点蜂蜜罐看主线，小笨汽车上下车，点武器攻击。';
   return showWeather;
 }

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { goods, harvestable } from './goods.js';
+import { cropArt } from './cropArt.js';
 import { sparkle } from './mushrooms.js';
 import { setAppleStock } from '../../world/canopy.js';
 import { buildings } from '../../world/land.js';
@@ -10,7 +11,7 @@ import { interaction } from '../../game/progress.js';
 const grid = (n) => Math.floor(n / 4);
 const treeCoord = (n) => Math.round(n * 10);
 const cell = (u, v) => u * 4096 + v;
-const lift = { wildflower: 0.42, hibiscus: 0.56, sunflower: 1.66, cattail: 1.3, rose: 0.64, daisy: 0.64 };
+const lift = { wildflower: 0.55, hibiscus: 0.81, sunflower: 1.92, cattail: 1.61, rose: 0.9, daisy: 0.83 };
 
 // Drifts can cross walls and the mine's rock apron. Check candidates once,
 // before choosing the tallest stem, so a shorter one in the patch can win.
@@ -104,20 +105,25 @@ export function createMarkers() {
   mesh.name = '可采花穗';
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const detail = cropArt(mesh);
   const pose = new T.Object3D(),
     seen = new Set();
   function refresh({ cells, resting }, time, state) {
+    detail.begin();
     seen.clear();
     mesh.count = 0;
     for (const actor of [state, state.other]) {
       if (!actor || state.room || state.sailing) continue;
-      visit(cells, actor, 8, (plant) => {
-        if (plant.radius || seen.has(plant) || resting.has(plant) || mesh.count >= mesh.instanceMatrix.count)
-          return;
+      visit(cells, actor, 12, (plant) => {
+        if (seen.has(plant)) return;
         const { x, y, z, size, id } = plant;
         const d = Math.hypot(x - actor.x, z - actor.z);
-        if (d >= 8) return;
+        if (d >= 12) return;
+        if (actor === state && state.other && Math.hypot(x - state.other.x, z - state.other.z) < d) return;
         seen.add(plant);
+        const picked = resting.has(plant);
+        detail.add(plant, picked, Math.min(1, (12 - d) * 0.5), time);
+        if (plant.radius || picked || d >= 8 || mesh.count >= mesh.instanceMatrix.count) return;
         const phase = time * 3 + x + z;
         pose.position.set(x, y + lift[id] * size + 0.26 + Math.sin(phase) * 0.056, z);
         pose.scale.setScalar((d < 1.55 ? 0.83 : 0.55) * Math.min(1, 8 - d) * (1 + 0.13 * Math.cos(phase)));
@@ -126,6 +132,7 @@ export function createMarkers() {
         mesh.setMatrixAt(mesh.count++, pose.matrix);
       });
     }
+    detail.end();
     if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
   }
   return { mesh, refresh };

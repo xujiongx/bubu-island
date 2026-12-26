@@ -1,0 +1,328 @@
+#tools .miniZoom {
+  position: absolute;
+  right: calc(var(--mapsize) - 18px);
+  top: calc(var(--mapsize) / 2 - 36px);
+  background: var(--cream);
+  border: 2px solid white;
+  box-shadow: var(--shadow);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  font-size: 22px;
+}
+#tools #miniOut {
+  top: calc(var(--mapsize) / 2 + 5px);
+}
+#mapbox {
+  cursor: crosshair;
+  touch-action: none;
+}
+#chartStack {
+  min-width: 0;
+}
+/* Keep the four-character island labels and their hit areas separate on short displays. */
+@container (max-width: 282px) {
+  #pins .pin {
+    min-width: 0;
+  }
+  #pins b:before {
+    display: none;
+  }
+  #pins b {
+    padding: 2px 3px;
+  }
+}
+@container (max-width: 232px) {
+  #pins b {
+    padding: 2px 1.5px;
+    font-size: 8px;
+  }
+}
+#mapBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+#mapBar button,
+#savedPins,
+#pinName {
+  font: inherit;
+  font-size: 14px;
+  background: #ffedbe;
+  border: 1px solid #dfba80;
+  color: var(--ink);
+  border-radius: 14px;
+  height: 34px;
+  padding: 0 9px;
+  white-space: nowrap;
+}
+#mapBar svg {
+  width: 18px;
+  height: 18px;
+}
+#mapBar #zoomIn,
+#mapBar #zoomOut {
+  font-size: 21px;
+  width: 34px;
+}
+#mapBar #zoomHome {
+  min-width: 48px;
+  padding: 0 3px;
+  font-variant-numeric: tabular-nums;
+}
+#mapBar #addPin[aria-pressed='true'] {
+  background: #276a5a;
+  color: white;
+}
+#savedPins {
+  min-width: 0;
+  width: 100%;
+  cursor: pointer;
+}
+#flags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#flags button {
+  pointer-events: auto;
+  position: absolute;
+  width: 6%;
+  height: 7%;
+  min-width: 18px;
+  min-height: 18px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+#flags button.flag {
+  transform: translate(-27%, -80%);
+}
+#flags button:hover {
+  outline: 2px solid #ffebaa;
+}
+#scaleBar,
+#pinHelp {
+  position: absolute;
+  pointer-events: none;
+  bottom: 4%;
+  left: 6%;
+  background: #123c3d99;
+  color: white;
+  text-align: center;
+  font-size: 11px;
+  border-bottom: 2px solid white;
+  white-space: nowrap;
+}
+#pinHelp {
+  bottom: auto;
+  top: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 15px;
+  font-size: 13px;
+}
+#summary #mapHint {
+  min-height: 0;
+  font-size: 12px;
+  color: #816446;
+  font-weight: 600;
+  margin-top: 5px;
+}
+#editPin {
+  display: flex;
+  gap: 12px;
+  flex-direction: column;
+}
+#pinName {
+  min-width: 0;
+  width: 100%;
+  user-select: text;
+  -webkit-user-select: text;
+  background: #fffdf2;
+  font-size: 16px;
+}
+#pinColors {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 4px;
+}
+#pinColors button {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--cream);
+  border-radius: 50%;
+}
+#pinColors button[aria-pressed='true'] {
+  outline: 2px solid var(--ink);
+}
+#erasePin {
+  background: #fbe2c7;
+  color: #a73d29;
+}
+#selected {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#atlas {
+  max-height: 96dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+@media (min-width: 651px), (orientation: landscape) {
+  #atlas {
+    width: min(790px, calc(96dvh + 140px), 94vw);
+  }
+}
+@media (max-width: 720px), (max-height: 630px) {
+  #mapBar {
+    gap: 4px;
+    margin-top: 8px;
+  }
+  #mapBar button,
+  #mapBar select {
+    font-size: 12px;
+    padding: 0 5px;
+    height: 29px;
+  }
+  #mapBar #zoomIn,
+  #mapBar #zoomOut {
+    width: 27px;
+    font-size: 17px;
+  }
+  #mapBar #zoomHome {
+    min-width: 35px;
+  }
+  #mapHint,
+  #addPin svg {
+    display: none;
+  }
+  #summary {
+    gap: 8px;
+  }
+  #editPin {
+    gap: 6px;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  #atlas {
+    width: min(93vw, calc(96dvh - 299px));
+    min-width: min(93vw, 295px);
+  }
+  #summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #summary #editPin {
+    grid-column: 1/-1;
+    flex-direction: row;
+  }
+  #summary .soft,
+  #summary .primary {
+    padding: 8px;
+  }
+  #atlas.editing #description {
+    display: none;
+  }
+  #pinColors button {
+    width: 24px;
+    height: 24px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #atlas {
+    width: min(95vw, calc(96dvh + 138px));
+  }
+  #summary p {
+    line-height: 1.3;
+    font-size: 12px;
+  }
+  #summary {
+    gap: 6px;
+  }
+  #mapBody {
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) min(40vw, 213px);
+  }
+  #atlas h1 {
+    margin-bottom: 9px;
+  }
+  #mapBar {
+    gap: 3px;
+  }
+  #summary .soft,
+  #summary .primary {
+    padding: 5px;
+    font-size: 14px;
+  }
+  #atlas.editing #scores {
+    display: none;
+  }
+  #pinName {
+    height: 28px;
+  }
+}
+@media (max-height: 380px), (max-height: 620px) and (orientation: portrait) {
+  #atlas {
+    padding: 10px 11px 12px;
+    border-radius: 21px;
+  }
+  #maptitle svg {
+    display: none;
+  }
+  #atlas h1 {
+    font-size: 16px;
+    margin-bottom: 9px;
+  }
+  #atlas .close {
+    top: 5px;
+    right: 9px;
+    height: 29px;
+    width: 29px;
+  }
+  #findHouse {
+    top: 6px;
+    right: 46px;
+  }
+  #mapBar button,
+  #mapBar select {
+    height: 26px;
+    padding: 0 3px;
+  }
+  #summary {
+    gap: 5px;
+  }
+  #summary #worldMap,
+  #summary .soft,
+  #summary .primary {
+    padding: 5px;
+    font-size: 13px;
+  }
+  #mapBody {
+    gap: 9px;
+  }
+  #mapBar #zoomIn,
+  #mapBar #zoomOut {
+    width: 24px;
+  }
+  #locate svg {
+    width: 16px;
+  }
+  #atlas.editing #description {
+    display: none;
+  }
+  #summary p {
+    line-height: 1.3;
+  }
+}
+@media (max-width: 530px) {
+  #tools .miniZoom {
+    right: calc(50% + var(--mapsize) / 2 - 26px);
+    width: 36px;
+    height: 36px;
+  }
+}

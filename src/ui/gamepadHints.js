@@ -26,7 +26,7 @@ export function gamepadHints(state) {
       (state.voices || state.music || state.effects);
     notify(needsTap ? assignment + '\n点击画面开启声音' : assignment, 'sprig', 3200);
     $('help').textContent = count
-      ? '左杆移动，右杆转向，RT 跑，A 跳或爬，X 互动、采集或自动用工具捕捉，Y 动作，LT 图鉴，LB 主线与委托，B 返回。方向键↑↓缩放、→全屏、←开背包或玩房间游戏。Start 切换双人，双人挖矿各按 A 出钩。' +
+      ? '左杆移动，右杆转向，RT 跑，A 跳或爬，X 互动、采集或自动用工具捕捉，Y 动作，LT 图鉴，LB 主线与委托，B 返回。方向键↑↓缩放、→全屏、←开背包或玩房间游戏。Start 切换双人，双人挖矿各按 A 出钩。L3 上下车，驾驶时 A 刹车、Y 换驾。RT + LB 看营地任务，战斗时 RB 攻击、Y 换武器。' +
         (!state.rescued ? '救援前一二以分身同行。' : '')
       : help;
     $('tips').innerHTML = count

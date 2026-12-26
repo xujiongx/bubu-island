@@ -61,8 +61,9 @@ function descriptionFor({ id, location }) {
   if (tool) return location + ' · 靠近后按 X，自动使用' + tool.name + '。';
   if (id === 'fish') return '在海风渔舍借用钓竿，每钓到一条即可入包。';
   if (id === 'apple') return '树下每按一次 X 摘 1 个。撞树会震落剩下的苹果，走近后逐个捡起。';
-  if (id === 'mushroom') return '找草甸和林间闪光的小红伞。采完约 90 秒后，它会换个地方长出来。';
-  if (harvestable.includes(id)) return location + ' · 找到闪光的植株，靠近后按 X 采集。';
+  if (id === 'mushroom') return '找草甸和林间闪光的小红伞。采后会异地再生，雨雾天多收一份。';
+  if (harvestable.includes(id))
+    return location + ' · 认准带金星的成熟植株，靠近按 X 采集。春雨催花，霜冻会延缓再生。';
   return location + ' · 现在只供观赏，背包里已有的仍可出售。';
 }
 const natural = entries
@@ -72,7 +73,21 @@ const natural = entries
     const [name, sell] = crops[id] ?? [e.name, wildlife[id]];
     return [id, { id, name, kind, description: descriptionFor(e), sell }];
   });
+export const materials = [
+  ['moss', '苔绒', '苔团狸', '雾杉古林', 13],
+  ['sand', '沙甲片', '沙盔蝎', '琥珀沙海', 16],
+  ['bog', '荷籽', '荷叶蛙', '月苇湿地', 15],
+  ['frost', '霜角', '霜角兽', '白棱雪岭', 20],
+  ['crystal', '晶翼', '晶翼蝠', '星髓晶宫', 22],
+].map(([id, name, enemy, site, sell]) => ({
+  id,
+  name,
+  kind: 'material',
+  sell,
+  description: site + '附近的' + enemy + '掉落。可以交给营地伙伴完成委托，或在商店出售。',
+}));
 export const goods = {
+  ...Object.fromEntries(materials.map((g) => [g.id, g])),
   bait: {
     id: 'bait',
     name: '香草饵',
@@ -92,7 +107,7 @@ export const goods = {
     name: '金穗徽章',
     kind: 'upgrade',
     price: 180,
-    description: '永久生效。所有动植物的出售单价提高 25%，向上取整。',
+    description: '永久生效。动植物和战利品的出售单价提高 25%，向上取整。',
   },
   ...Object.fromEntries(natural),
 };

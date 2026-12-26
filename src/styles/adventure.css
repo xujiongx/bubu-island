@@ -1,0 +1,139 @@
+#journeyActions,
+#combatActions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+#journeyActions {
+  margin: 10px 0 0 4px;
+  max-width: 295px;
+}
+#journeyActions button,
+#combatActions button {
+  padding: 7px 11px;
+  gap: 5px;
+  font-size: 14px;
+  border-radius: 22px;
+  background: #fff2cd;
+  border: 2px solid #fffdf1;
+  box-shadow: var(--shadow);
+}
+#journeyActions span {
+  max-width: 190px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#journeyActions #ride {
+  background: #275d60;
+  color: #fff3d6;
+}
+#journeyActions svg {
+  width: 22px;
+  height: 22px;
+}
+#journeyActions #jobs {
+  color: #27634d;
+}
+#combatActions {
+  position: fixed;
+  right: calc(28px + env(safe-area-inset-right));
+  bottom: calc(110px + env(safe-area-inset-bottom));
+}
+#combatActions #attack {
+  background: #ad4426;
+  color: white;
+  padding: 12px 16px;
+  font-size: 17px;
+}
+#combatActions #weapon {
+  background: #c9f2f4;
+  align-self: center;
+}
+#hud.driving #jump svg {
+  display: none;
+}
+#hud.driving #jump::before {
+  content: '刹车';
+  font-size: 19px;
+}
+#hud.driving #tips {
+  font-size: 0;
+  gap: 0;
+}
+#hud.driving #tips span {
+  display: none;
+}
+#hud.driving #tips::after {
+  content: 'W / S 前进与倒车　A / D 转向　空格 刹车　H 换驾　V 下车';
+  font-size: 15px;
+}
+#hud.pad.driving #tips::after {
+  content: '左杆行驶　A 刹车　Y 换驾　L3 下车';
+}
+
+@media (pointer: coarse), (max-width: 760px), (max-height: 530px) {
+  #journeyActions {
+    max-width: 276px;
+    gap: 6px;
+  }
+  #journeyActions button {
+    height: 45px;
+  }
+  #hud:not(.pad) :is(#journeyActions, #combatActions) kbd {
+    display: none;
+  }
+  #combatActions {
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(138px + env(safe-area-inset-bottom));
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  #combatActions #attack {
+    font-size: 15px;
+    padding: 10px;
+  }
+}
+@media (max-width: 530px) {
+  #journeyActions {
+    max-width: 262px;
+  }
+  #journeyActions #jobs span {
+    max-width: 152px;
+  }
+  #pointer {
+    top: calc(258px + env(safe-area-inset-top));
+  }
+  #toast {
+    top: calc(308px + env(safe-area-inset-top));
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #journeyActions {
+    gap: 6px;
+    max-width: 271px;
+  }
+  #journeyActions #jobs span {
+    max-width: 82px;
+  }
+  #journeyActions button {
+    padding: 6px 8px;
+  }
+  #combatActions {
+    bottom: calc(107px + env(safe-area-inset-bottom));
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+  }
+  #combatActions button {
+    padding: 6px;
+  }
+  #combatActions #attack {
+    font-size: 14px;
+    padding: 8px;
+  }
+  #hud.driving #jobs {
+    display: none;
+  }
+}

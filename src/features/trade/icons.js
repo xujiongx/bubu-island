@@ -32,6 +32,32 @@ const apple =
   stroke('M0 -10Q0 -17 -4 -21', ink, 3) +
   path('M1 -14Q1 -26 14 -23Q12 -13 1 -14Z', green, leaf, 2);
 const pictures = {
+  moss:
+    path('M47 85Q12 77 12 35L28 42 24 18Q49 23 58 50Q72 23 90 28Q87 72 53 85Z', green, leaf, 4) +
+    stroke('M48 82Q48 60 32 37M54 81Q62 57 77 44', paper, 4) +
+    bloom(72, 24, paper, 1.3),
+  sand: many(3, (i) =>
+    at(
+      50,
+      60 - 18 * i,
+      path('M-34 3L-22-11 3-15 32-5 37 4 13 26-16 26Z', '#d98740', ink, 4) +
+        path('M-33 3L0-4 36 4 13 12-14 12Z', '#fdd58b', ochre, 2),
+    ),
+  ),
+  bog:
+    path('M13 41Q52 16 88 44Q70 82 52 87 23 72 13 41Z', teal) +
+    oval(50, 39, 39, 21, mint, leaf, 4) +
+    many(5, (i) =>
+      dot(29 + 21 * (i % 3) + 10 * Math.floor(i / 3), 34 + 13 * Math.floor(i / 3), 7, gold, ochre, 2),
+    ),
+  frost:
+    path('M12 76Q52 59 67 9L68 36 89 22Q84 70 34 91Z', '#95d5f6', '#325c8e', 4) +
+    stroke('M36 71Q63 53 67 40M26 70L40 82', paper, 4) +
+    star(28, 27, 14),
+  crystal:
+    path('M10 84L24 40 80 8 71 37 90 34 70 61 83 64 41 84Z', '#b7a4fc', '#533882', 4) +
+    stroke('M11 83L71 37 41 83M31 66L29 39 68 23', paper, 4) +
+    star(77, 79, 12),
   bag:
     stroke('M37 25V18Q49 -2 63 18V25', ink, 7) +
     path('M20 58Q3 57 7 77Q7 90 27 87H73Q93 90 93 77Q97 57 80 58Z', '#d48e49', ink, 4) +

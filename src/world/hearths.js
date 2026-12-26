@@ -22,6 +22,9 @@ export function hearths(scene, chimneys, fire) {
     wind: { value: 0 },
     night: { value: 0 },
     fire: { value: 0 },
+    steam: { value: 0 },
+    gust: { value: 0 },
+    mist: { value: 0 },
     haze: { value: 0 },
     height: { value: 0 },
   };
@@ -32,26 +35,29 @@ export function hearths(scene, chimneys, fire) {
       depthWrite: false,
       uniforms,
       vertexShader: `
-      uniform float time,wind,night,fire,haze,height;
+      uniform float time,wind,night,fire,haze,height,steam,gust,mist;
       attribute float kind;
       varying vec4 tint;
       void main(){
         float id=float(gl_VertexID), a=id*2.4+cos(id*41.);
         bool spark=kind>1.5;
         float age=fract(id*.618+time*(spark?.84+.2*sin(id*41.):.24)+position.x);
-        float rise=age*(spark?1.9:4.1)*(1.-wind*.25);
-        float width=(spark?.26:.05)+.35*age;
+        float vapor=kind>.5&&!spark?steam:0.;
+        float rise=age*(spark?1.9+gust*1.3:4.1-2.25*vapor)*(1.-wind*.25);
+        float width=(spark?.26:.05)+.35*age+vapor*.12;
         vec3 p=position+vec3(width*cos(a+time),rise,width*sin(a+time));
-        p.xz+=wind*rise*age*vec2(1.26,.44);
+        p.xz+=(wind+(spark?gust*.74:0.))*rise*age*vec2(1.26,.44);
         vec4 mv=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        float diameter=spark?.092:(.44+age*2.9);
+        float diameter=spark?.092+.046*gust:(.44+age*2.9+vapor*.38);
         gl_PointSize=clamp(diameter*height*.5*projectionMatrix[1][1]/max(.1,-mv.z),1.,192.);
         float alpha=smoothstep(0.,.18,age)*(1.-smoothstep(.35,1.,age));
         alpha*=exp(-mv.z*mv.z*haze*haze)*smoothstep(.2,2.,-mv.z);
-        if(kind>0.5) alpha*=spark?fire:(.3+.7*fire);
+        if(kind>0.5) alpha*=spark?fire:(.3+.7*fire+vapor*1.35);
         else alpha*=.68+.32*sin(time*.6+position.x);
-        tint=spark?vec4(1.,.57,.12,alpha):vec4(vec3(.87-.46*night),alpha*.34);
+        vec3 grey=mix(vec3(.87-.46*night),vec3(.91,.96,1.),vapor);
+        if(kind>.5) grey=mix(grey,vec3(1.,.58,.21),mist*(1.-smoothstep(.18,.74,age)));
+        tint=spark?vec4(1.,.57+.16*gust,.12,alpha):vec4(grey,alpha*.34);
       }`,
       fragmentShader: `
       varying vec4 tint;
@@ -61,6 +67,7 @@ export function hearths(scene, chimneys, fire) {
       }`,
     }),
   );
+  smoke.name = '炊烟与营火余烬';
   smoke.frustumCulled = false;
   smoke.onBeforeRender = (renderer) => {
     uniforms.height.value = renderer.domElement.height;
@@ -110,26 +117,41 @@ export function hearths(scene, chimneys, fire) {
   warmth.name = '营火暖光';
   warmth.position.copy(fire);
   warmth.position.y += 0.65;
+  const clearGlow = warmth.color.clone(),
+    fogGlow = new T.Color(0xffa34f);
   scene.add(flame, warmth);
   return (t, weather, player) => {
-    const { wind, wet, rain, night } = weather;
-    const heat = 1 - smooth(0.05, 0.95, 0.64 * rain + 0.36 * wet);
+    const { wind, wet, rain, night, snow = 0, fog = 0, cloud = 0, summer = 0, autumn = 0 } = weather;
+    // Fresh rain douses the bed immediately. Residual moisture slows the
+    // recovery, but the white plume thins as the stones cool in the rain.
+    const steam = smooth(0.12, 0.92, rain) * (0.71 + 0.29 * (1 - wet));
+    const dry = 1 - smooth(0.05, 0.95, 0.64 * rain + 0.36 * wet);
+    const breeze = autumn * smooth(0.28, 0.82, wind);
+    const sunny = summer * (1 - night) * (1 - smooth(0.14, 0.6, cloud)) * (1 - wet);
+    const heat =
+      dry * (1 - smooth(0.47, 0.96, rain)) * (1 - 0.56 * snow) * (1 + 0.36 * breeze + 0.24 * sunny);
+    const mist = night * smooth(0.52, 0.96, fog) * dry;
     uniforms.time.value = t;
     uniforms.wind.value = wind;
     uniforms.night.value = night;
     uniforms.fire.value = heat;
+    uniforms.steam.value = steam;
+    uniforms.gust.value = breeze;
+    uniforms.mist.value = mist;
     uniforms.haze.value = scene.fog?.density ?? 0.016;
     const near = Math.hypot(player.x - fire.x, player.z - fire.z) < 52;
-    warmth.intensity = near ? heat * (3.9 + 0.56 * sin(t * 14) + 0.37 * cos(t * 17)) : 0;
+    warmth.color.copy(clearGlow).lerp(fogGlow, mist);
+    warmth.distance = 6 + 3 * mist;
+    warmth.intensity = near ? heat * (3.9 + 2.24 * mist + 0.56 * sin(t * 14) + 0.37 * cos(t * 17)) : 0;
     flame.visible = near && heat > 0.01;
     if (!flame.visible) return;
     for (let i = 0; i < flame.count; i++) {
       const a = i * 2.4,
         r = (i % 4) * 0.108;
-      const pulse = sin(9 * t + a) * 0.14 + cos(17 * t - a) * 0.12;
+      const pulse = sin(9 * t + a) * 0.14 + cos(17 * t - a) * 0.12 + breeze * 0.083 * sin(21 * t + a);
       const size = 0.21 + pulse * 0.13;
       ember.position.set(r * sin(a), -0.08, r * cos(a));
-      ember.rotation.set(wind * 0.14, a, -wind * 0.39 + pulse * 0.75, 'ZXY');
+      ember.rotation.set(wind * 0.14, a, -wind * 0.39 - breeze * 0.25 + pulse * 0.75, 'ZXY');
       ember.scale.set(size, (1.11 - r * 1.57 + pulse) * heat, size);
       ember.updateMatrix();
       flame.setMatrixAt(i, ember.matrix);

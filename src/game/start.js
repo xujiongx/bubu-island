@@ -1,3 +1,6 @@
+import { createCombat } from '../features/combat/combat.js';
+import { createErrands } from '../features/errands/errands.js';
+import { bindAdventure } from '../ui/adventure.js';
 import { createField, updatePockets } from '../features/trade/field.js';
 import { createSatchel } from '../features/trade/panel.js';
 import { createVoice } from '../audio/voice.js';
@@ -32,6 +35,7 @@ const $ = (id) => document.getElementById(id);
 export function startGame() {
   const canvas = $('world'),
     atlas = $('atlas'),
+    errands = $('errands'),
     settings = $('settings'),
     mission = $('mission'),
     gestures = $('gestures'),
@@ -44,6 +48,7 @@ export function startGame() {
     mineRoom = $('mineRoom'),
     shopRoom = $('shopRoom');
   const panelOpen = () =>
+    errands.open ||
     atlas.open ||
     settings.open ||
     mission.open ||
@@ -78,9 +83,38 @@ export function startGame() {
     notify,
     voice,
     show: (page, id) => open(satchel, page, id),
-    blocked: () => panelOpen() || document.hidden || state.sailing || !!state.room,
+    blocked: () => panelOpen() || document.hidden || state.driving || state.sailing || !!state.room,
   });
-  const map = maps(game.blocks, state, travel, close, () => controls.scenery);
+  const map = maps(game.blocks, state, travel, close, () => controls.scenery, save, notify);
+  const residents = createErrands({
+    game,
+    state,
+    save,
+    voice,
+    close,
+    guide(id) {
+      if (state.realm || state.room || (state.onIsland && !state.rescued)) {
+        close();
+        notify('请先返回风铃岛，再导航到营地', 'pin');
+        return;
+      }
+      map.guide(id);
+      open(atlas);
+    },
+  });
+  game.errands = residents;
+  const combat = createCombat({
+    game,
+    state,
+    notify,
+    save,
+    voice,
+    partner: () => controls.partner,
+    award: field.award,
+    respawn: (id) => controls.travel(id),
+  });
+  game.combat = combat;
+  const adventure = bindAdventure({ state, controls, combat, shortcut });
   const mineGame = mining(state, save, notify, close, voice);
   function won(id, stars) {
     const result = rewardRoom(state, id, stars);
@@ -133,6 +167,7 @@ export function startGame() {
     if (skiRoom.open) skiRoom.close();
     if (settings.open) settings.close();
     if (atlas.open) atlas.close();
+    if (errands.open) errands.close();
     if (mission.open) mission.close();
     if (gestures.open) gestures.close();
     release();
@@ -167,7 +202,8 @@ export function startGame() {
       $('gestureTitle').textContent = state.rescued && !state.p2 ? '和一二一起做动作' : '布布的动作';
     }
     if (dialog === atlas) map.show();
-    if (dialog === settings) showWeather(game.weather.current, game.weather.season);
+    if (dialog === errands) residents.show(page);
+    if (dialog === settings) showWeather(game.weather);
     if (dialog === mission) showMission(state, { act, close, travel, voice });
     voice.sfx(dialog === atlas ? 'map' : 'open');
     dialog.showModal();
@@ -178,6 +214,8 @@ export function startGame() {
   function act(second = false) {
     if (panelOpen() || document.hidden || state.sailing) return;
     release();
+    const npc = residents.near(second ? controls.partner : state);
+    if (npc) return open(errands, npc);
     const action = controls.interact(second === true);
     if (action) book.scan(performance.now(), null, true);
     if (action === 'gate' || (state.realm && action)) {
@@ -200,7 +238,8 @@ export function startGame() {
     else {
       if (state.sailing) $('toast').classList.remove('shown');
       canvas.focus({ preventScroll: true });
-      updateHud(state, controls.partner);
+      updateHud(state, controls.partner, residents.near);
+      adventure();
     }
   }
   $('face').onclick = () => open(gestures);
@@ -216,7 +255,7 @@ export function startGame() {
   }
   $('journal').onclick = () => open(guidebook);
   $('loot').onclick = () => open(mission);
-  $('interact').onclick = () => act(!interaction(state) && state.p2);
+  $('interact').onclick = () => act(!interaction(state) && !residents.near(state) && state.p2);
   function playRoom() {
     if (!state.room || panelOpen() || document.hidden || state.sailing) return;
     close();
@@ -248,7 +287,7 @@ export function startGame() {
     travel(0);
     close();
   };
-  for (const dialog of [atlas, settings, mission, gestures, portal, localChat, guidebook, satchel]) {
+  for (const dialog of [atlas, settings, mission, gestures, portal, localChat, guidebook, satchel, errands]) {
     dialog.querySelectorAll('.close').forEach((button) => (button.onclick = close));
     dialog.oncancel = (e) => {
       e.preventDefault();
@@ -280,6 +319,24 @@ export function startGame() {
     if (skiRoom.open) ski.key(e, false);
   });
   function shortcut(e) {
+    if (atlas.open && e.target?.tagName === 'INPUT' && e.code !== 'Escape') {
+      if (e.code === 'Enter' && !e.isComposing) e.target.blur();
+      return true;
+    }
+    if (atlas.open) {
+      const zoom = {
+        Minus: 'zoomOut',
+        Equal: 'zoomIn',
+        Digit0: 'zoomHome',
+        NumpadAdd: 'zoomIn',
+        NumpadSubtract: 'zoomOut',
+      }[e.code];
+      if (zoom) {
+        e.preventDefault();
+        $(zoom).click();
+        return true;
+      }
+    }
     if (fullscreen(e)) return true;
     if (skiRoom.open) {
       ski.key(e, true);
@@ -308,7 +365,14 @@ export function startGame() {
       if (!e.repeat) open(satchel, page);
       return true;
     }
-    const toggle = { KeyI: guidebook, KeyM: atlas, KeyJ: mission, KeyB: gestures, Escape: settings }[e.code];
+    const toggle = {
+      KeyN: errands,
+      KeyI: guidebook,
+      KeyM: atlas,
+      KeyJ: mission,
+      KeyB: gestures,
+      Escape: settings,
+    }[e.code];
     if (toggle) {
       e.preventDefault();
       if (!e.repeat) {
@@ -318,6 +382,21 @@ export function startGame() {
       return true;
     }
     if (panelOpen() || document.hidden) return false;
+    if (['KeyV', 'KeyH', 'KeyZ', 'KeyL'].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) {
+        if (e.code === 'KeyV') {
+          release();
+          controls.ride.toggle(e.second);
+        }
+        if (e.code === 'KeyH') controls.ride.swap();
+        if (e.code === 'KeyL') combat.switchWeapon(e.second);
+        if (e.code === 'KeyZ' && !combat.attack(e.second) && !combat.active)
+          notify('在世界地图的「标记与地点」中选择怪物区域', 'pin');
+        canvas.focus({ preventScroll: true });
+      }
+      return true;
+    }
     if (e.code === 'KeyG' && state.room) {
       e.preventDefault();
       if (!e.repeat) playRoom();
@@ -328,7 +407,7 @@ export function startGame() {
       if (!e.repeat) field.act(state);
       return true;
     }
-    if (e.code === 'KeyF' && interaction(state)) {
+    if (e.code === 'KeyF' && (interaction(state) || residents.near(state))) {
       e.preventDefault();
       if (!e.repeat) act();
       return true;
@@ -346,10 +425,11 @@ export function startGame() {
     controls,
     state,
     shortcut,
+    fighting: () => combat.active,
     setP2: controls.setP2,
     onAction(second) {
       const actor = second ? state.other : state;
-      if (interaction(state, actor)) act(second);
+      if (interaction(state, actor) || residents.near(actor)) act(second);
       else field.act(actor);
     },
     pairedMine: () => !!mineGame.dig?.p2 || (skiRoom.open && ski.paired),
@@ -410,7 +490,7 @@ export function startGame() {
       tailorLips.scale.y = speaker === boutique.owner ? 0.7 + voice.speaking() * 1.6 : 1;
       field.capture.frame(dt);
       controls.frame(dt, +state.night, speaker, dialogue);
-      if (settings.open) showWeather(game.weather.current, game.weather.season);
+      if (settings.open) showWeather(game.weather);
       field.harvest.frame(panelOpen() ? 0 : dt);
       if (!paused) book.scan(now);
       if (now - lastMap >= 65 || dirty) {
@@ -424,7 +504,8 @@ export function startGame() {
         if (badge.textContent !== info) badge.textContent = info;
         map.refresh();
         field.refresh();
-        updateHud(state, controls.partner);
+        updateHud(state, controls.partner, residents.near);
+        adventure();
         lastMap = now;
       }
       dirty = false;
@@ -436,6 +517,6 @@ export function startGame() {
     requestAnimationFrame(frame);
   }
   if (import.meta.env.MODE === 'test')
-    window.__game = { state, controls, game, map, mineGame, activity, ski, field };
+    window.__game = { state, controls, game, map, mineGame, activity, ski, field, combat, residents };
   frame(performance.now());
 }

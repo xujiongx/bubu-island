@@ -9,6 +9,7 @@ import { build } from 'vite';
 import { houses } from '../../src/features/houses/doors.js';
 import { floor } from '../../src/world/land.js';
 import { boutique } from '../../src/world/locations.js';
+import { adventure, drive } from './adventure.js';
 import { expedition } from './expedition.js';
 import { guide } from './guide.js';
 import { trading, foraging } from './trade.js';
@@ -92,6 +93,12 @@ async function runInChrome(t, url) {
     });
   }
   try {
+    await scenario('map pins, camp orders, elemental weapons, loot and spring harvest', mobile, (p) =>
+      adventure(p, { reloadGame }),
+    );
+    await scenario('co-driving, braking, travel and saved mileage', desktop, (p) =>
+      drive(p, { loadIsland, reloadGame }),
+    );
     await scenario(
       'backpack, exchange, falling fruit, catching, equipment, fishing and reload',
       mobile,

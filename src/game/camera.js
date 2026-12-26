@@ -96,7 +96,8 @@ export function createCameraController(
 ) {
   const look = new Vector3(),
     arm = new Vector3();
-  let yawGoal = 0,
+  let orbit = 0,
+    yawGoal = 0,
     pitchGoal = defaultPitch,
     pitch = defaultPitch,
     distance = defaultDistance,
@@ -136,6 +137,7 @@ export function createCameraController(
     if (Math.abs(x) > 2 && x * (yawGoal - s.yaw) > 0) yawGoal = s.yaw;
     if (Math.abs(y) > 2 && y * (pitchGoal - pitch) < 0) pitchGoal = pitch;
     // Accumulate signed movement, even across a half-turn in a single frame.
+    orbit = 1.25;
     yawGoal -= x * (touch ? 0.0066 : 0.0046);
     pitchGoal = clamp(pitchGoal + y * (touch ? 0.0044 : 0.0032), -0.12, 1.17);
   }
@@ -166,6 +168,12 @@ export function createCameraController(
     avoiding = false;
     followY = s.y;
     s.yaw = yawGoal = yaw;
+    orbit = 0;
+    if (index === 'buggy') {
+      pitch = pitchGoal = 0.3;
+      zoom = actual = distance = 11.7;
+      return;
+    }
     const tower = index === 5 || index === 1;
     const vista = sitesById.has(index);
     const monument = ['skyFoot', 'skyGarden', 'skyCrown', 'caveHeart', 'caveMouth'].includes(index);
@@ -183,7 +191,10 @@ export function createCameraController(
     zoom = actual = distance = monument ? 12.6 : vista ? 10.3 : tower ? 17.36 : defaultDistance;
   }
   // Apply yaw before movement. Walking, compass and rendering share one heading.
-  function steer(dt, turn, moving) {
+  function steer(dt, turn, moving, car) {
+    orbit = Math.max(0, orbit - dt);
+    if (turn) orbit = 1.25;
+    if (car && !orbit && Math.abs(car.speed) > 0.2) yawGoal += ease(0, wrap(car.yaw + PI - yawGoal), 6.5, dt);
     if (s.p2 && posing) {
       takeControl();
       clearInput();
@@ -199,9 +210,9 @@ export function createCameraController(
       t.time += dt;
       const f = smooth(0, t.duration, t.time);
       s.yaw = yawGoal = t.start + t.angle * f;
-      pitch = pitchGoal = lerp(t.pitch, defaultPitch, f);
+      pitch = pitchGoal = lerp(t.pitch, car ? 0.3 : defaultPitch, f);
       if (posing) portrait = f;
-      else distance = zoom = lerp(t.distance, defaultDistance, f);
+      else distance = zoom = lerp(t.distance, car ? 11.7 : defaultDistance, f);
       if (f === 1) transition = null;
     } else {
       yawGoal += turn * dt * 1.95;
@@ -232,7 +243,7 @@ export function createCameraController(
       const facing = ((s.x - friend.x) * back + (s.z - friend.z) * right) / Math.max(0.01, d);
       reveal = smooth(7, 2, d) * smooth(0.63, 0.98, facing);
       shoulder = 0.75 * reveal;
-    } else if (s.rescued && !s.p2 && camera.aspect < 0.86) {
+    } else if (s.rescued && !s.p2 && !s.driving && camera.aspect < 0.86) {
       const side = right * (quest.companion.x - s.x) - back * (quest.companion.z - s.z);
       shoulder = clamp(side * 0.3, -0.45, 0.45);
     }
@@ -240,7 +251,7 @@ export function createCameraController(
     // would steer the view away from the direction used by the controls.
     shift = ease(shift, shoulder, 7, dt);
     approach = ease(approach, reveal, 7, dt);
-    const q = s.p2 && quest.companion;
+    const q = s.p2 && !s.driving && quest.companion;
     let liftPair = 0;
     if (q) {
       const side = Math.abs((q.x - s.x) * right - (q.z - s.z) * back);
@@ -259,7 +270,7 @@ export function createCameraController(
       pairZoom = Math.max(fit, ease(pairZoom, fit, 6, dt));
       look.set((s.x + q.x) / 2, (followY + q.y) / 2 + 1.18, (s.z + q.z) / 2);
     }
-    const minimum = q ? pairZoom : Math.min(distance, closeDistance);
+    const minimum = q ? pairZoom : Math.min(distance, s.driving ? 6.2 : closeDistance);
     const requested = Math.max(minimum, distance);
     const bx = arm.x * requested + right * offset,
       by = arm.y * requested + (q ? 0 : lift * requested - 0.14),

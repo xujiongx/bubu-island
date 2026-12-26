@@ -1,0 +1,206 @@
+#errands {
+  width: min(620px, 94vw);
+  max-height: min(770px, 90dvh);
+  padding: 18px 18px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c29d68 transparent;
+}
+#errands,
+#errands * {
+  touch-action: pan-y;
+}
+#errands header,
+#errands .errand-chat,
+#errands footer,
+.errand-title,
+#errands nav,
+.errand-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#errands header {
+  margin: 0 44px 13px 6px;
+  gap: 12px;
+}
+#errands header svg {
+  width: 58px;
+  height: 58px;
+  filter: drop-shadow(0 3px #834b2522);
+}
+#errands h1,
+#errands h2,
+#errands p {
+  margin: 0;
+}
+#errands h1 {
+  font-size: 23px;
+}
+#errands h2 {
+  font-size: 17px;
+  line-height: 1.45;
+}
+#errands p {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.55;
+}
+#errands small {
+  display: block;
+  color: #876141;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+#errands .errand-chat {
+  border-radius: 16px;
+  padding: 12px;
+  background: #f7e7bc;
+  justify-content: space-between;
+}
+#errands .errand-chat .soft {
+  background: #fff9df;
+}
+#errands .errand-feedback:not(:empty) {
+  font-size: 14px;
+  color: #265f53;
+  text-align: center;
+  margin: 10px auto;
+  background: #dceccc;
+  border-radius: 16px;
+  padding: 8px;
+}
+#errands nav {
+  gap: 2px;
+  background: #f4e1b4;
+  border-radius: 24px;
+  padding: 4px;
+}
+#errands nav button {
+  flex: 1;
+  border-radius: 22px;
+  padding: 9px 1px;
+  font-size: 14px;
+  flex-shrink: 1;
+}
+#errands nav button[aria-pressed='true'] {
+  background: #367963;
+  color: white;
+  box-shadow: 0 2px 0 #296450;
+}
+#errands section {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+#errands section > p {
+  margin: 2em 1em;
+  text-align: center;
+}
+#errands article {
+  display: grid;
+  gap: 7px;
+  background: #fffdf1;
+  border: 2px solid #efd5a3;
+  padding: 12px 15px 15px;
+  border-radius: 18px;
+}
+#errands article[data-phase='ready'] {
+  border-color: #7cba8c;
+  background: #faffea;
+}
+.errand-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.errand-title b {
+  color: #9a5424;
+  font-size: 13px;
+}
+#errands [data-phase='ready'] b,
+#errands [data-phase='done'] b {
+  color: #246857;
+}
+.errand-steps {
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 1.45;
+  gap: 6px;
+}
+.errand-steps:empty {
+  display: none;
+}
+.errand-steps span {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #f5e9cc;
+}
+.errand-steps .met {
+  background: #dfefd8;
+  color: #23634c;
+}
+#errands footer {
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+#errands footer strong {
+  margin-right: auto;
+  font-size: 13px;
+  color: #925110;
+}
+#errands .soft,
+#errands .primary {
+  min-height: 35px;
+  padding: 7px 13px;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+#errands .primary {
+  background: #358161;
+  box-shadow: 0 3px 0 #286649;
+}
+@media (max-width: 500px), (max-height: 460px) {
+  #errands {
+    padding: 12px 10px;
+    border-radius: 24px;
+  }
+  #errands .close {
+    top: 12px;
+    right: 11px;
+  }
+  #errands h1 {
+    font-size: 20px;
+  }
+  #errands h2 {
+    font-size: 16px;
+  }
+  #errands header {
+    margin-bottom: 8px;
+    margin-left: 2px;
+    gap: 8px;
+  }
+  #errands header svg {
+    width: 46px;
+    height: 46px;
+  }
+  #errands article {
+    padding: 10px 11px 13px;
+    gap: 6px;
+  }
+  #errands .errand-chat {
+    padding: 10px;
+  }
+  #errands .primary,
+  #errands .soft {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  #errands footer strong {
+    width: 100%;
+  }
+  #errands nav button {
+    font-size: 12px;
+  }
+}

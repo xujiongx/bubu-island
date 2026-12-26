@@ -115,9 +115,9 @@ export function createScene(canvas, state) {
   function render(t, night) {
     const { x, y, z } = bear.root.position;
     prepareWorld(bear.root.position, t);
-    spot.visible = !bear.swim && !bear.aboard;
+    spot.visible = !state.driving && !bear.swim && !bear.aboard;
     if (spot.visible) shadow(spot, bear.root.position);
-    teammateSpot.visible = !!state.other && !state.other.swim && !state.sailing;
+    teammateSpot.visible = !state.driving && !!state.other && !state.other.swim && !state.sailing;
     if (teammateSpot.visible) shadow(teammateSpot, state.other);
     const { cloud, fog, rain } = weather;
     const overcast = Math.min(1, cloud * 0.86 + fog * 0.26);

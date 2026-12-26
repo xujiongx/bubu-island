@@ -24,7 +24,7 @@ export const ready = (s) => honeyTotal(s) >= honeySpots.length;
 export const near = (s, p) => Math.hypot(s.x - p.x, s.z - p.z);
 export function interaction(s, actor = s) {
   if (s.room) return 'leave';
-  if (s.sailing || actor.climbing || actor.airborne) return null;
+  if (s.driving || s.sailing || actor.climbing || actor.airborne) return null;
   if (s.realm) return nearbyRealm(s, actor);
   if (doorAt(actor)) return 'enter';
   if (
