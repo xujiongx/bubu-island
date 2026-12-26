@@ -100,7 +100,7 @@ flowchart TD
 - [视口](../src/features/map/viewport.js)负责屏幕坐标与地图坐标互转、缩放锚点和平移边界。[标记工具](../src/features/map/atlasTools.js)处理滚轮、捏合、拖动和编辑，[旗标](../src/features/map/markers.js)按场景保存。放大[世界地图](../src/features/map/expedition.js)时仅生成与视口相交的高精度图块，优先画中心区域。居民和怪区能指向附近营地，旗标只能导航。
 - [上下车与换驾](../src/game/ride.js)处理召车、座位、下车落点和 P2 退出。[行驶模拟](../src/game/driving.js)将每帧拆成不超过 1/120 秒的步长，按车轮位置取样地面，检查坡度、水深、桥面、障碍与救援边界。仅实际行驶增加里程。[车身](../src/world/buggyArt.js)、[车轮和乘员动画](../src/world/buggy.js)与[引擎声](../src/audio/motor.js)跟随行驶状态。
 - [营地任务](../src/features/errands/data.js)集中定义 9 人、14 项任务及接取和交付条件。[居民模型](../src/features/errands/models.js)与[任务手册和交谈](../src/features/errands/errands.js)读取同一组记录。到访和累计拾取可追溯，交货需有实物。只有 `perform()` 在核对接收人、库存和奖励上限后扣物、发奖并记为已完成。
-- [战斗](../src/features/combat/combat.js)按[固定区域](../src/features/combat/zones.js)缓存怪群。距中心 35 米内显示战斗界面，进入 19 米内会引起怪物注意。[遭遇规则](../src/features/combat/encounter.js)按区域和轮次选取 3 个互不挤占的落点，处理蓄力、碰撞、箭矢、元素状态和掉落。靠近战利品到 2.5 米内且高差不足 2 米时入包。全清后按游戏时间等待 90 秒再刷新。[模型](../src/features/combat/art.js)、[粒子](../src/features/combat/bursts.js)和[血条预览](../src/features/combat/hud.js)共用战斗状态。回归见[离线探险流程](../tests/e2e/adventure.js)。
+- [战斗](../src/features/combat/combat.js)按[固定区域](../src/features/combat/zones.js)缓存怪群。距中心 35 米内显示战斗界面，进入 19 米内会引起怪物注意。[遭遇规则](../src/features/combat/encounter.js)按区域和轮次选取 3 个互不挤占的落点，处理蓄力、碰撞、箭矢、元素状态和掉落。靠近战利品到 2.5 米内且高差不足 2 米时入包。全清后按游戏时间等待 90 秒再刷新。[模型](../src/features/combat/art.js)、[粒子](../src/features/combat/bursts.js)和[血条预览](../src/features/combat/hud.js)共用战斗状态。命中时将连击写入临时的 `model.combo`，按模拟时间保留 1.2 秒。战斗栏先显示最近的连击，再恢复剩余数量或刷新计时。拾取沿用顶部通知，离区清除连击。回归见[离线探险流程](../tests/e2e/adventure.js)。
 
 ## 从野外采集到商店结算
 

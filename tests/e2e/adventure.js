@@ -54,6 +54,21 @@ export async function adventure(p, { reloadGame }) {
   await p.waitForFunction(() => window.__game.combat.model.monsters.some((m) => m.freeze > 0));
   await p.waitForFunction(() => !window.__game.combat.model.players[0].swapDelay);
   await key('l');
+  // Bring the frozen enemy into sword range. Loot and the combo must both be readable.
+  const result = await p.evaluate(() => {
+    const { controls, combat, state } = window.__game;
+    const frozen = combat.model.monsters.find((m) => m.freeze > 0);
+    Object.assign(state, { x: frozen.x, z: frozen.z + 1, y: frozen.y });
+    controls.frame(combat.model.players[0].cooldown + 0.01, 0);
+    combat.attack();
+    controls.frame(0.02, 0);
+    return [
+      document.querySelector('.battleStatus strong').textContent,
+      document.querySelector('#toast').textContent,
+    ];
+  });
+  assert.equal(result[0], '融冰迸裂 · −67');
+  assert.match(result[1], /苔绒/);
   const loot = await p.evaluate(() => {
     const { controls, combat, state } = window.__game;
     for (const m of combat.model.monsters) {

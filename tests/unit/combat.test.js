@@ -245,14 +245,39 @@ test('a solid trunk stops the arrow, while a low obstacle permits the shot and t
   combat.frame(0.6);
   assert.equal(m.freeze, 0);
 });
+
+test('a melting combo survives a second normal hit, automatic pickup and clearing the pack', () => {
+  const { combat, state, model, log } = adventure();
+  model.monsters.length = 2;
+  Object.assign(model.monsters[0], point(state, 1.5), { hp: 30, freeze: 1 });
+  Object.assign(model.monsters[1], point(state, 1.5, 1.3), { hp: 30 });
+  assert.ok(combat.attack());
+  assert.deepEqual(model.combo, { message: '融冰迸裂 · −67', remaining: 1.2 });
+  combat.frame(0.1);
+  assert.equal(model.cleared, 90);
+  assert.equal(model.drops.length, 0);
+  assert.deepEqual(log.loot, [
+    ['moss', 1],
+    ['moss', 1],
+  ]);
+  assert.ok(!log.messages.some((message) => message.includes('靠近拾取材料')));
+  const remaining = model.combo.remaining;
+  assert.ok(remaining > 1 && remaining < 1.2);
+  combat.frame(0);
+  assert.deepEqual(model.combo, { message: '融冰迸裂 · −67', remaining });
+  combat.frame(1.15);
+  assert.ok(!model.combo);
+});
+
 test('wet fire gives steam and a rapid switch to ice shatters the target, including on a fatal hit', () => {
-  const { game, model, combat, state } = adventure({ weather: { rain: 1 } });
+  const { game, model, combat, state, log } = adventure({ weather: { rain: 1 } });
   model.monsters.length = 1;
   const m = model.monsters[0];
   Object.assign(m, point(state, 2), { hp: 100 });
   combat.attack();
   combat.frame(0.1);
   assert.equal(m.burst.shards, false);
+  assert.ok(!model.combo);
   const fx = game.scene.getObjectByName('水汽与碎冰');
   assert.equal(fx.count, 16);
   combat.frame(0.55);
@@ -266,6 +291,12 @@ test('wet fire gives steam and a rapid switch to ice shatters the target, includ
   assert.equal(m.burst.shards, true);
   assert.equal(m.hp, 0);
   assert.equal(fx.visible, true);
+  assert.equal(model.combo.message, '骤冷碎裂 · −45');
+  assert.deepEqual(log.loot, [['moss', 1]]);
   combat.frame(0.65);
   assert.equal(fx.visible, false);
+  assert.ok(model.combo.remaining > 0);
+  Object.assign(state, point(zones[0], 40));
+  combat.frame(0.01);
+  assert.ok(!model.combo);
 });

@@ -111,7 +111,7 @@ export function createCombatHud(camera) {
     if (layer.hidden) return;
     const alive = model.monsters.filter((m) => m.hp > 0).length;
     const info = model.cleared > 0 ? '已清理 · ' + Math.ceil(model.cleared) + ' 秒' : '剩余 ' + alive + ' 只';
-    text(area, model.zone.name + ' · ' + info);
+    text(area, model.combo?.message ?? model.zone.name + ' · ' + info);
     players.forEach((show, i) => show(model.players[i], model.monsters, weather));
     camera.updateMatrixWorld();
     while (labels.length < model.monsters.length) labels.push(monsterStatus(layer));

@@ -16,7 +16,15 @@ const player = () => ({
 });
 const sheltered = (p) => p.room || p.realm || p.driving || p.sailing;
 export function createCombat({ game, state, notify, save, voice, award, partner, respawn }) {
-  const model = { zone: null, monsters: [], drops: [], projectiles: [], players: [player()], cleared: 0 };
+  const model = {
+    zone: null,
+    monsters: [],
+    drops: [],
+    projectiles: [],
+    players: [player()],
+    cleared: 0,
+    combo: null,
+  };
   const actors = [game.bear, game.yier],
     encounters = new Map();
   const art = createCombatArt(game.scene),
@@ -39,6 +47,7 @@ export function createCombat({ game, state, notify, save, voice, award, partner,
     model.drops = [];
     model.projectiles = [];
     model.cleared = 0;
+    model.combo = null;
   }
   function reset() {
     leave();
@@ -60,6 +69,7 @@ export function createCombat({ game, state, notify, save, voice, award, partner,
       encounters.set(zone, pack);
     }
     if (zone !== model.zone) {
+      model.combo = null;
       model.projectiles = [];
       notify(zone.name + '出没 · 靠近战利品即可拾取', 'pin');
     }
@@ -95,7 +105,8 @@ export function createCombat({ game, state, notify, save, voice, award, partner,
       if (!pack.until && model.monsters.every((m) => !m.hp)) {
         model.cleared = 90;
         pack.until = t + model.cleared;
-        notify('清除了附近的' + zone.name + ' · 靠近拾取材料', 'sprig');
+        if (model.drops.length && !model.drops.some((d) => d.retry > 0))
+          notify('清除了附近的' + zone.name + ' · 靠近拾取材料', 'sprig');
       }
     }
     paint(dt);

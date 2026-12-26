@@ -63,8 +63,8 @@ function damage(model, m, amount) {
 function strike({ game, model, sound, notify }, m, weapon) {
   const reaction = strikeEffect(game.weather, weapon, m);
   // Capture the element on impact before replacing the old status.
+  const shards = weapon === 'sword' ? m.freeze > 0 : m.burn > 0;
   if (!reaction.freeze && !reaction.burn) {
-    const shards = weapon === 'sword' ? m.freeze > 0 : m.burn > 0;
     m.burst = { x: m.x, y: m.y, z: m.z, shards, age: 0, wind: game.weather?.wind ?? 0 };
   }
   m.hit = 0.28;
@@ -77,7 +77,10 @@ function strike({ game, model, sound, notify }, m, weapon) {
   const amount = Math.round((weapon === 'sword' ? 36 : 28) * reaction.damage);
   damage(model, m, amount);
   sound(reaction.burn ? 'burn' : reaction.freeze ? 'freeze' : 'hit');
-  notify(reaction.label + ' · −' + amount, 'pin', 750);
+  const message = reaction.label + ' · −' + amount;
+  // An immediate pickup can replace the toast in the same simulation step.
+  if (shards) model.combo = { message, remaining: 1.2 };
+  notify(message, 'pin', 750);
 }
 function seek(model, p, range) {
   let best = null;
@@ -220,6 +223,7 @@ export function advanceEncounter(ctx, dt) {
       p.hp = Math.min(p.maxHp, p.hp + dt * 12);
   }
   if (!model.zone) return;
+  if (model.combo && (model.combo.remaining -= dt) <= 1e-8) model.combo = null;
   arrows(ctx, dt);
   for (const m of model.monsters) advanceMonster(m, dt, ctx);
   for (let i = model.drops.length - 1; i >= 0; i--) {
