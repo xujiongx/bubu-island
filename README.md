@@ -6,6 +6,8 @@
 
 [项目架构说明](docs/architecture.md) · [需求开发进度与验收记录](docs/development-progress.md) · [游戏扩展开发约定](docs/development-guidelines.md)
 
+开发前先读[世界观与主线《等你回一声》](docs/world-and-main-quest.md)（含续篇剧透）和[系统全览与演进](docs/game-systems.md)。两份设计分列现有玩法和后续方案，功能迭代时按[维护流程](docs/development-guidelines.md#设计文档维护流程)同步更新。
+
 ## 启动游戏
 
 在项目目录中使用 Node.js 22.19.0 或更高版本和 pnpm 12.29.0。首次运行时安装锁文件中记录的依赖。
