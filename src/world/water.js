@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { smooth } from '../shared/math.js';
+import { verticalWaterMask, isUnderground } from './vertical/profile.js';
+import { outerGround, vertex } from './frontier.js';
+import { smooth, sat } from '../shared/math.js';
 import { shore, half, step } from './land.js';
 
 const vertexShader = `
@@ -19,13 +21,21 @@ const vertexShader = `
 const fragmentShader = `
   varying vec2 pos;
   varying vec4 mirror;
-  uniform sampler2D depths,tDiffuse,uNoise;
+  uniform sampler2D depths,tDiffuse,uNoise,shallows;
+  uniform vec2 centre;
   uniform vec3 uSun,uHaze;
   uniform vec2 extent;
   uniform float uTime,uWind,uNight,uCloud,uBreeze,reflected;
   #include <fog_pars_fragment>
   void main(){
-    float d=3.-texture2D(depths,(pos+COAST_OFFSET)/extent).r*4.;
+    ${verticalWaterMask}
+    vec2 shoreUV=(pos-centre)/258.+.5;
+    vec2 homeUV=(pos+COAST_OFFSET)/extent;
+    float home=texture2D(depths,homeUV).r;
+    if(max(abs(homeUV.x-.5),abs(homeUV.y-.5))>.5) home=0.;
+    float dist=max(abs(shoreUV.x-.5),abs(shoreUV.y-.5));
+    float outer=texture2D(shallows,shoreUV).r*(1.-smoothstep(.4,.5,dist));
+    float d=3.-max(outer,home)*4.;
     vec3 eye=normalize(cameraPosition-vec3(pos.x,0.,pos.y));
     vec2 drift=vec2(1.,.35)*uBreeze;
     vec4 swells=texture2D(uNoise,pos*vec2(.019,.056)-drift*.017);
@@ -62,7 +72,7 @@ const fragmentShader = `
   }`;
 
 export function water(scene, depths, atmosphere) {
-  const sea = new Reflector(new T.PlaneGeometry(570, 570), {
+  const sea = new Reflector(new T.PlaneGeometry(860, 860), {
     textureWidth: 448,
     textureHeight: 256,
     multisample: 0,
@@ -73,11 +83,17 @@ export function water(scene, depths, atmosphere) {
     },
   });
   sea.rotation.x = -Math.PI / 2;
+  const pixels = new Uint8Array(129 * 129);
+  const shallows = new T.DataTexture(pixels, 129, 129, T.RedFormat);
+  shallows.magFilter = shallows.minFilter = T.LinearFilter;
+  const centre = new T.Vector2(Infinity, Infinity);
   const material = sea.material;
   material.fog = true;
   material.defines = { COAST_OFFSET: (half + step * 0.5).toFixed(2) };
   Object.assign(material.uniforms, T.UniformsUtils.clone(T.UniformsLib.fog), atmosphere, {
     depths: { value: depths },
+    shallows: { value: shallows },
+    centre: { value: centre },
     extent: { value: new T.Vector2(depths.image.width * step, depths.image.height * step) },
     reflected: { value: 0 },
   });
@@ -109,7 +125,23 @@ export function water(scene, depths, atmosphere) {
   scene.add(sea);
   return (player, lowPower) => {
     const { x, z } = player;
-    const inland = x > 106 ? 15 - Math.hypot(x - 127, z + 48) : shore(x, z);
-    material.uniforms.reflected.value = lowPower ? 0 : smooth(17, 8, inland);
+    const u = Math.round(x / 48) * 48,
+      v = Math.round(z / 48) * 48;
+    if (u !== centre.x || v !== centre.y) {
+      centre.set(u, v);
+      sea.position.set(u, 0, v);
+      last = -1;
+      for (let j = 0, k = 0; j < 129; j++)
+        for (let i = 0; i < 129; i++)
+          pixels[k++] = sat((3 + vertex(u + (i - 64) * 2, v + (j - 64) * 2)) * 0.25) * 255;
+      shallows.needsUpdate = true;
+    }
+    const inland =
+      Math.hypot(x, z) > 108 && Math.hypot(x - 127, z + 48) > 22
+        ? outerGround(x, z) * 4
+        : x > 106
+        ? 15 - Math.hypot(x - 127, z + 48)
+        : shore(x, z);
+    material.uniforms.reflected.value = lowPower || isUnderground(x, z) ? 0 : smooth(17, 8, inland);
   };
 }

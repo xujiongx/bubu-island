@@ -1,4 +1,6 @@
 import { createEffects } from '../render/effects.js';
+import { biomeAt, sitesById, worldSites, outlying, wetFeet } from '../world/frontier.js';
+import { cavernDepth } from '../world/vertical/profile.js';
 import { floor } from '../world/land.js';
 import { places, harbor, mine, landing, friend, boutique } from '../world/locations.js';
 import { PI } from '../shared/math.js';
@@ -111,7 +113,8 @@ export function play(game, state, notify, save, voice) {
     }
     voice.gesture(id, 'bubu', s.rescued && !s.p2 ? partnerId : 0);
   }
-  function travel(index, arrival = false) {
+  let sinceSave = 0;
+  function travel(index, arrival = false, resumePoint = null) {
     if (s.sailing) return;
     if (isRealm(index)) {
       if (!s.rescued || !s.onIsland || !ready(s) || s.room) return;
@@ -124,7 +127,13 @@ export function play(game, state, notify, save, voice) {
     const isPier = index === 'harbor' || index === 'landing';
     if (isPier && (!ready(s) || s.onIsland !== (index === 'landing'))) return;
     if (index === 'boutique' && (!s.onIsland || !ready(s))) return;
-    const p = { mine, harbor, landing, boutique, friend: destinations.friend }[index] ?? places[index];
+    const wasAway = outlying(s.x, s.z);
+    const site = sitesById.get(index);
+    const p =
+      resumePoint ??
+      site ??
+      { mine, harbor, landing, boutique, friend: destinations.friend }[index] ??
+      places[index];
     if (!p || (index === 'mine' && s.onIsland)) return;
     if (s.room) rooms.leave();
     if (s.realm) {
@@ -138,7 +147,7 @@ export function play(game, state, notify, save, voice) {
         save();
       }
     }
-    if (index === 'mine' || index === 'boutique') s.tracking = false;
+    if (site || wasAway || resumePoint || index === 'mine' || index === 'boutique') s.tracking = false;
     if (!isPier && index !== 'friend' && index !== 'boutique' && s.onIsland) {
       s.onIsland = false;
       save();
@@ -149,14 +158,21 @@ export function play(game, state, notify, save, voice) {
     s.y = floor(s.x, s.z);
     s.target = null;
     s.speed = 0;
+    game.prepareWorld(s, t);
     camera.place(index, arrival ? (s.onIsland ? -PI / 2 : PI / 2) : p.angle);
     body.reset(s.yaw + (index === 0 ? 0.145 : PI));
+    if (wetFeet(s.x, s.z, s.y)) {
+      s.swim = true;
+      s.y = Math.max(-0.58, s.y);
+    }
     stop();
     bear.root.position.set(s.x, s.y, s.z);
     bear.root.rotation.y = body.heading;
     bear.emote(0, 0);
     quest.reset();
     if (s.p2) partner.place();
+    if (site) s.surveyed.add(index);
+    if (!resumePoint && !arrival && (site || wasAway)) save();
   }
   function arrive() {
     s.sailing = false;
@@ -206,7 +222,9 @@ export function play(game, state, notify, save, voice) {
   }
   const resume = s.realm;
   s.realm = null;
-  travel(s.onIsland ? 'landing' : 0, s.onIsland);
+  const start = s.expedition;
+  travel(start ? 'resume' : s.onIsland ? 'landing' : 0, s.onIsland, start && { ...start, angle: start.yaw });
+  s.expedition = null;
   if (resume) realms.enter(resume);
   function move(dt) {
     const key = (k) => (keyboard.has(k) ? 1 : 0);
@@ -225,21 +243,39 @@ export function play(game, state, notify, save, voice) {
         partner.step(dt, pad2);
       });
     } else body.step(dt, x, z, sprint);
+    if (s.rescued) {
+      const onIslet = Math.hypot(s.x - 127, s.z + 48) < 24;
+      if (onIslet !== s.onIsland) {
+        s.onIsland = onIslet;
+        save();
+      }
+    }
     discover(s);
     if (s.p2) discover(partner.q);
   }
   function discover(actor) {
     const { x: u, z: v } = actor;
+    if (outlying(u, v)) {
+      for (const p of worldSites) {
+        if ((p.x - u) ** 2 + (p.z - v) ** 2 > 100) continue;
+        const fresh = !s.surveyed.has(p.id);
+        if (fresh) {
+          s.surveyed.add(p.id);
+          save();
+        }
+        if (fresh || s.target === p.id) notify((fresh ? '发现了' : '到达') + p.name, 'pin');
+        if (s.target === p.id) s.target = null;
+      }
+      return;
+    }
     if (typeof s.target === 'string' && s.target.startsWith('door:')) {
       if ('door:' + doorAt(actor)?.id === s.target) s.target = null;
     } else if (s.target === 'boutique') {
       // The pin is in front of the door. Keep guiding until the owner can answer.
       if (interaction(s, actor) === 'boutique') s.target = null;
-    } else if (
-      typeof s.target === 'string' &&
-      near(actor, { harbor, landing, friend, mine }[s.target]) < 2.5
-    ) {
-      s.target = null;
+    } else if (typeof s.target === 'string') {
+      const point = { harbor, landing, friend, mine }[s.target];
+      if (point && near(actor, point) < 2.5) s.target = null;
     }
     for (const [i, p] of places.entries()) {
       const d = (p.x - u) ** 2 + (p.z - v) ** 2;
@@ -270,13 +306,13 @@ export function play(game, state, notify, save, voice) {
     bear.speech = voice.speaking('bubu');
     quest.yier.speech = voice.speaking('yier');
     if (s.realm) {
+      game.advanceWeather(0, s.weather, night, s.season, s.realm === 'mountain' ? 'alpine' : 'meadow');
       realms.frame(dt, night, keyboard, axis, pad1, pad2, talking, dialogueOpen);
       return;
     }
     if (s.room) {
       indoorTime += dt;
-      if (game.weather.night !== night || (s.weather !== 'auto' && game.weather.current !== s.weather))
-        game.advanceWeather(0, s.weather, night);
+      game.advanceWeather(0, s.weather, night, s.season, biomeAt(s.x, s.z));
       rooms.frame(indoorTime, dt, keyboard, axis, pad1, pad2, dialogueOpen);
       return;
     }
@@ -298,17 +334,32 @@ export function play(game, state, notify, save, voice) {
       physics.step(dt / steps, s, s.p2 && !s.sailing ? partner.q : null);
     }
     physics.syncMeshes();
-    game.advanceWeather(dt, s.weather, night);
+    game.advanceWeather(
+      dt,
+      s.weather,
+      night,
+      s.season,
+      s.sailing ? 'ocean' : biomeAt(s.x, s.z),
+      cavernDepth(s.x, s.z),
+    );
+    game.weather.surfaceHeight = floor(s.x, s.z);
+    s.yearTime = game.weather.yearTime;
+    sinceSave += dt;
+    if (sinceSave >= 15 && !s.sailing) {
+      save(true);
+      sinceSave = 0;
+    }
+    const light = Math.max(night, cavernDepth(s.x, s.z));
     quest.update(t, dt, night, arrive, camera.posing, dialogueOpen);
     if (s.p2 && !s.sailing) partner.render(t, dt);
     bear.root.position.set(s.x, s.y, s.z);
     if (!s.sailing) bear.root.rotation.y = body.heading;
     bear.swim = s.swim;
-    bear.update(t, dt, s.speed, s.airborne, body.verticalSpeed, s.swim, false, s.climbing, night, s.grip);
+    bear.update(t, dt, s.speed, s.airborne, body.verticalSpeed, s.swim, false, s.climbing, light, s.grip);
     fx.tick(t, s);
     if (talking) camera.talkCamera(talking);
     else if (!s.sailing) camera.follow(dt, s.airborne);
-    flashlight(night, t, dt);
+    flashlight(light, t, dt);
     realms.island(t);
     game.render(t, night);
   }

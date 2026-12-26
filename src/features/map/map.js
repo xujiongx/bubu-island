@@ -1,3 +1,5 @@
+import { worldView, createExpeditionChart, drawCauseways } from './expedition.js';
+import { worldSites, sitesById, outlying } from '../../world/frontier.js';
 import { region } from '../../world/land.js';
 import { houses } from '../houses/doors.js';
 import { pastimes } from '../pastimes/catalog.js';
@@ -41,24 +43,40 @@ const doors = houses.map(({ id, name, x, z }) => ({
   game: id,
   text: '门前按 F 进屋，按 G 玩「' + pastimes[id].title + '」。',
 }));
+const home = {
+  ...mainPins[0],
+  name: '风铃岛',
+  label: [43, 52],
+  text: '顺着南北两座木栈桥，可步行前往地裂和云阶。',
+};
+const worldPins = [home, ...worldSites];
 const jars = honeySpots.map(([x, z]) => ({ x, z, name: '蜂蜜' }));
 
 export function maps(blocks, state, travel, close, scenery) {
   const base = landscape(blocks, mainland),
     mini = $('mini').getContext('2d'),
     chart = $('chart').getContext('2d');
-  let inset, selected;
+  const expedition = createExpeditionChart(blocks);
+  let inset,
+    selected,
+    wide = false;
+  const toggle = $('worldMap');
+  toggle.onclick = () => show(!wide);
   const finder = $('findHouse');
   for (const p of doors) finder.add(new Option(p.name, p.id));
   finder.onchange = () => {
     select(doors.find((p) => p.id === finder.value) ?? localPlace());
   };
-  const pins = () => (state.realm ? realmPins(state.realm) : state.onIsland ? islandPins : mainPins);
+  const pins = () =>
+    wide ? worldPins : state.realm ? realmPins(state.realm) : state.onIsland ? islandPins : mainPins;
   function destination() {
     if (state.sailing) return null;
     if (!state.tracking)
       return (
+        (!state.realm ? sitesById.get(state.target) : null) ??
         pins().find((p) => state.target === p.id) ??
+        (!state.realm ? mainPins.find((p) => p.id === state.target) : null) ??
+        (state.onIsland && !state.realm ? islandPins.find((p) => p.id === state.target) : null) ??
         (!state.onIsland ? doors.find((p) => p.id === state.target) : null)
       );
     if (state.onIsland) return state.rescued ? jetty : clearing;
@@ -77,6 +95,7 @@ export function maps(blocks, state, travel, close, scenery) {
   }
   function unlocked(p) {
     if (state.realm) return p.id === 'gate';
+    if (sitesById.has(p.id) || p === home) return true;
     if (p === clearing) return state.rescued && state.onIsland;
     if (p === shop) return state.onIsland;
     if (p === minePin) return !state.onIsland;
@@ -85,9 +104,12 @@ export function maps(blocks, state, travel, close, scenery) {
   }
   function paint(ctx, small, target) {
     const { x, z, yaw, got } = state;
+    const world = small
+      ? !state.realm && !state.sailing && !state.onIsland && (outlying(x, z) || Math.abs(z) > 76)
+      : wide;
     const size = ctx.canvas.width,
-      view = state.realm ? realmViews[state.realm] : state.onIsland ? island : mainland,
-      range = small ? (state.onIsland && !state.sailing ? 13 : 28) : view.range,
+      view = world ? worldView : state.realm ? realmViews[state.realm] : state.onIsland ? island : mainland,
+      range = small ? (world ? 55 : state.onIsland && !state.sailing ? 13 : 28) : view.range,
       scale = size / (2 * range),
       k = range / (small ? 28 : 108);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -101,8 +123,9 @@ export function maps(blocks, state, travel, close, scenery) {
       size / 2 - (small ? x : view.x) * scale,
       size / 2 - (small ? z : view.z) * scale,
     );
+    if (world) expedition(ctx, small, state);
     if (state.realm) localChart(ctx, state, scenery());
-    else {
+    else if (!world || (small && Math.hypot(x, z) < 206)) {
       if (small || !state.onIsland)
         ctx.drawImage(base, -mainland.range, -mainland.range, mainland.range * 2, mainland.range * 2);
       if (state.onIsland || (small && x + range > island.x - island.range)) {
@@ -116,6 +139,7 @@ export function maps(blocks, state, travel, close, scenery) {
         );
       }
       voyage(ctx);
+      if (!state.onIsland) drawCauseways(ctx);
       if (!small) legend(ctx, view);
       if (!state.onIsland) {
         ctx.save();
@@ -180,7 +204,7 @@ export function maps(blocks, state, travel, close, scenery) {
       ctx.setLineDash([]);
       disk(ctx, target.x, target.z, 2.7 * k, '#f57132', '#fff6db', 0.76 * k);
     }
-    if (!state.onIsland)
+    if (!state.onIsland && !world)
       jars.forEach(({ x: u, z: v }, i) => {
         if (!got.has(i)) {
           const r = small ? 1.38 : 1.7;
@@ -203,11 +227,17 @@ export function maps(blocks, state, travel, close, scenery) {
           p.x,
           p.z,
           2.33 * k,
-          unlocked(p) || (p === clearing && state.rescued) ? '#348668' : '#f96835',
+          (wide ? p === home || state.surveyed.has(p.id) : unlocked(p)) || (p === clearing && state.rescued)
+            ? '#348668'
+            : '#f96835',
           '#fff6de',
           0.82 * k,
         );
       }
+    } else if (world) {
+      for (const site of worldSites)
+        if (near(state, site) < range * 1.5)
+          disk(ctx, site.x, site.z, 2.4 * k, '#247968', '#ffecad', 0.65 * k);
     } else if (state.onIsland && !state.rescued && !state.sailing && target !== clearing) {
       disk(ctx, friend.x, friend.z, 1.74 * k, '#f96835', '#fff6de', 0.58 * k);
     }
@@ -253,14 +283,20 @@ export function maps(blocks, state, travel, close, scenery) {
   function select(p) {
     selected = p;
     finder.value = p.door ? p.id : '';
-    paint(chart, false, p.door ? p : destination());
+    paint(chart, false, p.door || wide ? p : destination());
     const known = unlocked(p);
     $('selected').textContent = p.name;
+    $('selected').title = wide ? Math.round(near(state, p)) + ' 米' : '';
     const venue = p === shop ? 'boutique' : p.game;
     const stars = state.roomBest[venue];
     const reward = stars ? '最佳 ' + '★'.repeat(stars) : '首次通关得 1 罐蜂蜜。';
     const rounds = state.roomEndless[venue];
     $('description').textContent =
+      (wide
+        ? (near(state, p) > 1000
+            ? (near(state, p) / 1000).toFixed(1) + ' 公里'
+            : Math.round(near(state, p)) + ' 米') + ' · '
+        : '') +
       p.text +
       (venue ? reward : '') +
       (rounds ? ' · 无尽 ' + rounds + ' 轮' : '') +
@@ -270,13 +306,17 @@ export function maps(blocks, state, travel, close, scenery) {
     $('travel').textContent = known
       ? '传送到这里'
       : p === dock
-        ? '集齐蜂蜜后传送'
-        : state.realm || p === clearing || p.door
-          ? '步行前往'
-          : '发现后可传送';
+      ? '集齐蜂蜜后传送'
+      : state.realm || p === clearing || p.door
+      ? '步行前往'
+      : '发现后可传送';
     for (const [i, place] of pins().entries()) {
       const el = $('pins').children[i];
-      el.classList.toggle('visited', unlocked(place) || (place === clearing && state.rescued));
+      el.classList.toggle(
+        'visited',
+        (wide ? place === home || state.surveyed.has(place.id) : unlocked(place)) ||
+          (place === clearing && state.rescued),
+      );
       el.classList.toggle('chosen', place === p);
       el.setAttribute('aria-pressed', String(place === p));
     }
@@ -293,31 +333,42 @@ export function maps(blocks, state, travel, close, scenery) {
     }
   };
   function localPlace() {
-    if (state.realm) return pins().reduce((a, b) => (near(state, a) < near(state, b) ? a : b));
+    if (wide || state.realm) return pins().reduce((a, b) => (near(state, a) < near(state, b) ? a : b));
     const current = region(state.x, state.z);
     if (state.onIsland) return state.rescued ? jetty : clearing;
     return mainPins.find((p) => p.name === current) ?? mainPins[0];
   }
-  function show() {
-    $('mapName').textContent = state.realm
+  function show(global = sitesById.has(state.target) || outlying(state.x, state.z)) {
+    toggle.hidden = !!(state.realm || (state.onIsland && !state.rescued));
+    wide = !toggle.hidden && global;
+    toggle.querySelector('span').textContent = wide
+      ? state.onIsland
+        ? '星贝岛详图'
+        : '风铃岛详图'
+      : '世界地图';
+    $('atlas').classList.toggle('wideMap', wide);
+    $('mapName').textContent = wide
+      ? '风铃大世界'
+      : state.realm
       ? destinations[state.realm].name + '地图'
       : state.onIsland
-        ? landing.name + '地图'
-        : '风铃岛地图';
-    finder.hidden = state.onIsland;
+      ? landing.name + '地图'
+      : '风铃岛地图';
+    finder.hidden = state.onIsland || wide;
     for (const option of finder.options) {
       const door = doors.find((p) => p.id === option.value);
       if (!door) continue;
       option.text = door.name + '  ' + '★'.repeat(state.roomBest[door.game] ?? 0);
     }
-    $('discovered').textContent =
-      state.realm === 'town'
-        ? '风铃 ' + bellCount(state) + '/3'
-        : state.realm === 'mountain'
-          ? state.summited
-            ? '已登顶'
-            : '海拔 ' + Math.round(state.y) + ' 米'
-          : state.seen.size + ' / ' + places.length;
+    $('discovered').textContent = wide
+      ? state.surveyed.size + ' / ' + worldSites.length
+      : state.realm === 'town'
+      ? '风铃 ' + bellCount(state) + '/3'
+      : state.realm === 'mountain'
+      ? state.summited
+        ? '已登顶'
+        : '海拔 ' + Math.round(state.y) + ' 米'
+      : state.seen.size + ' / ' + places.length;
     $('collection').title = '累计收集 · ' + honeySources(state);
     $('collection').textContent =
       (state.bag.exchanged ? '累计 ' : '') +
@@ -347,7 +398,7 @@ export function maps(blocks, state, travel, close, scenery) {
       }),
     );
     const active = destination();
-    select(points.includes(active) || active?.door ? active : localPlace());
+    select(points.includes(active) || (!wide && active?.door) ? active : localPlace());
   }
   let last = '';
   function refresh() {
@@ -357,10 +408,10 @@ export function maps(blocks, state, travel, close, scenery) {
       (state.sailing
         ? '薄荷海'
         : state.onIsland
-          ? near(state, boutique) < 4
-            ? boutique.name
-            : landing.name
-          : region(state.x, state.z));
+        ? near(state, boutique) < 4
+          ? boutique.name
+          : landing.name
+        : region(state.x, state.z));
     if (name !== last) {
       $('region').textContent = name;
       last = name;

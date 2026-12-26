@@ -1,4 +1,6 @@
 import { PI, cos, sin, seed, wrap } from '../../shared/math.js';
+import { wetFeet } from '../../world/frontier.js';
+import { isUnderground } from '../../world/vertical/profile.js';
 import { floor } from '../../world/land.js';
 import { near } from '../../game/progress.js';
 import { moveWithinWorld, resolveSolids } from '../../game/collision.js';
@@ -36,7 +38,8 @@ export function createRoute(ground, blocks) {
       probe.x = x;
       probe.z = z;
       probe.y = ground(x, z);
-      if (!swim && (probe.y < -0.32 || Math.abs(probe.y - height) > 0.42)) return false;
+      if (!swim && ((probe.y < -0.32 && !isUnderground(x, z)) || Math.abs(probe.y - height) > 0.42))
+        return false;
       height = probe.y;
       resolveSolids(probe, blocks, 0.58);
       if (Math.hypot(probe.x - x, probe.z - z) > 0.01) return false;
@@ -66,7 +69,7 @@ export function createRoute(ground, blocks) {
     if (!waypoint || near(feet, waypoint) < 0.34) {
       // Prefer a direct run. If a turn is hidden behind a tree, reconnect
       // to the most recent reachable point along the path instead.
-      const water = feet.y < -0.35 || leader.y < -0.35;
+      const water = wetFeet(feet.x, feet.z, feet.y) || wetFeet(leader.x, leader.z, leader.y);
       waypoint = path.at(-1);
       for (let i = path.length - 1; i >= 0; i--) {
         const point = path[i];
@@ -123,19 +126,20 @@ export function createIslandCompanion(root, blocks) {
       feet.y = p.y;
       feet.z = p.z;
       feet.onIsland = s.onIsland;
+      feet.rescued = s.rescued;
       if (i || (Math.abs(s.y - p.y) < 1.65 && Math.hypot(x - s.x, z - s.z) < 1.23)) {
         const a = angle + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (PI / 8);
         x = s.x + sin(a) * 1.29;
         z = s.z + cos(a) * 1.29;
       }
       height = moveWithinWorld(feet, blocks, x, z, 0.58);
-      if (!s.swim && s.y >= -0.25 && p.y >= -0.35 && height < -0.35) {
+      if (!s.swim && s.y >= -0.25 && p.y >= -0.35 && wetFeet(feet.x, feet.z, height)) {
         if (near(p, s) >= 1.23) return p.y;
         continue;
       }
       if (Math.abs(s.y - height) > 1.65 || near(feet, s) >= 1.19) break;
     }
-    p.set(feet.x, Math.max(-0.43, height), feet.z);
+    p.set(feet.x, isUnderground(feet.x, feet.z) ? height : Math.max(-0.43, height), feet.z);
     return height;
   }
   function reset(s) {
@@ -146,8 +150,8 @@ export function createIslandCompanion(root, blocks) {
   }
   function move(s, dt) {
     if (near(p, s) > 10.5) reset(s);
-    if (!dt) return [0, p.y < -0.35];
-    const goal = route.steer(s, p, dt, s.climbing || s.swim || s.airborne || p.y < -0.35);
+    if (!dt) return [0, wetFeet(p.x, p.z, p.y)];
+    const goal = route.steer(s, p, dt, s.climbing || s.swim || s.airborne || wetFeet(p.x, p.z, p.y));
     const x = p.x,
       z = p.z;
     const amount = Math.min(1, (goal.speed * dt) / Math.max(0.00001, near(goal, p)));
@@ -155,7 +159,7 @@ export function createIslandCompanion(root, blocks) {
     const speed = Math.hypot(p.x - x, p.z - z) / dt;
     const yaw = speed > 0.18 ? Math.atan2(p.x - x, p.z - z) : goal.yaw;
     root.rotation.y += wrap(yaw - root.rotation.y) * (1 - Math.exp(-(speed > 0.18 ? 10 : 2.5) * dt));
-    return [speed, h < -0.35];
+    return [speed, wetFeet(p.x, p.z, h)];
   }
   return { reset, move, join: () => route.join(p) };
 }

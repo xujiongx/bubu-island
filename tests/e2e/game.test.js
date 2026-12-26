@@ -9,6 +9,7 @@ import { build } from 'vite';
 import { houses } from '../../src/features/houses/doors.js';
 import { floor } from '../../src/world/land.js';
 import { boutique } from '../../src/world/locations.js';
+import { expedition } from './expedition.js';
 import { guide } from './guide.js';
 import { trading, foraging } from './trade.js';
 import { wardrobeSets } from './wardrobe.js';
@@ -125,6 +126,9 @@ async function runInChrome(t, url) {
       venues(p, { position, getState, reloadGame }),
     );
     await scenario('tailor commissions preserve both real outfits and award stars', mobile, tailorOrders);
+    await scenario('world atlas, vertical travel, co-op, thirteen stamps and rescue saves', mobile, (p) =>
+      expedition(p, { reloadGame, loadIsland }),
+    );
     await scenario('touch input and responsive layouts', mobile, touchControls);
     await scenario('touch orbit, pinch, thumbstick and recenter', mobile, touchCamera);
     await scenario('island weather, pause, night and power saving across touch layouts', mobile, weather);
@@ -330,6 +334,9 @@ async function weather(p) {
       return {
         ...game.weather,
         drops: rain.visible ? rain.geometry.instanceCount : 0,
+        flakes: game.scene.getObjectByName('飘雪').visible,
+        sand: game.scene.getObjectByName('风沙').visible,
+        leaves: game.scene.getObjectByName('秋叶').visible,
         beams: game.scene.getObjectByName('林间光束').visible,
       };
     });
@@ -351,6 +358,17 @@ async function weather(p) {
   );
   await p.tap('#config');
   assert.match(await p.textContent('#forecast'), /晴天/);
+  assert.match(await p.textContent('#calendar'), /春季/);
+  await p.tap('#season [value=autumn]');
+  await p.waitForFunction(() => window.__game.game.weather.season === 'autumn');
+  assert.ok((await sky()).leaves);
+  await p.tap('#season [value=winter]');
+  await choose('snow');
+  const winter = await sky();
+  assert.ok(winter.flakes && !winter.leaves && winter.frost === 1);
+  await choose('dust');
+  const desert = await sky();
+  assert.ok(desert.sand && !desert.flakes && !desert.beams);
   await choose('rain');
   const paused = await sky();
   assert.ok(paused.drops > 0 && !paused.beams);
@@ -360,8 +378,12 @@ async function weather(p) {
   await p.waitForFunction(() => window.__game.game.weather.wet > 0.08);
   await reloadGame(p);
   assert.equal((await sky()).rain, 1);
+  assert.equal((await sky()).season, 'winter');
   await p.setViewportSize({ width: 844, height: 390 });
   await p.tap('#config');
+  assert.equal(await p.getAttribute('#season [value=winter]', 'aria-pressed'), 'true');
+  await p.tap('#season [value=auto]');
+  await p.waitForFunction(() => window.__game.game.weather.season === 'spring');
   assert.equal(await p.getAttribute('#weather [value="rain"]', 'aria-pressed'), 'true');
   await p.tap('#quality');
   await p.waitForFunction(

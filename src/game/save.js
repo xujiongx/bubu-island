@@ -3,13 +3,38 @@ import { floors } from '../features/mining/levels.js';
 import { copyLooks } from '../features/wardrobe/outfits.js';
 import { ready, roomIds } from './progress.js';
 import { weatherNames } from '../world/weather.js';
+import { seasonNames, yearLength } from '../world/seasons.js';
+import { sitesById, worldLimit, outlying } from '../world/frontier.js';
 import { isRealm } from '../features/realms/routes.js';
 import { entries, infer } from '../features/guide/entries.js';
 import { freshBag, readBag, writeBag } from '../features/trade/ledger.js';
 
 const storageKey = 'bubu-windbell-v1';
 
-// Movement, active voyages and navigation targets reset on reload.
+// A page getting dismissed must not overwrite a newer save from another tab.
+const snapshots = new WeakMap();
+export function checkpoint(state, storage) {
+  try {
+    const db = storage ?? localStorage;
+    return snapshots.get(state) === db.getItem(storageKey) && saveState(state, db);
+  } catch {
+    return false;
+  }
+}
+
+// The original islands keep their safe spawns. Wilderness trips resume on the
+// sampled floor, never with an old jump velocity or an unloaded climbing anchor.
+function expedition(p) {
+  if (
+    !p ||
+    !Number.isFinite(p.x) ||
+    !Number.isFinite(p.z) ||
+    Math.max(Math.abs(p.x), Math.abs(p.z)) > worldLimit ||
+    !outlying(p.x, p.z)
+  )
+    return null;
+  return { x: p.x, z: p.z, yaw: Number.isFinite(p.yaw) ? p.yaw % (2 * Math.PI) : 0 };
+}
 export function loadState(storage) {
   const state = {
     got: new Set(),
@@ -33,6 +58,10 @@ export function loadState(storage) {
     target: null,
     night: false,
     weather: 'auto',
+    season: 'auto',
+    yearTime: 0,
+    surveyed: new Set(),
+    expedition: null,
     quality: false,
     tipsOpt: true,
     voices: true,
@@ -42,12 +71,19 @@ export function loadState(storage) {
   };
   let save;
   try {
-    save = JSON.parse((storage ?? localStorage).getItem(storageKey));
+    const data = (storage ?? localStorage).getItem(storageKey);
+    snapshots.set(state, data);
+    save = JSON.parse(data);
   } catch {
     return state;
   }
   if (!save || typeof save !== 'object') return state;
   state.looks = copyLooks(save.looks);
+  if (typeof save.season === 'string' && Object.hasOwn(seasonNames, save.season)) state.season = save.season;
+  if (Number.isFinite(save.yearTime) && save.yearTime >= 0 && save.yearTime < yearLength)
+    state.yearTime = save.yearTime;
+  if (Array.isArray(save.surveyed))
+    for (const id of save.surveyed) if (sitesById.has(id)) state.surveyed.add(id);
   if (typeof save.weather === 'string' && Object.hasOwn(weatherNames, save.weather))
     state.weather = save.weather;
   if (Array.isArray(save.got)) {
@@ -77,6 +113,7 @@ export function loadState(storage) {
     }
     state.tracking = !state.rescued;
   }
+  if (!state.onIsland) state.expedition = expedition(save.expedition);
   state.bag = readBag(state, save.bag);
   for (const id of Object.keys(state.bag.found)) state.guide.add(id);
   const known = new Set(entries.map((e) => e.id));
@@ -92,35 +129,38 @@ export function loadState(storage) {
 export function saveState(state, storage) {
   const { got, seen, night, quality, tipsOpt, voices, onIsland, rescued, mineHoney, mineBest } = state;
   try {
-    (storage ?? localStorage).setItem(
-      storageKey,
-      JSON.stringify({
-        got: [...got],
-        bag: writeBag(state.bag),
-        looks: state.looks,
-        seen: [...seen],
-        night,
-        weather: state.weather,
-        quality,
-        tipsOpt,
-        voices,
-        music: state.music,
-        effects: state.effects,
-        narration: state.narration,
-        onIsland,
-        rescued,
-        mineHoney,
-        mineBest,
-        endlessBest: state.endlessBest,
-        roomBest: state.roomBest,
-        roomEndless: state.roomEndless,
-        realm: state.realm,
-        bells: state.bells,
-        summited: state.summited,
-        skiBest: state.skiBest,
-        guide: [...state.guide],
-      }),
-    );
+    const data = JSON.stringify({
+      got: [...got],
+      bag: writeBag(state.bag),
+      looks: state.looks,
+      seen: [...seen],
+      night,
+      weather: state.weather,
+      season: state.season,
+      yearTime: state.yearTime,
+      surveyed: [...(state.surveyed ?? [])],
+      expedition: state.onIsland || state.realm || state.room || state.sailing ? null : expedition(state),
+      quality,
+      tipsOpt,
+      voices,
+      music: state.music,
+      effects: state.effects,
+      narration: state.narration,
+      onIsland,
+      rescued,
+      mineHoney,
+      mineBest,
+      endlessBest: state.endlessBest,
+      roomBest: state.roomBest,
+      roomEndless: state.roomEndless,
+      realm: state.realm,
+      bells: state.bells,
+      summited: state.summited,
+      skiBest: state.skiBest,
+      guide: [...state.guide],
+    });
+    (storage ?? localStorage).setItem(storageKey, data);
+    snapshots.set(state, data);
     return true;
   } catch {
     // Offline browsing may disable storage.

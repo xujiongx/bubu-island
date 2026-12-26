@@ -4,6 +4,11 @@ import { glow } from '../world/hamlet.js';
 import { sky } from '../render/sky.js';
 import { weatherEffects } from '../render/weatherEffects.js';
 import { createWeather } from '../world/weather.js';
+import { createVertical, cavernDepth, isUnderground } from '../world/vertical.js';
+import { createWaystations } from '../world/waystations.js';
+import { createFauna } from '../world/fauna.js';
+import { createWilderness } from '../world/wilderness.js';
+import { createTiles } from '../world/tiles.js';
 import { terrain } from '../world/terrain.js';
 import { flora } from '../world/flora.js';
 import { createIslet } from '../world/islet.js';
@@ -16,7 +21,12 @@ import { floor, ground } from '../world/land.js';
 import { cos, sin } from '../shared/math.js';
 
 export function createScene(canvas, state) {
-  const { state: weather, advance: advanceWeather } = createWeather(state.weather);
+  const { state: weather, advance: advanceWeather } = createWeather(
+    state.weather,
+    state.season,
+    'meadow',
+    state.yearTime,
+  );
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -47,7 +57,19 @@ export function createScene(canvas, state) {
     plants = flora(scene, blocks, shade, island.garden),
     mineTick = createMineExterior(scene, blocks, shade),
     critters = wildlife(scene, blocks, plants.flowers),
-    sea = terrain(scene, shade, atmosphere.uniforms);
+    sea = terrain(scene, shade, atmosphere.uniforms),
+    tiles = createTiles(scene, atmosphere.uniforms),
+    wilderness = createWilderness(scene, blocks),
+    fauna = createFauna(scene, blocks),
+    stations = createWaystations(scene, blocks),
+    vertical = createVertical(scene, blocks);
+  function prepareWorld(position, t = 0) {
+    tiles(position, state.quality);
+    wilderness.update(position, t, weather, state.quality);
+    fauna(position, t, weather, state.quality);
+    vertical(position, t, weather, state.quality);
+    stations(position, t, weather, state.quality);
+  }
   const bear = createBear(state.looks.bubu);
   scene.add(bear.root);
   const bugs = fireflies(scene);
@@ -81,7 +103,7 @@ export function createScene(canvas, state) {
   resize();
   const tint = new T.Color();
   function shadow(spot, { x, y, z }) {
-    const h = Math.max(0, floor(x, z));
+    const h = Math.max(isUnderground(x, z) ? -Infinity : 0, floor(x, z));
     spot.position.set(x, h + 0.019, z);
     spot.material.opacity = Math.max(0.12, 0.87 - (y - h) * 0.56);
     spot.rotation.set(
@@ -92,6 +114,7 @@ export function createScene(canvas, state) {
   }
   function render(t, night) {
     const { x, y, z } = bear.root.position;
+    prepareWorld(bear.root.position, t);
     spot.visible = !bear.swim && !bear.aboard;
     if (spot.visible) shadow(spot, bear.root.position);
     teammateSpot.visible = !!state.other && !state.other.swim && !state.sailing;
@@ -104,12 +127,21 @@ export function createScene(canvas, state) {
     hemi.intensity = 1.39 + overcast * 0.93 - rain * 0.51 - night * (0.24 + overcast * 0.74);
     sun.color.set(0xffedc7).lerp(tint.set(0xe9f7ff), overcast).lerp(tint.set(0x91caff), night);
     sun.intensity = (2.62 - 1.57 * night) * (1 - overcast * 0.9);
+    const cave = cavernDepth(x, z);
+    hemi.color.lerp(tint.set(0xb1d5ff), cave);
+    hemi.groundColor.lerp(tint.set(0x9f85ce), cave);
+    hemi.intensity = hemi.intensity * (1 - cave) + 0.86 * cave;
+    sun.color.lerp(tint.set(0x83e8ff), cave);
+    sun.intensity = sun.intensity * (1 - cave) + 1.1 * cave;
     scene.fog.color
       .set(0xc5e2ed)
       .lerp(tint.set(0x90a7bb), rain)
       .lerp(tint.set(0xe6ebdf), fog * fog)
-      .lerp(tint.set(0x475988), night);
-    scene.fog.density = 0.011 + fog * 0.03 + 0.002 * rain;
+      .lerp(tint.set(0xe5effa), weather.snow * 0.85)
+      .lerp(tint.set(0xe4ba82), weather.dust)
+      .lerp(tint.set(0x475988), night)
+      .lerp(tint.set(0x192540), cave);
+    scene.fog.density = (state.quality ? 0.0096 : 0.0078) + cave * 0.004 + fog * 0.027 + 0.002 * rain;
     bugs(t, night, rain, x, z);
     sun.position.copy(bear.root.position).addScaledVector(atmosphere.uniforms.uSun.value, 62);
     sun.target.position.set(x, y, z);
@@ -124,7 +156,20 @@ export function createScene(canvas, state) {
     for (const jar of jars) if (jar.m.visible) jar.update(t, camera.position);
     renderer.render(scene, camera);
   }
-  return { renderer, camera, scene, bear, blocks, render, resize, jars, advanceWeather, weather };
+  return {
+    renderer,
+    camera,
+    scene,
+    bear,
+    blocks,
+    render,
+    resize,
+    jars,
+    advanceWeather,
+    weather,
+    prepareWorld,
+    wilderness,
+  };
 }
 function fireflies(scene) {
   const positions = new T.BufferAttribute(new Float32Array(330 * 3), 3),
@@ -159,7 +204,10 @@ function fireflies(scene) {
       positions.setXYZ(
         i,
         px,
-        Math.max(0, ground(px, pz)) + 0.59 + 0.46 * sin(t * 1.43 + i) + (i % 7) * 0.35,
+        Math.max(isUnderground(px, pz) ? -Infinity : 0, ground(px, pz)) +
+          0.59 +
+          0.46 * sin(t * 1.43 + i) +
+          (i % 7) * 0.35,
         pz,
       );
     }

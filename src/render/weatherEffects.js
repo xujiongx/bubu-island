@@ -85,9 +85,89 @@ function shower(scene, uniforms) {
         v = seeds[i * 2 + 1];
       const px = u + Math.round((x - u) / size) * size;
       const pz = v + Math.round((z - v) / size) * size;
-      hits.setXYZ(i, px, Math.max(0, floor(px, pz)) + 0.018, pz);
+      // Only drops wrapping across the edge need to query the terrain again.
+      if (hits.getX(i) !== Math.fround(px) || hits.getZ(i) !== Math.fround(pz))
+        hits.setXYZ(i, px, Math.max(0, floor(px, pz)) + 0.018, pz);
     }
     hits.needsUpdate = true;
+  };
+}
+
+// Snow and sand drift through a volume anchored in world space. Only the
+// camera-relative wrapping changes when crossing a tile or ascending stairs.
+function flurry(scene, uniforms, sand) {
+  const count = sand ? 1450 : 2200;
+  const rand = seed(sand ? 3331 : 9053);
+  const geo = new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(2, 2));
+  const seeds = Float32Array.from({ length: count * 4 }, () => rand());
+  geo.setAttribute('origin', new T.InstancedBufferAttribute(seeds, 4));
+  const field = new T.Mesh(
+    geo,
+    new T.ShaderMaterial({
+      uniforms,
+      defines: sand ? { SAND: 1 } : {},
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        attribute vec4 origin;
+        uniform float uTime,uBreeze,uSnow,uDust;
+        varying vec2 local;
+        varying float opacity,grain;
+        void main(){
+          grain=origin.w;
+          float phase=uTime*(.86+grain)+origin.x*51.3;
+          vec3 span=vec3(36.,19.,36.);
+          vec3 p=span*origin.xyz;
+          #ifdef SAND
+            p.xz+=vec2(1.,.35)*uBreeze*(6.+grain*6.);
+            p.y+=.47*sin(phase)+.21*cos(phase*3.);
+          #else
+            p.xz+=vec2(1.,.35)*uBreeze*(1.+grain*1.32)+vec2(sin(phase),cos(phase*1.3))*.34;
+            p.y-=uTime*(.84+grain*1.11);
+          #endif
+          vec3 delta=mod(p-cameraPosition,span)-.5*span;
+          vec4 mv=viewMatrix*vec4(cameraPosition+delta,1.);
+          local=position.xy;
+          opacity=smoothstep(.6,2.6,-mv.z)*(1.-smoothstep(11.,17.,length(delta)));
+          opacity*=1.-smoothstep(7.,9.35,abs(delta.y));
+          #ifdef SAND
+            float plume=step(.93,grain);
+            vec2 dir=(viewMatrix*vec4(1.,0.,.35,0.)).xy;
+            vec2 v=dir/max(.001,length(dir));
+            vec2 radius=mix(vec2(.115,.016),vec2(2.4,.58),plume)*(.48+grain);
+            mv.xy+=mat2(v,vec2(-v.y,v.x))*(local*radius);
+            opacity*=uDust*mix(.57,.071,plume);
+          #else
+            mv.xy+=local*(.018+.032*grain);
+            opacity*=uSnow*(.61+.34*sin(phase*2.8)*sin(phase*2.8));
+          #endif
+          gl_Position=projectionMatrix*mv;
+        }`,
+      fragmentShader: `
+        uniform float uNight;
+        varying vec2 local;
+        varying float opacity,grain;
+        void main(){
+          float r=length(local);
+          #ifdef SAND
+            vec3 c=mix(vec3(.93,.57,.24),vec3(1.,.88,.62),grain);
+            float shape=1.-smoothstep(.0,1.,r);
+          #else
+            vec3 c=mix(vec3(.86,.94,1.),vec3(1.),grain);
+            float spoke=cos(6.*atan(local.y,local.x+.0001));
+            float shape=1.-smoothstep(.18,.92+.13*spoke,r);
+          #endif
+          gl_FragColor=vec4(c*mix(vec3(1.),vec3(.63,.74,.93),uNight),opacity*shape);
+        }`,
+    }),
+  );
+  field.name = sand ? '风沙' : '飘雪';
+  field.layers.set(mainView);
+  field.frustumCulled = false;
+  scene.add(field);
+  return (amount, lowPower) => {
+    field.visible = amount > 0.005;
+    geo.instanceCount = Math.ceil(count * (lowPower ? 0.36 : 1) * Math.sqrt(amount));
   };
 }
 
@@ -189,9 +269,18 @@ function shafts(scene, blocks, uniforms) {
 
 export function weatherEffects(scene, camera, blocks, uniforms) {
   const rain = shower(scene, uniforms);
+  const snow = flurry(scene, uniforms, false);
+  const dust = flurry(scene, uniforms, true);
   const beams = shafts(scene, blocks, uniforms);
   return (lowPower) => {
     rain(camera, lowPower);
-    beams.visible = !lowPower && !uniforms.uNight.value && uniforms.uCloud.value < 0.9;
+    snow(uniforms.uSnow.value, lowPower);
+    dust(uniforms.uDust.value, lowPower);
+    beams.visible =
+      !lowPower &&
+      !uniforms.uNight.value &&
+      !uniforms.uInterior.value &&
+      uniforms.uCloud.value < 0.9 &&
+      uniforms.uDust.value < 0.1;
   };
 }

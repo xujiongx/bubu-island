@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { sin, cos, sat, smooth, lerp } from '../shared/math.js';
 import { mine, harbor, landing, places } from './locations.js';
+import { biomeAt, biomeNames, outerGround, outlying, causeway, worldSites } from './frontier.js';
+import { verticalFloor } from './vertical/profile.js';
 import { isletGround } from './isletGround.js';
 
 const sq = (x) => x * x;
@@ -67,6 +69,10 @@ function height(x, z) {
   return lerp(mineBase, h, smooth(6.1, 8.35, d));
 }
 export function region(x, z) {
+  if (outlying(x, z)) {
+    const p = worldSites.find((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 65 ** 2);
+    return p?.name ?? biomeNames[biomeAt(x, z)];
+  }
   if (Math.hypot(x - mine.mouth.x, z - mine.mouth.z) < 7.8) return mine.name;
   if (Math.hypot(x - 127, z + 48) < 25) return landing.name;
   if (x > 61 && x < 81 && Math.abs(z + 48) < 5) return harbor.name;
@@ -262,10 +268,10 @@ const heights = new Float32Array((N + 1) ** 2);
 for (let v = 0; v <= N; v++)
   for (let u = 0; u <= N; u++) heights[v * (N + 1) + u] = height(u * step - half, v * step - half);
 export function ground(x, z) {
-  if (x > 106) return isletGround(x, z);
+  if (x > 106 && Math.abs(x - 127) < 20 && Math.abs(z + 48) < 20) return isletGround(x, z);
   const u = (x + half) / step,
     v = (z + half) / step;
-  if (u < 0 || v < 0 || u >= N || v >= N) return -3;
+  if (u < 0 || v < 0 || u >= N || v >= N) return outerGround(x, z);
   const i = Math.floor(v) * (N + 1) + Math.floor(u),
     a = u % 1,
     b = v % 1;
@@ -282,6 +288,10 @@ export function bridgeDeck(b, z) {
   );
 }
 export function floor(x, z) {
+  if (Math.abs(z) >= 84 || Math.abs(x) > 152) {
+    const y = ground(x, z);
+    return Math.max(causeway(x, z), verticalFloor(x, z, y));
+  }
   if (
     Math.abs(z - harbor.z) <= 1.65 &&
     ((x >= harbor.from && x <= harbor.to) || (x >= landing.to && x <= landing.from))

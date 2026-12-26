@@ -37,6 +37,25 @@ export function foley(name, take = 0, surface = 'path') {
       layer(at, 31, 50, 1990, 1670, 0.31 * level);
       layer(at + roll, 32, 43, 4270, 2740, 0.23 * level);
       scatter(at + 4, 147, 23, 4620, 0.24 * level);
+    } else if (material === 'sand') {
+      // Grains slide back over the heel after the weight rolls onto the toes.
+      layer(at, 18, 39, 850, 770, 0.44 * level);
+      layer(at + roll, 34, 49, 2860, 1830, 0.26 * level);
+      scatter(at + roll, 147, 31, 3700, 0.15 * level);
+    } else if (material === 'snow') {
+      layer(at, 16, 26, 920, 730, 0.46 * level);
+      layer(at + roll, 14, 29, 1620, 730, 0.39 * level);
+      scatter(at + 7, 84, 33, 4300, 0.46 * level);
+    } else if (material === 'mud') {
+      layer(at, 11, 18, 388, 233, 0.71 * level);
+      layer(at + roll, 28, 38, 620, 376, 0.48 * level);
+      layer(at + roll + 39, 4, 17, 916, 119, 0.38 * level);
+      scatter(at + 17, 107, 17, 1490, 0.34 * level);
+    } else if (material === 'stone') {
+      layer(at, 1, 9, 718, 352, 0.8 * level);
+      layer(at + 4, 2, 14, 2090, 617, 0.47 * level);
+      layer(at + roll, 1, 11, 870, 380, 0.47 * level);
+      layer(at + 92, 12, 39, 505, 370, 0.16 * level);
     } else {
       layer(at, 7, 21, 673, 542, 0.39 * level);
       layer(at + roll, 11, 22, 1340, 830, 0.56 * level);
@@ -47,6 +66,10 @@ export function foley(name, take = 0, surface = 'path') {
     case 'grass':
     case 'path':
     case 'wood':
+    case 'sand':
+    case 'snow':
+    case 'stone':
+    case 'mud':
       contact(name, 0, 1);
       break;
     case 'land':

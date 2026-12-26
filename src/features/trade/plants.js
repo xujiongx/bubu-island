@@ -9,7 +9,7 @@ import { interaction } from '../../game/progress.js';
 
 const grid = (n) => Math.floor(n / 4);
 const treeCoord = (n) => Math.round(n * 10);
-const cell = (u, v) => u * 1024 + v;
+const cell = (u, v) => u * 4096 + v;
 const lift = { wildflower: 0.42, hibiscus: 0.56, sunflower: 1.66, cattail: 1.3, rose: 0.64, daisy: 0.64 };
 
 // Drifts can cross walls and the mine's rock apron. Check candidates once,
@@ -30,7 +30,7 @@ export function plot(scene, realm) {
     byKey = new Map(),
     resting = new Set();
   scene.traverse((m) => {
-    if (!m.isInstancedMesh) return;
+    if (!m.isInstancedMesh || (m.userData.wild && realm !== 'wild')) return;
     const bed = m.name === '月季花圃';
     const kind = m.geometry.userData.guide;
     if (!bed && (!harvestable.includes(kind) || kind === 'mushroom')) return;

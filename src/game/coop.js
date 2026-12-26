@@ -1,5 +1,6 @@
 import { moveWithinWorld, resolveSolids } from './collision.js';
 import { createPlayerBody } from './playerBody.js';
+import { wetFeet } from '../world/frontier.js';
 import { near } from './progress.js';
 
 // Both explorers share the same camera. Remove only the part of a step that
@@ -68,10 +69,12 @@ export function createPartner(s, blocks, ladder, quest, voice) {
     const p = quest.companion;
     Object.assign(q, { x: p.x, y: p.y, z: p.z, yaw: s.yaw, onIsland: s.onIsland });
     body.reset(yier.root.rotation.y);
-    q.swim = p.y < -0.35;
+    q.swim = wetFeet(p.x, p.z, p.y);
   }
   function step(dt, pad) {
     q.yaw = s.yaw;
+    q.onIsland = s.onIsland;
+    q.rescued = s.rescued;
     body.step(dt, pad.x, pad.y, pad.sprint);
   }
   function render(t, dt) {

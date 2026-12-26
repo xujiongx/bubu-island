@@ -7,10 +7,13 @@ import { bindInput } from './input.js';
 import { bindGamepads } from './gamepads.js';
 import { gamepadHints } from '../ui/gamepadHints.js';
 import { bindFullscreen } from '../ui/fullscreen.js';
-import { loadState, saveState } from './save.js';
+import { loadState, saveState, checkpoint } from './save.js';
 import { interaction, rewardRoom } from './progress.js';
 import { createPastimes } from '../features/pastimes/pastimes.js';
 import { places, harbor, landing, mine, boutique } from '../world/locations.js';
+import { seasonNames } from '../world/seasons.js';
+import { weatherNames } from '../world/weather.js';
+import { sitesById } from '../world/frontier.js';
 import { maps } from '../features/map/map.js';
 import { mining } from '../features/mining/mine.js';
 import { names } from '../characters/motion.js';
@@ -54,12 +57,15 @@ export function startGame() {
     skiRoom.open ||
     pastime.open;
   const state = loadState();
-  function save() {
+  function save(autosave = false) {
     updateHoney(state);
     updatePockets(state);
-    return saveState(state);
+    return autosave === true ? checkpoint(state) : saveState(state);
   }
   const game = createScene(canvas, state);
+  window.addEventListener('pagehide', () => {
+    checkpoint(state);
+  });
   const voice = createVoice(state.voices, state.music, state.effects, state.narration);
   const controls = play(game, state, notify, save, voice);
   const book = createBook(state, game, save, voice);
@@ -83,8 +89,8 @@ export function startGame() {
     const label = result.unlocked
       ? '蜂蜜 +1 · 可以出航啦'
       : result.first
-        ? '首次通关 · 蜂蜜 +1'
-        : '刷新星级纪录';
+      ? '首次通关 · 蜂蜜 +1'
+      : '刷新星级纪录';
     return saved ? label : label + '（本次未能存档）';
   }
   const ski = createSki({ state, voice, close, save });
@@ -137,7 +143,11 @@ export function startGame() {
   function travel(i) {
     controls.travel(i);
     voice.sfx('travel');
-    if (i !== 'mine') notify(({ harbor, landing, boutique }[i] ?? destinations[i] ?? places[i]).name, 'pin');
+    if (i !== 'mine')
+      notify(
+        ({ harbor, landing, boutique }[i] ?? destinations[i] ?? sitesById.get(i) ?? places[i]).name,
+        'pin',
+      );
     lastMap = -1000;
     dirty = true;
   }
@@ -157,7 +167,7 @@ export function startGame() {
       $('gestureTitle').textContent = state.rescued && !state.p2 ? '和一二一起做动作' : '布布的动作';
     }
     if (dialog === atlas) map.show();
-    if (dialog === settings) showWeather(game.weather.current);
+    if (dialog === settings) showWeather(game.weather.current, game.weather.season);
     if (dialog === mission) showMission(state, { act, close, travel, voice });
     voice.sfx(dialog === atlas ? 'map' : 'open');
     dialog.showModal();
@@ -369,13 +379,20 @@ export function startGame() {
     const speaker = localChat.open
       ? journey.speaker
       : shopRoom.open && !fitting
-        ? boutique.owner
-        : mineRoom.open && !digging
-          ? mine.owner
-          : null;
+      ? boutique.owner
+      : mineRoom.open && !digging
+      ? mine.owner
+      : null;
     const dialogue = mission.open || !!speaker;
     const paused = panelOpen() && !dialogue;
-    const climate = state.realm ? { night: state.night, rain: 0 } : game.weather;
+    const climate = state.realm
+      ? {
+          night: state.night,
+          rain: 0,
+          biome: state.realm === 'mountain' ? 'alpine' : 'meadow',
+          season: game.weather.season,
+        }
+      : game.weather;
     voice.update(state, climate, {
       position: game.bear.root.position,
       partner: controls.partner,
@@ -393,9 +410,18 @@ export function startGame() {
       tailorLips.scale.y = speaker === boutique.owner ? 0.7 + voice.speaking() * 1.6 : 1;
       field.capture.frame(dt);
       controls.frame(dt, +state.night, speaker, dialogue);
+      if (settings.open) showWeather(game.weather.current, game.weather.season);
       field.harvest.frame(panelOpen() ? 0 : dt);
       if (!paused) book.scan(now);
       if (now - lastMap >= 65 || dirty) {
+        const badge = $('climateBadge');
+        badge.hidden = !!(state.room || state.realm);
+        const w = game.weather;
+        const info =
+          seasonNames[w.season].slice(0, 1) +
+          ' · ' +
+          (w.biome === 'cavern' || w.biome === 'sky' ? Math.round(state.y) + ' m' : weatherNames[w.current]);
+        if (badge.textContent !== info) badge.textContent = info;
         map.refresh();
         field.refresh();
         updateHud(state, controls.partner);

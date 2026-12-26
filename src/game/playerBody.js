@@ -1,3 +1,4 @@
+import { isUnderground } from '../world/vertical/profile.js';
 import { ease, wrap } from '../shared/math.js';
 import { createClimbing } from './climbing.js';
 import { moveWithinWorld, resolveSolids } from './collision.js';
@@ -84,7 +85,7 @@ export function createPlayerBody(s, blocks, ladder, onJump, rigScale) {
       vz = (s.z - z0) / dt;
     }
     s.speed = dt ? Math.min(rate, length / dt) : s.speed;
-    const water = floor < -0.44;
+    const water = floor < -0.44 && !isUnderground(s.x, s.z);
     if (!s.airborne && !s.swim && s.y > floor + 0.16 && !water) {
       // Losing support at a ledge starts a fall. Keep a short late-jump window.
       s.airborne = true;
@@ -93,7 +94,7 @@ export function createPlayerBody(s, blocks, ladder, onJump, rigScale) {
     if (s.airborne) {
       vy -= gravity * dt;
       s.y += vy * dt;
-      if (s.y <= Math.max(floor, -0.45) && vy <= 0) {
+      if (s.y <= (water ? -0.45 : floor) && vy <= 0) {
         s.airborne = false;
         vy = water ? Math.max(-2, vy * 0.2) : 0;
       }

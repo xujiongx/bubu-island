@@ -109,7 +109,7 @@ export function sprigTexture(pine, cherry = false) {
 
 // The branch axis starts at the stem. Each bough fans out in three dimensions,
 // with brighter tips, and outward normals to avoid flat, dark backs to the leaves.
-function sprigs(o, detailed) {
+export function sprigs(o, detailed) {
   const uv = [];
   function add([x, y, z], angle, rise, length, width, tint) {
     const tilt = 0.52 * sin(13.4 * angle + y),

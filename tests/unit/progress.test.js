@@ -68,7 +68,7 @@ test('weather choice persists without changing old saves or progress', () => {
   const store = storage({ got: jars(24), onIsland: true, rescued: true });
   const state = loadState(store);
   assert.equal(state.weather, 'auto');
-  for (const weather of ['toString', '__proto__', 'snow', ['rain'], true, null])
+  for (const weather of ['toString', '__proto__', 'hail', ['rain'], true, null])
     assert.equal(loadState(storage({ weather })).weather, 'auto');
   state.weather = 'mist';
   assert.equal(saveState(state, store), true);

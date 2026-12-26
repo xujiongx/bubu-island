@@ -87,9 +87,7 @@
 .pin.chosen b {
   background: #ab5226;
   color: white;
-  box-shadow:
-    0 0 0 2px #fff6c0,
-    0 2px 5px #67401d61;
+  box-shadow: 0 0 0 2px #fff6c0, 0 2px 5px #67401d61;
 }
 #summary {
   display: flex;
@@ -283,5 +281,60 @@
   }
   #scores svg {
     width: 16px;
+  }
+}
+#worldMap {
+  border: 1px solid #478671;
+  background: #276a5a;
+  color: #fff8d9;
+  font-size: 15px;
+  padding: 9px 10px;
+  gap: 6px;
+}
+#worldMap svg {
+  width: 18px;
+  height: 18px;
+}
+.wideMap #pins b {
+  font-size: clamp(8px, 2.9cqw, 14px);
+  padding: 3px min(1.14cqw, 6px);
+}
+.wideMap #pins .pin:not(.visited):not(.chosen) b {
+  background: #fff6d7;
+}
+@media (orientation: portrait) and (max-width: 650px) {
+  #worldMap {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    padding: 6px;
+  }
+}
+@media (max-height: 500px) {
+  #worldMap {
+    padding: 5px;
+  }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  #atlas.wideMap #mapBody {
+    grid-template-columns: minmax(0, 1fr) min(40vw, 210px);
+    gap: 12px;
+  }
+  #atlas.wideMap #summary p {
+    line-height: 1.38;
+    font-size: 12px;
+  }
+  #atlas.wideMap #summary button {
+    padding: 5px 6px;
+  }
+}
+@container (max-width: 255px) {
+  .wideMap #pins .pin {
+    min-width: 0;
+  }
+  .wideMap #pins b {
+    padding: 2px 3px;
+  }
+  .wideMap #pins b:before {
+    display: none;
   }
 }

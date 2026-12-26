@@ -5,7 +5,7 @@ import { playerRadius, resolveSolids } from './collision.js';
 export function createClimbing(s, blocks, ladder, rigScale = 0.59) {
   const chest = rigScale * 0.93,
     clearance = rigScale * 0.83;
-  const trees = blocks.filter((b) => b[7] && b[4] >= 1.94 && b[5] - floor(b[0], b[1]) >= 2.03);
+  // Streamed trees enter and leave the collision list with the player.
   const busy = (hold) => s.other?.climbing && s.other.climbAnchor === hold;
   let angle = 0,
     anchor = null,
@@ -23,8 +23,10 @@ export function createClimbing(s, blocks, ladder, rigScale = 0.59) {
       if (s.y >= ladder.top - 0.01 ? distance > -0.74 && distance < 0.18 : distance > 0 && distance < 1.1)
         return ladder;
     }
-    for (const tree of trees) {
+    for (const tree of blocks) {
+      if (!tree[7] || tree[4] < 1.94) continue;
       if (Math.abs(s.x - tree[0]) > 2 || Math.abs(s.z - tree[1]) > 2) continue;
+      if (tree[5] - floor(tree[0], tree[1]) < 2.03) continue;
       const gap = Math.hypot(s.x - tree[0], s.z - tree[1]) - tree[2];
       if (gap < playerRadius + 0.39 && tree[5] - s.y > 1.7 && !busy(tree)) return tree;
     }

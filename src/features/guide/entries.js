@@ -40,16 +40,18 @@ const lots = [...buildings, tentSite].map(([, x, z, , radius = 2.6], i) => ({
 }));
 const sites = new WeakMap();
 const point = new Vector3();
-// Only index the scene once. Realm scenes are disposed and replaced on each trip.
+// A trip can create new foliage batches lazily in the wilderness group.
 function indexScene(scene) {
-  if (sites.has(scene)) return sites.get(scene);
-  const index = { wildlife: [], plants: [] };
+  const cached = sites.get(scene);
+  const count = scene.children?.length ?? 0;
+  if (cached && cached.count === count) return cached;
+  const index = { wildlife: [], plants: [], count };
   scene.traverse((m) => {
     const animal = animals.get(m.name);
     if (animal) index.wildlife.push([animal, m]);
     if (m.name === '萤火虫') index.fireflies = m;
     const plant = m.name === '月季花圃' ? 'rose' : m.geometry?.userData.guide;
-    if (plant && m.isInstancedMesh) index.plants.push([plant, m]);
+    if (plant && m.isInstancedMesh && (!m.userData?.wild || m.parent === scene)) index.plants.push([plant, m]);
   });
   sites.set(scene, index);
   return index;
@@ -106,6 +108,7 @@ export function observe(s, game, activity) {
     (x - s.x) ** 2 + (z - s.z) ** 2 <= r * r || (other && (x - other.x) ** 2 + (z - other.z) ** 2 <= r * r);
   const by = (site, r) => near(site.x, site.z, r);
   nature(s.realm ? game.bear?.root.parent : game.scene, s, found, near);
+  if (!s.realm) nature(game.wilderness?.root, s, found, near);
   if (s.realm === 'town') {
     for (const p of townPins) if (by(p, 4)) found.add(p.id === 'gate' ? 'portal' : p.id);
     if (found.has('market')) found.add('town');

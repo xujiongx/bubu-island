@@ -52,7 +52,10 @@ export function createFlashlight(scene, bear) {
     lamp.position.copy(point);
     // Aim a few strides ahead, easing the wrist over steps and downhill paths.
     const yaw = bear.root.rotation.y + 0.058;
-    const height = Math.max(0, terrain(point.x + Math.sin(yaw) * 3.8, point.z + Math.cos(yaw) * 3.8));
+    const height = Math.max(
+      point.y < 0 ? -Infinity : 0,
+      terrain(point.x + Math.sin(yaw) * 3.8, point.z + Math.cos(yaw) * 3.8),
+    );
     const target = Math.max(0.045, Math.min(0.405, Math.atan2(point.y - height, 3.8)));
     pitch += (target - pitch) * (1 - Math.exp(-7 * dt));
     lamp.rotation.set(pitch + 0.009 * Math.sin(2.4 * t), yaw, 0, 'YXZ');

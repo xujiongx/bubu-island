@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { cavernDepth } from '../world/vertical/profile.js';
 import { TAU, cos, sin, seed, lerp } from '../shared/math.js';
 
 // Tileable cloud density, two wave slopes, and fine grain share one mipmapped texture.
@@ -123,6 +124,14 @@ export function sky(scene) {
     uCloud: { value: 0 },
     uFog: { value: 0 },
     uRain: { value: 0 },
+    uSnow: { value: 0 },
+    uDust: { value: 0 },
+    uFrost: { value: 0 },
+    uSpring: { value: 0 },
+    uSummer: { value: 0 },
+    uAutumn: { value: 0 },
+    uWinter: { value: 0 },
+    uInterior: { value: 0 },
     uWind: { value: 0 },
     uWet: { value: 0 },
     uTime: { value: 0 },
@@ -138,7 +147,8 @@ export function sky(scene) {
     vertexShader: `varying vec3 d;
       void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `varying vec3 d;
-    uniform float uNight,uCloud,uRain,uFog,uBreeze;
+    uniform float uNight,uCloud,uRain,uFog,uBreeze,uSnow,uDust,uInterior;
+    uniform float uSummer,uAutumn,uWinter;
     uniform vec3 uHaze,uSun;
     uniform sampler2D uNoise;
     void main(){
@@ -146,7 +156,9 @@ export function sky(scene) {
       float h=max(v.y,0.);
       float light=max(0.,dot(v,uSun));
       float veil=smoothstep(.24,1.,uCloud);
-      vec3 zenith=mix(vec3(.056,.315,.73),vec3(.135,.183,.232),veil);
+      vec3 blue=vec3(.056,.315,.73)+vec3(-.026,-.048,.075)*uSummer
+        +vec3(.095,.052,-.09)*uAutumn+vec3(.145,.108,.046)*uWinter;
+      vec3 zenith=mix(blue,vec3(.135,.183,.232),veil);
       vec3 c=mix(uHaze,mix(zenith,vec3(.004,.01,.052),uNight),1.-exp(-h*5.4));
       c+=vec3(1.,.78,.42)*(.28*pow(light,9.)+.71*pow(light,100.)+smoothstep(.9992,.9996,light))*(1.-uNight);
       float moon=distance(v,normalize(vec3(.122,.215,-1.)));
@@ -163,14 +175,21 @@ export function sky(scene) {
       cloud=mix(cloud,vec3(.16,.21,.27)+relief*.19,veil);
       cloud*=mix(vec3(1.),vec3(.07,.095,.18),uNight);
       c=mix(c,cloud,cover*smoothstep(.005,.105,h));
-      c=mix(c,uHaze,clamp(uFog*(1.25-.94*h)+.13*uRain,0.,1.));
-      gl_FragColor=vec4(c,1.);
+      c=mix(c,uHaze,clamp(uFog*(1.25-.94*h)+.13*uRain+.28*uSnow,0.,1.));
+      // Low wind-blown bands cut the horizon in a sandstorm.
+      float sand=smoothstep(.17,.95,n+.38*(1.-h));
+      vec3 ochre=mix(uHaze,vec3(.76,.428,.159)*(1.-.84*uNight),.18+.43*h);
+      c=mix(c,ochre,uDust*(.47+.44*sand));
+      gl_FragColor=vec4(mix(c,uHaze,uInterior),1.);
       #include <colorspace_fragment>
     }`,
   });
   const dome = new T.Mesh(new T.SphereGeometry(360, 48, 24), mat);
   dome.renderOrder = 3;
-  const mountains = ridges(uniforms);
+  // The continuous world has real distant terrain. Only self-contained
+  // portal landscapes use a scaled skybox with decorative mountain ridges.
+  const mountains = scene.isGroup ? ridges(uniforms) : null;
+  if (mountains) scene.add(mountains);
   const pts = [],
     rand = seed(580);
   for (let i = 0; i < 1350; i++) {
@@ -183,14 +202,25 @@ export function sky(scene) {
     new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pts, 3)),
     new T.PointsMaterial({ color: 0xfff6d3, fog: false, transparent: true, size: 1.08, depthWrite: false }),
   );
-  scene.add(dome, mountains, stars);
+  scene.add(dome, stars);
   function update(camera, time, w) {
     dome.position.copy(camera.position);
-    mountains.position.copy(camera.position);
-    mountains.visible = w.fog < 0.43;
+    if (mountains) {
+      mountains.position.copy(camera.position);
+      mountains.visible = w.fog < 0.43;
+    }
     stars.position.copy(camera.position);
-    stars.material.opacity = w.night * (1 - w.cloud) * (1 - w.fog);
+    const interior = w.biome === 'cavern' ? cavernDepth(camera.position.x, camera.position.z) : 0;
+    stars.material.opacity = w.night * (1 - w.cloud) * (1 - w.fog) * (1 - interior);
     stars.visible = stars.material.opacity > 0.04;
+    uniforms.uInterior.value = interior;
+    uniforms.uSpring.value = w.spring ?? 0;
+    uniforms.uSummer.value = w.summer ?? 0;
+    uniforms.uAutumn.value = w.autumn ?? 0;
+    uniforms.uWinter.value = w.winter ?? 0;
+    uniforms.uSnow.value = w.snow ?? 0;
+    uniforms.uDust.value = w.dust ?? 0;
+    uniforms.uFrost.value = w.frost ?? 0;
     uniforms.uNight.value = w.night;
     uniforms.uFog.value = w.fog;
     uniforms.uCloud.value = w.cloud;

@@ -79,7 +79,7 @@ function mushroom(detailed = true) {
   geometry.userData.guide = 'mushroom';
   return geometry;
 }
-function flower(color, type = 'wild') {
+export function flower(color, type = 'wild') {
   const sunflower = type === 'sunflower',
     island = type === 'hibiscus';
   const o = new Sculpture(),
@@ -188,7 +188,7 @@ function flower(color, type = 'wild') {
   geometry.userData.guide = type === 'wild' ? 'wildflower' : type;
   return geometry;
 }
-function stone() {
+export function stone() {
   const o = new Sculpture();
   o.finish = finish.stone;
   o.part('leaf', 0xffffff, 0, -0.03, 0, 0.97, 0.82, 0.82);
@@ -208,7 +208,7 @@ function stone() {
   return o.geo();
 }
 
-function cattails() {
+export function cattails() {
   const o = new Sculpture();
   for (let i = 0; i < 5; i++) {
     const a = i * 2.4,
@@ -238,7 +238,7 @@ function cattails() {
   return geo;
 }
 
-function grass(rand) {
+export function grass(rand) {
   const pos = [],
     indices = [],
     color = [];
@@ -297,6 +297,7 @@ export function flora(scene, blocks, shade, garden) {
     wind = plantWind(),
     perches = [],
     cherries = [],
+    deciduous = [],
     { put, finish } = batches(scene);
   const trees = {};
   for (const type of ['pine', 'apple', 'oak', 'sakura']) trees[type] = tree(type);
@@ -315,6 +316,7 @@ export function flora(scene, blocks, shade, garden) {
       pine = type === 'pine',
       yaw = rand() * TAU;
     put(trees[type], x, y - 0.05, z, s, yaw, 120, true, pick([0xffffff, 0xfff7de, 0xd8f5ed, 0xfeffdf]));
+    if (!pine) deciduous.push([x, y, z, s]);
     if (type === 'sakura') cherries.push([x, y, z, s]);
     const bark = { rows: trees[type].userData.trunk, scale: s, yaw, base: y - 0.05 };
     blocks.push([
@@ -534,6 +536,7 @@ export function flora(scene, blocks, shade, garden) {
     }
   }
   const petals = petalDrift(scene, cherries);
+  const leaves = petalDrift(scene, deciduous, true);
   const distant = new Map([
       [bush, shrub(false)],
       [mush, mushroom(false)],
@@ -566,7 +569,8 @@ export function flora(scene, blocks, shade, garden) {
       patch.castShadow = !lowPower && player.distanceToSquared(center) < (radius + 12) ** 2;
     }
     wind.update(t, weather, player);
-    petals(camera, t, weather);
+    petals(camera, t, weather, lowPower);
+    leaves(camera, t, weather, lowPower);
   }
   return { update: tick, flowers: perches };
 }

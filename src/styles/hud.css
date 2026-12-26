@@ -33,9 +33,7 @@
   width: 85px;
   height: 85px;
   border-radius: 50%;
-  box-shadow:
-    0 3px 0 #75482847,
-    1px 3px 6px #59301a12;
+  box-shadow: 0 3px 0 #75482847, 1px 3px 6px #59301a12;
 }
 #face svg {
   width: 100%;
@@ -202,9 +200,7 @@
   height: var(--mapsize);
   background: #fff8db;
   border-radius: 50%;
-  box-shadow:
-    var(--shadow),
-    inset 0 0 0 3px #fffef4;
+  box-shadow: var(--shadow), inset 0 0 0 3px #fffef4;
   padding: 7px;
 }
 #minimap canvas {
@@ -292,9 +288,7 @@
   border-radius: 25px;
   padding: 10px 21px;
   opacity: 0;
-  transition:
-    opacity 0.22s,
-    transform 0.22s;
+  transition: opacity 0.22s, transform 0.22s;
   box-shadow: var(--shadow);
   white-space: nowrap;
 }
@@ -403,9 +397,7 @@
   background: linear-gradient(#408575, #205c56);
   color: #fff6d4;
   border: 3px solid #fff9de;
-  box-shadow:
-    0 4px #173d3a,
-    0 7px 12px #2913095c;
+  box-shadow: 0 4px #173d3a, 0 7px 12px #2913095c;
 }
 #roomPlay svg {
   width: 1.4em;
@@ -421,9 +413,7 @@
 #interact {
   background: linear-gradient(#ffdb55, #ffb027);
   border: 3px solid #fffad3;
-  box-shadow:
-    0 4px 0 #a45826,
-    0 7px 12px #7534144a;
+  box-shadow: 0 4px 0 #a45826, 0 7px 12px #7534144a;
 }
 #interact:hover {
   transform: translateY(-2px);
@@ -819,4 +809,16 @@
   #worldActions #climbHint {
     padding: 7px 10px;
   }
+}
+#climateBadge {
+  position: absolute;
+  bottom: 21px;
+  font-size: 13px;
+  color: #fffde6;
+  background: #203b37ce;
+  box-shadow: 0 1px 4px #112e2d33;
+  padding: 2px 9px;
+  border-radius: 15px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

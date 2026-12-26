@@ -1,29 +1,41 @@
 import { portrait } from '../features/wardrobe/art.js';
 import { weatherNames } from '../world/weather.js';
+import { seasonLength, seasonNames } from '../world/seasons.js';
 
 const $ = (id) => document.getElementById(id);
 
 export function bindSettings(state, { save, resize, redraw, voice }) {
-  function showWeather(current) {
+  function pressed(group) {
+    for (const el of $(group).children) el.setAttribute('aria-pressed', String(el.value === state[group]));
+  }
+  function showWeather(current, season) {
     $('forecast').textContent = state.weather === 'auto' ? '随探索变化 · 当前' + weatherNames[current] : '';
-    for (const el of $('weather').children)
-      el.setAttribute('aria-pressed', String(el.value === state.weather));
+    $('calendar').textContent =
+      state.season === 'auto'
+        ? '每季 ' + seasonLength / 60 + ' 分钟 · 当前' + seasonNames[season]
+        : '已暂停自动轮替';
+    pressed('weather');
+    pressed('season');
   }
-  for (const [key, name] of Object.entries(weatherNames)) {
-    const button = document.createElement('button');
-    button.value = key;
-    button.textContent = name;
-    button.onclick = () => {
-      if (state.weather === key) return;
-      const previous = state.weather;
-      state.weather = key;
-      voice.sfx('switch');
-      showWeather(key === 'auto' ? previous : key);
-      save();
-      redraw();
-    };
-    $('weather').append(button);
+  function choices(group, names) {
+    for (const [key, name] of Object.entries(names)) {
+      const button = document.createElement('button');
+      button.value = key;
+      button.textContent = name;
+      button.onclick = () => {
+        if (state[group] === key) return;
+        state[group] = key;
+        voice.sfx('switch');
+        pressed(group);
+        save();
+        redraw();
+      };
+      $(group).append(button);
+    }
+    pressed(group);
   }
+  choices('weather', weatherNames);
+  choices('season', seasonNames);
   const options = ['night', 'quality', 'tipsOpt', 'voices', 'music', 'effects', 'narration'];
   function settingsUpdate() {
     for (const k of options) $(k).setAttribute('aria-pressed', String(state[k]));
@@ -32,8 +44,8 @@ export function bindSettings(state, { save, resize, redraw, voice }) {
     $('voiceHint').textContent = !state.voices
       ? '开启角色声音后可试听和朗读对话。'
       : state.narration
-        ? '主线使用小熊配音，其他对话优先使用设备中文语音。'
-        : '对话改用拟声，动作短句和字幕保留。';
+      ? '主线使用小熊配音，其他对话优先使用设备中文语音。'
+      : '对话改用拟声，动作短句和字幕保留。';
   }
   $('hearBubu').insertAdjacentHTML('afterbegin', portrait(true));
   $('hearYier').insertAdjacentHTML('afterbegin', portrait(false));

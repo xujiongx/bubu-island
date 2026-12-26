@@ -1,3 +1,5 @@
+import { sitesById } from '../world/frontier.js';
+import { isUnderground } from '../world/vertical/profile.js';
 import { MathUtils, Vector3 } from 'three';
 import { floor, ground } from '../world/land.js';
 import { friend, boutique } from '../world/locations.js';
@@ -165,8 +167,20 @@ export function createCameraController(
     followY = s.y;
     s.yaw = yawGoal = yaw;
     const tower = index === 5 || index === 1;
-    pitch = pitchGoal = tower ? -0.048 : index === 'mine' ? 0.12 : defaultPitch;
-    zoom = actual = distance = tower ? 17.36 : defaultDistance;
+    const vista = sitesById.has(index);
+    const monument = ['skyFoot', 'skyGarden', 'skyCrown', 'caveHeart', 'caveMouth'].includes(index);
+    pitch = pitchGoal = monument
+      ? -0.09
+      : ['tide', 'fen'].includes(index)
+      ? 0.133
+      : vista
+      ? 0.028
+      : tower
+      ? -0.048
+      : index === 'mine'
+      ? 0.12
+      : defaultPitch;
+    zoom = actual = distance = monument ? 12.6 : vista ? 10.3 : tower ? 17.36 : defaultDistance;
   }
   // Apply yaw before movement. Walking, compass and rendering share one heading.
   function steer(dt, turn, moving) {
@@ -202,7 +216,11 @@ export function createCameraController(
   function follow(dt, inAir) {
     // Follow terrain rather than every foot of a jump. At close zoom the
     // camera needs to rise more to keep the top of the character in frame.
-    const base = Math.max(-0.27, inAir ? Math.max(support(s.x, s.z), s.y - 1.5) : s.y);
+    const underground = isUnderground(s.x, s.z);
+    const base = Math.max(
+      underground ? -Infinity : -0.27,
+      inAir ? Math.max(support(s.x, s.z), s.y - 1.5) : s.y,
+    );
     const airborne = Math.max(0, s.y - base) * lerp(0.72, 0.18, smooth(3.6, 7.4, actual));
     followY = ease(followY, base + airborne, 11, dt);
     const right = cos(s.yaw),
@@ -318,7 +336,7 @@ export function createCameraController(
     }
     camera.position.y = Math.max(
       terrain(camera.position.x, camera.position.z) + 0.47,
-      0.52,
+      underground ? -Infinity : 0.52,
       camera.position.y,
     );
     camera.lookAt(look);

@@ -35,18 +35,20 @@ export function soil(map, atmosphere) {
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, atmosphere, { grit: { value: grit } });
     shader.vertexShader =
-      'varying vec3 soilPos;\n' +
+      'varying vec3 soilPos; varying float soilUp;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-      soilPos=(modelMatrix*vec4(position,1.)).xyz;`,
+      soilPos=(modelMatrix*vec4(position,1.)).xyz;
+      soilUp=normal.y;`,
       );
     shader.fragmentShader =
       `
       varying vec3 soilPos;
+      varying float soilUp;
       uniform sampler2D uNoise,grit;
       uniform vec3 uHaze;
-      uniform float uWet,uCloud,uBreeze;
+      uniform float uWet,uCloud,uBreeze,uSummer,uAutumn,uWinter,uFrost;
     ` +
       shader.fragmentShader
         .replace(
@@ -60,7 +62,18 @@ export function soil(map, atmosphere) {
       float path=smoothstep(-.04,.13,diffuseColor.r-diffuseColor.g);
       float textureMix=(grain.a-.5)*.43+(grain.r-.5)*.41+(field.r-.5)*.44;
       diffuseColor.rgb*=max(.32,1.+textureMix+stones*mix(.55,1.54,path));
+      // Preserve sand, footpaths and baked contact shadows beneath the colour change.
+      float sod=(1.-path)*smoothstep(.02,.42,soilPos.y);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.67,.96,1.11),sod*uSummer);
+      vec3 straw=diffuseColor.g*mix(vec3(.91,.77,.23),vec3(1.46,.66,.18),field.r);
+      diffuseColor.rgb=mix(diffuseColor.rgb,straw,sod*(.83*uAutumn+.69*uWinter));
       diffuseColor.rgb*=1.-uWet*(.19+path*.21);
+      float snowline=.55*field.r+.25*grain.r+.2*grain.a-.49*path;
+      float bank=smoothstep(.1,.7,snowline+uFrost*.53)*smoothstep(.08,.84,soilPos.y);
+      float cover=bank*uFrost*smoothstep(.43,.91,soilUp);
+      float occlusion=smoothstep(.025,.27,diffuseColor.g+.16*path);
+      vec3 snow=vec3(.68,.8,.92)*(.35+.65*occlusion+.39*textureMix+.24*stones);
+      diffuseColor.rgb=mix(diffuseColor.rgb,snow,cover);
       // Large cloud shadows move considerably farther than the flickering canopy pattern.
       vec2 drift=vec2(1.,.35)*uBreeze;
       float cloud=texture2D(uNoise,p*.0067-drift*.011).r;

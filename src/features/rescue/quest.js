@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { harbor, landing, friend } from '../../world/locations.js';
+import { wetFeet } from '../../world/frontier.js';
 import { floor } from '../../world/land.js';
 import { sin, cos, PI, lerp, smooth } from '../../shared/math.js';
 import { createIslandCompanion } from './companion.js';
@@ -94,7 +95,8 @@ export function createQuest(game, s, save, notify, fx) {
     freed = -Infinity,
     poseUntil = 0;
   function perform(id, t, duration) {
-    if (floor(yier.root.position.x, yier.root.position.z) < -0.35) return;
+    const { x, z } = yier.root.position;
+    if (wetFeet(x, z, floor(x, z))) return;
     poseUntil = t + duration;
     yier.emote(id, duration);
   }
@@ -204,7 +206,7 @@ export function createQuest(game, s, save, notify, fx) {
     } else if (age < 1.3 || posing) {
       pet.position.y = lerp(floatY, homeY, smooth(0, 0.32, age));
     } else if (dialogueOpen) {
-      swim = pet.position.y < -0.35;
+      swim = wetFeet(pet.position.x, pet.position.z, pet.position.y);
     } else {
       [speed, swim] = companion.move(s, dt);
     }

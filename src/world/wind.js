@@ -70,6 +70,7 @@ function petals(shader) {
 export function plantWind() {
   const air = { value: new T.Vector4() },
     feet = { value: new T.Vector3() },
+    season = { value: new T.Vector4() },
     materials = [];
   function sway(shader) {
     shader.uniforms.air = air;
@@ -112,7 +113,7 @@ export function plantWind() {
 `,
       );
   }
-  function plant(map = null, flowers = false) {
+  function plant(map = null, kind = '') {
     const mat = new T.MeshLambertMaterial({
       vertexColors: true,
       side: T.DoubleSide,
@@ -121,17 +122,49 @@ export function plantWind() {
     });
     const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
     if (map) mat.defines = depth.defines = { CANOPY: 1 };
-    if (flowers) mat.defines = { BLOOM: 1 };
+    if (kind) mat.defines = { ...mat.defines, [kind]: 1 };
     depth.onBeforeCompile = sway;
     mat.onBeforeCompile = (shader) => {
       sway(shader);
-      if (flowers) petals(shader);
+      if (kind === 'BLOOM') petals(shader);
+      // The hue varies by tree and height, not by mesh, keeping both LODs
+      // in sync. Preserve the signed apple tags, blossoms and woody base.
+      shader.uniforms.season = season;
+      shader.vertexShader =
+        'uniform vec4 season;\n' +
+        shader.vertexShader.replace(
+          '#include <color_vertex>',
+          `#include <color_vertex>
+        #ifdef CANOPY
+          vColor.rgb=abs(vColor.rgb);
+          if(uv.y>.04){
+            float lightness=clamp(.11+vColor.g+.14*uv.y,.05,1.);
+            #ifndef PINE
+              float tint=.5+.5*sin(dot(instanceMatrix[3].xz,vec2(4.6,.28))+.73*position.y);
+              vec3 autumn=mix(vec3(.96,.16,.042),vec3(1.39,.91,.11),tint);
+              #ifdef CHERRY
+                vColor.rgb=mix(vColor.rgb,vec3(.52,.91,.28)*lightness,season.x);
+              #else
+                vColor.rgb*=mix(vec3(1.),vec3(.62,.91,1.08),season.x);
+              #endif
+              vColor.rgb=mix(vColor.rgb,autumn*lightness,season.y);
+              vColor.rgb=mix(vColor.rgb,vec3(.26,.41,.52)*lightness,season.z);
+            #endif
+            float snow=smoothstep(.32,1.1,normal.y*.72+uv.y*.71);
+            vColor.rgb=mix(vColor.rgb,vec3(.79,.91,1.)*(.48+.68*lightness),season.w*snow);
+          }
+        #elif defined(BLOOM)
+          float rim=smoothstep(.04,.24,position.y)*(.24+.41*max(0.,normal.y));
+          vColor.rgb=mix(vColor.rgb,vec3(.61,.72,.84),season.w*rim);
+        #else
+          float green=smoothstep(.0,.05,vColor.g-vColor.r);
+          vColor.rgb*=mix(vec3(1.),vec3(.62,.94,1.1),green*season.x);
+          vColor.rgb=mix(vColor.rgb,vec3(1.23,.73,.16)*vColor.g,green*season.y);
+          vColor.rgb=mix(vColor.rgb,vec3(.69,.79,.9)*(.27+vColor.g),green*season.w);
+        #endif`,
+        );
       if (map) {
         treeBark(shader);
-        shader.vertexShader = shader.vertexShader.replace(
-          '#include <color_vertex>',
-          '#include <color_vertex>\n vColor.rgb=abs(vColor.rgb);',
-        );
         // Thin twigs can cover just one MSAA sample. Clamp extrapolated colour
         // at the pixel centre before gamma conversion and fog blending.
         shader.fragmentShader = shader.fragmentShader.replace(
@@ -156,53 +189,90 @@ export function plantWind() {
   return {
     broadleaf(mesh) {
       if (mesh.geometry.userData.cherry) {
-        cherry ??= plant(sprigTexture(false, true));
+        cherry ??= plant(sprigTexture(false, true), 'CHERRY');
         cherry(mesh);
       } else broadleaf(mesh);
     },
-    conifer: plant(sprigTexture(true)),
+    conifer: plant(sprigTexture(true), 'PINE'),
     herb: plant(),
-    flowers: plant(null, true),
+    flowers: plant(null, 'BLOOM'),
     update(t, weather, player) {
-      air.value.set(t, weather.breeze, weather.wind, weather.rain);
+      air.value.set(t, weather.breeze, weather.wind, weather.rain + 0.37 * (weather.snow ?? 0));
+      season.value.set(weather.summer ?? 0, weather.autumn ?? 0, weather.winter ?? 0, weather.frost ?? 0);
       feet.value.copy(player);
       for (const mat of materials) mat.color.setScalar(1 - 0.16 * weather.wet);
     },
   };
 }
 
-// Petals fall from the actual cherry crowns, then lie on the sloping terrain
-// briefly before the next bloom. One draw call covers the entire hillside.
-export function petalDrift(scene, trees) {
+// A curled blade with a raised midrib. The colour runs from russet at the
+// stem to translucent gold along the serrated edges.
+function fallenLeaf() {
+  const positions = [],
+    colors = [],
+    triangles = [];
+  const widths = [0.035, 0.43, 0.37, 0.58, 0.36, 0.4, 0];
+  for (const [i, width] of widths.entries()) {
+    for (const side of [-1, 0, 1]) {
+      const k = positions.length / 3;
+      positions.push(width * side, i / 3 - 1, (i - 2) ** 2 * 0.012 + (side ? 0 : 0.125));
+      colors.push(0.8 + 0.03 * i, 0.11 + 0.06 * i + (side ? 0 : 0.2), 0.028);
+      if (i && side !== -1) triangles.push(k - 4, k - 3, k, k - 4, k, k - 1);
+    }
+  }
+  const leaf = new T.BufferGeometry();
+  leaf.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  leaf.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  leaf.setIndex(triangles);
+  leaf.computeVertexNormals();
+  return leaf.scale(0.118, 0.118, 0.118);
+}
+
+// Each piece falls from an actual crown and rests briefly on the slope.
+export function petalDrift(scene, trees, autumn = false) {
+  const pieces = autumn ? 7 : 11;
   const mesh = new T.InstancedMesh(
-    new T.CircleGeometry(0.063, 6).scale(0.61, 1, 1),
-    new T.MeshLambertMaterial({ color: 0xffd9db, side: T.DoubleSide }),
-    trees.length * 11,
+    autumn ? fallenLeaf() : new T.CircleGeometry(0.063, 6).scale(0.61, 1, 1),
+    new T.MeshLambertMaterial({
+      color: autumn ? 0xffffff : 0xffd9db,
+      side: T.DoubleSide,
+      vertexColors: autumn,
+    }),
+    trees.length * pieces,
   );
+  mesh.name = autumn ? '秋叶' : '落樱';
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
   scene.add(mesh);
   const pose = new T.Object3D();
-  return (camera, time, weather) => {
-    mesh.visible = (camera.x - 39) ** 2 + (camera.z + 46) ** 2 < 48 ** 2;
+  return (camera, time, weather, lowPower) => {
+    const bloom = autumn ? weather.autumn : weather.spring;
+    mesh.visible = bloom > 0.01;
     if (!mesh.visible) return;
     const clock = time + 0.58 * weather.breeze;
-    for (let i = 0; i < mesh.count; i++) {
-      const [x, y, z, s] = trees[i % trees.length],
-        a = i * 2.399,
-        t = (clock * (0.076 + 0.018 * cos(a)) + i * 0.618) % 1,
-        drop = Math.min(1, t * 1.48),
-        flutter = 1 - smooth(0.8, 1, drop),
-        u = x + 2.15 * s * sin(a) + 3.72 * drop + 0.67 * sin(14 * drop + i),
-        v = z + 2.15 * s * cos(a) + drop + 0.74 * cos(10 * drop + a),
-        floor = ground(u, v) + 0.026;
-      pose.position.set(u, floor + (y + 4.1 * s - floor) * (1 - drop), v);
-      pose.rotation.set(-Math.PI / 2 + flutter * sin(21 * drop + a), flutter * cos(16 * drop), a);
-      pose.scale.setScalar(smooth(0, 0.08, t) * (1 - smooth(0.86, 1, t)));
-      pose.updateMatrix();
-      mesh.setMatrixAt(i, pose.matrix);
+    let count = 0;
+    for (const [index, tree] of trees.entries()) {
+      const [x, y, z, s] = tree;
+      if ((camera.x - x) ** 2 + (camera.z - z) ** 2 > (lowPower ? 19 : 36) ** 2) continue;
+      for (let j = 0; j < (lowPower ? 4 : pieces); j++) {
+        const i = index * pieces + j,
+          a = i * 2.399,
+          t = (clock * (0.076 + 0.018 * cos(a)) + i * 0.618) % 1,
+          drop = Math.min(1, t * 1.48),
+          flutter = 1 - smooth(0.8, 1, drop),
+          u = x + 2.15 * s * sin(a) + 3.72 * drop + 0.67 * sin(14 * drop + i),
+          v = z + 2.15 * s * cos(a) + drop + 0.74 * cos(10 * drop + a),
+          floor = Math.max(0, ground(u, v)) + 0.026;
+        pose.position.set(u, floor + (y + 4.1 * s - floor) * (1 - drop), v);
+        pose.rotation.set(-Math.PI / 2 + flutter * sin(21 * drop + a), flutter * cos(16 * drop), a);
+        pose.scale.setScalar(bloom * smooth(0, 0.08, t) * (1 - smooth(0.86, 1, t)));
+        pose.updateMatrix();
+        mesh.setMatrixAt(count++, pose.matrix);
+      }
     }
+    mesh.visible = count > 0;
+    mesh.count = count;
     mesh.instanceMatrix.needsUpdate = true;
   };
 }

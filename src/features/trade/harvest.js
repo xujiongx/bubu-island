@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { playerRadius, resolveSolids } from '../../game/collision.js';
 import { gravity } from '../../game/playerBody.js';
+import { outlying } from '../../world/frontier.js';
 import { floor } from '../../world/land.js';
 import { looseApple } from '../../world/canopy.js';
 import { doorAt } from '../houses/doors.js';
@@ -22,13 +23,17 @@ export function createHarvest({ state, game, award, notify, voice, save }) {
   const star = new T.OctahedronGeometry(1),
     shine = new T.MeshBasicMaterial({ color: 0xffe790 });
   const marks = [new T.Mesh(star, shine), new T.Mesh(star, shine)];
-  let current,
+  let revision,
+    current,
     scene,
     dropId = 0,
     clock = 0;
   function sync() {
     const place = state.realm ? game.bear.root.parent : game.scene;
-    if (scene === place) return;
+    const wild = game.wilderness && !state.realm && outlying(state.x, state.z);
+    const version = wild ? game.wilderness.revision : null;
+    if (scene === place && revision === version) return;
+    revision = version;
     scene = place;
     moveBranches(1);
     effects.clear();
@@ -39,7 +44,7 @@ export function createHarvest({ state, game, award, notify, voice, save }) {
     effects.add(...marks, flowers.mesh);
     for (const m of marks) m.visible = false;
     if (!plots.has(scene)) plots.set(scene, plot(scene, state.realm || 'home'));
-    current = plots.get(scene);
+    current = wild ? plot(game.wilderness.root, 'wild') : plots.get(scene);
     for (const tree of current.trees) showCrop(tree, appleStock[tree.key] ?? 3);
     const now = Date.now();
     for (const [key, until] of Object.entries(cooldowns)) {

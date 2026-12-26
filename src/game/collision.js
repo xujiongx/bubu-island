@@ -1,4 +1,5 @@
 import { floor, bridges, bridgeDeck } from '../world/land.js';
+import { worldLimit } from '../world/frontier.js';
 import { harbor, landing } from '../world/locations.js';
 
 // The head is wider than the bear's feet. Low rocks meet the legs, full-height
@@ -99,14 +100,14 @@ function rails(s, radius) {
 }
 
 export function moveWithinWorld(s, blocks, u, v, radius = playerRadius) {
-  // Each coast is swimmable. Only the ferry crosses the deep channel.
-  const cx = s.onIsland ? 127 : 0,
-    cz = s.onIsland ? -48 : 0,
-    limit = s.onIsland ? 24 : 111;
-  const edge = Math.hypot(u - cx, v - cz);
-  if (edge > limit) {
-    u = cx + ((u - cx) * limit) / edge;
-    v = cz + ((v - cz) * limit) / edge;
+  u = clamp(u, -worldLimit, worldLimit);
+  v = clamp(v, -worldLimit, worldLimit);
+  // Keep only the pre-rescue story boundary. The rest of the sea is open.
+  const edge = Math.hypot(u - 127, v + 48);
+  if (!s.rescued && (s.onIsland ? edge > 24 : edge < 24)) {
+    const angle = Math.atan2(v + 48, u - 127);
+    u = 127 + Math.cos(angle) * 24;
+    v = -48 + Math.sin(angle) * 24;
   }
   // The controller normally advances by < 7 cm. Subdivide longer companion
   // corrections too, so neither a thin wall nor a bridge rail can be skipped.
@@ -120,5 +121,8 @@ export function moveWithinWorld(s, blocks, u, v, radius = playerRadius) {
     rails(s, radius);
     support = resolveSolids(s, blocks, radius);
   }
+  // A solid at the edge can still push a foot outside the saveable area.
+  s.x = clamp(s.x, -worldLimit, worldLimit);
+  s.z = clamp(s.z, -worldLimit, worldLimit);
   return Math.max(floor(s.x, s.z), support);
 }

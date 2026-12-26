@@ -10,7 +10,7 @@ function turn(m, angle, dt, rate = 8) {
   return delta;
 }
 
-function graze(m, blocks, rand) {
+export function graze(m, blocks, rand) {
   const p = m.position;
   const rocks = blocks.filter(([x, z, r]) => Math.hypot(x - p.x, z - p.z) < r + 7);
   const clear = (x, z) =>

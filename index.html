@@ -73,8 +73,8 @@
         <button id="config" class="round" title="游戏设置 (Esc)" aria-label="游戏设置">
           <svg><use href="#gear" /></svg>
         </button>
-        <button id="minimap" title="打开全岛地图 (M)" aria-label="打开全岛地图">
-          <canvas width="420" height="420" id="mini"></canvas><span id="north">N</span
+        <button id="minimap" title="打开地图 (M)" aria-label="打开地图">
+          <canvas width="420" height="420" id="mini"></canvas><span id="climateBadge"></span><span id="north">N</span
           ><span id="place"
             ><svg><use href="#pin" /></svg><b id="region">风铃草甸</b></span
           >
@@ -84,7 +84,7 @@
         <span><kbd>W A S D</kbd> 移动</span><span><kbd>Shift</kbd> 奔跑</span><span><kbd>空格</kbd> 跳跃</span
         ><span
           ><svg><use href="#mouse" /></svg> 拖动视角</span
-        ><span><kbd>R</kbd> 回正</span><span><kbd>M</kbd> 地图</span><span><kbd>J</kbd> 主线</span><span><kbd>B</kbd> 动作</span>
+        ><span><kbd>R</kbd> 回正</span><span><kbd>M</kbd> 世界地图</span><span><kbd>J</kbd> 主线</span><span><kbd>B</kbd> 动作</span>
       </div>
       <div id="touch">
         <div id="joystick"><div id="stick"></div></div>
@@ -281,6 +281,7 @@
           <div id="pins"></div>
         </div>
         <div id="summary">
+          <button id="worldMap" class="soft"><svg><use href="#pin" /></svg><span>世界地图</span></button>
           <div id="scores">
             <span
               ><svg><use href="#pin" /></svg><b id="discovered"></b></span
@@ -302,8 +303,12 @@
       <h1 id="title">
         <svg><use href="#gear" /></svg>游戏设置
       </h1>
-      <div class="skyLabel">岛上天气<span id="forecast"></span></div>
-      <div id="weather" role="group" aria-label="岛上天气"></div>
+      <div id="climate">
+        <div class="skyLabel">四季<span id="calendar"></span></div>
+        <div id="season" role="group" aria-label="四季" aria-describedby="calendar"></div>
+        <div class="skyLabel">户外天气<span id="forecast"></span></div>
+        <div id="weather" role="group" aria-label="户外天气" aria-describedby="forecast"></div>
+      </div>
       <div id="settingsOptions">
         <button id="night" class="option" aria-pressed="false">夜景与手电<i></i></button>
         <button id="quality" class="option" aria-pressed="false">省电模式<i></i></button>

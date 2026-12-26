@@ -3,7 +3,7 @@ import { synthesize } from './synthesis.js';
 import { createNarrator } from './dialogue.js';
 import { createMixer } from './mixer.js';
 import { createScore, instrument } from './score.js';
-import { ambience, effect, environment, footstep } from './effects.js';
+import { ambience, ambientLayers, effect, environment, footstep } from './effects.js';
 
 // Same order as the gesture picker in characters/motion.js. Idle is silent.
 // prettier-ignore
@@ -133,27 +133,35 @@ export function createVoice(enabled, music = true, effects = true, narration = t
   }
   function landscape(now, state, weather, options) {
     const mix = environment(state, weather, options);
-    for (const cue of ['wind', 'rain', 'surf']) {
-      const amount = mix[cue];
+    for (const cue of ambientLayers) {
+      const amount = mix[cue] ?? 0;
       if (!layers.has(cue)) {
         if (amount <= 0) continue;
         const sound = mixer.buffer('ambience/' + cue, () => ambience(cue));
         layers.set(cue, mixer.play('effects', cue, sound, 0, 1, context.currentTime, true));
       }
-      layers.get(cue).level.gain.setTargetAtTime(amount, context.currentTime, 0.56);
+      const layer = layers.get(cue);
+      layer.level.gain.setTargetAtTime(amount, context.currentTime, 0.56);
+      // Retain the buffer, but retire loops once their fade has settled. A
+      // quick return during the tail reuses the same source without a seam.
+      if (amount > 0) layer.lastAudible = now;
+      else if (now - layer.lastAudible > 4) {
+        layer.source.stop();
+        layers.delete(cue);
+      }
     }
     if (mix.accent && !options.paused && now >= nextAccent) {
       if (nextAccent) sfx(mix.accent, 0.12);
       nextAccent = now + 2.4 + Math.random() * 5.5;
     }
   }
-  function steps(actor, state, position, options, volume) {
+  function steps(actor, state, position, options, weather, volume) {
     const p = walkers[actor];
     const { x, z, y = 0 } = position;
     const { speed = 0, climbing, swim } = state;
     const airborne = actor === 'bubu' ? options.airborne ?? state.airborne : state.airborne;
     const moved = p ? Math.hypot(x - p.x, z - p.z, climbing ? y - p.y : 0) : Infinity;
-    const surface = footstep(state, options);
+    const surface = footstep(state, options, weather);
     const current = { x, y, z, swim, climbing, airborne, surface, distance: 0, apex: y };
     walkers[actor] = current;
     if (!p || moved > 2) return;
@@ -193,10 +201,10 @@ export function createVoice(enabled, music = true, effects = true, narration = t
       if (paused || state.sailing) walkers.bubu = walkers.yier = null;
       else {
         const player = position ?? state;
-        steps('bubu', state, player, options, partner ? 0.85 : 1);
+        steps('bubu', state, player, options, weather, partner ? 0.85 : 1);
         if (partner) {
           const distance = Math.hypot(player.x - partner.x, player.z - partner.z);
-          steps('yier', partner, partner, options, 0.81 / (1 + 0.009 * distance ** 2));
+          steps('yier', partner, partner, options, weather, 0.81 / (1 + 0.009 * distance ** 2));
         } else walkers.yier = null;
       }
     }
